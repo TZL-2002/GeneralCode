@@ -10,12 +10,15 @@
 
 #pragma once
 
+#include <stdint.h>
+
 #ifdef _MCU
 #include <drivers/drv_hrt.h>
 
 #else
 #include <chrono>
 #include <ctime>
+#include <ratio>
 #endif
 
 #ifndef __EXPORT
@@ -33,10 +36,15 @@ public:
 	template<typename Real>
 	inline Real GetSeconds(void) const
 	{
+		return (Real)(GetMicroSeconds()*Real(1e-6)); //from microseconds, to seconds
+	}
+
+	inline uint64_t GetMicroSeconds(void) const
+	{
 #ifdef _MCU
-		return (Real)((hrt_absolute_time() - _lastResetTime_usec)*Real(1e-6)); //from microseconds, to seconds
+		return (hrt_absolute_time() - _lastResetTime_usec);
 #else
-		return std::chrono::duration<Real>(std::chrono::system_clock::now()-_lastResetTime);
+		return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-_lastResetTime).count();
 #endif
 	}
 
@@ -45,7 +53,7 @@ public:
 #ifdef _MCU
 		_lastResetTime_usec = hrt_absolute_time();
 #else
-		_lastResetTime = std::chrono::system_clock::now();
+		_lastResetTime = std::chrono::steady_clock::now();
 #endif
 	}
 
@@ -54,7 +62,7 @@ private:
 #ifdef _MCU
 	uint64_t _lastResetTime_usec;
 #else
-	std::chrono::time_point<std::chrono::system_clock> _lastResetTime;
+	std::chrono::time_point<std::chrono::steady_clock> _lastResetTime;
 #endif
 
 };
