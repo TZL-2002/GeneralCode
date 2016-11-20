@@ -25,8 +25,6 @@
 #define __EXPORT
 #endif
 
-namespace Onboard2{
-
 class __EXPORT HAMatrix
 {
 public:
@@ -264,5 +262,3 @@ private:
 #endif
   }
 };
-
-}
