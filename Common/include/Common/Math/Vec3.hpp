@@ -31,6 +31,8 @@ public:
 	Vec3(void):x(std::numeric_limits<Real>::quiet_NaN()),y(std::numeric_limits<Real>::quiet_NaN()),z(std::numeric_limits<Real>::quiet_NaN()){};//!<Initialises all members to NaN
 	Vec3(Real xin,Real yin,Real zin):x(xin),y(yin),z(zin){};//!< Initialise vector
 
+	Vec3(Vec3<double> const &in):x(Real(in.x)),y(Real(in.y)),z(Real(in.z)){};//!< Initialise from Vec3d
+
 	//!Getter function, index 0 <-> x, 1 <-> y, 2 <-> z
 	inline Real operator[](int i) const
 	{

@@ -43,8 +43,16 @@ public:
 		_estAngVel = estAngVel;
 	}
 
+	void GetMotorForces(float desMotorForcesOut[4]) const
+	{
+		for (int i = 0; i < 4; i++)
+		{
+			desMotorForcesOut[i] = _desMotorForces[i];
+		}
+		return;
+	}
+
 private:
-    void SendMotorForces();
 
     FlightState _state;
 

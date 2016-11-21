@@ -1,13 +1,16 @@
 #pragma once
 
 #include <vector>
-#include <Eigen/Dense>
+//#include <Eigen/Dense>
+#include <eigen3/Eigen/Dense>
 
 #include "Common/Math/Vec3.hpp"
 #include "Common/Math/Rotation.hpp"
 
 #include "Components/Simulation/SimulationObject.hpp"
 #include "Components/Simulation/Motor.hpp"
+
+#include "Components/Logic/QuadcopterLogic.hpp"
 
 namespace Simulation
 {
@@ -35,14 +38,6 @@ public:
 				Motor(position, spinDirection, minSpeed, maxSpeed,
 						thrustFromSpeedSqr, torqueFromSpeedSqr, timeConst,
 						inertia));
-	}
-
-	void SetThrustCommands(const double motorThrustCommands[4])
-	{
-		for (int i = 0; i < 4; i++)
-		{
-			_motorThrustCommands[i] = motorThrustCommands[i];
-		}
 	}
 
 	virtual void Run(double dt);
@@ -100,7 +95,9 @@ private:
 	Vec3d _angVel;
 
 	std::vector<Motor> _motors;
-	double _motorThrustCommands[4];
+	float _motorThrustCommands[4];
+
+    Onboard::QuadcopterLogic _logic;
 };
 
 } //namespace Simulation

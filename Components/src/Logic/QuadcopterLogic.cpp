@@ -67,7 +67,6 @@ void QuadcopterLogic::Run()
 		{
             _desMotorForces[i] = 0;
 		}
-		SendMotorForces();
 		return;
 	}
 
@@ -106,7 +105,7 @@ void QuadcopterLogic::Run()
     return;
 }
 
-void QuadcopterLogic::SendMotorForces()
-{
-	//TODO: in simulation, do nothing, in reality, output over UORB
-}
+//void QuadcopterLogic::GetMotorForces()
+//{
+//	//TODO: in simulation, do nothing, in reality, output over UORB
+//}

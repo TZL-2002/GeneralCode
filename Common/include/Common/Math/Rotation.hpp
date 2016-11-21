@@ -47,6 +47,15 @@ public:
 		_v[3]=d;
 	};
 
+	//Copy constructor from Rotationd (for Rotationf)
+	Rotation(Rotation<double> const &in)
+	{
+		_v[0]=Real(in[0]);
+		_v[1]=Real(in[1]);
+		_v[2]=Real(in[2]);
+		_v[3]=Real(in[3]);
+	};
+
 	static inline Rotation Identity(void){return Rotation(1,0,0,0);};
 
 	Rotation Inverse(void) const {return Rotation(_v[0],-_v[1],-_v[2],-_v[3]);}

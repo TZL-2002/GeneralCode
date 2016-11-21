@@ -5,12 +5,15 @@ using namespace Simulation;
 Quadcopter::Quadcopter(double mass, Eigen::Matrix<double, 3, 3> inertiaMatrix) :
 		_inertiaMatrix(inertiaMatrix), _inertiaMatrixInv(inertiaMatrix.inverse()),
 		_mass(mass), _pos(0, 0, 0), _vel(0, 0,
-				0), _att(Rotationd::Identity()), _angVel(0, 0, 0)
+				0), _att(Rotationd::Identity()), _angVel(0, 0, 0),
+				_logic()
 {
 	_motorThrustCommands[0] = 0;
 	_motorThrustCommands[1] = 0;
 	_motorThrustCommands[2] = 0;
 	_motorThrustCommands[3] = 0;
+
+	_logic.Initialise();
 }
 
 void Quadcopter::Run(double dt)
@@ -22,7 +25,7 @@ void Quadcopter::Run(double dt)
 	int i=0;
 	for (auto m = _motors.begin(); m != _motors.end(); m++)
 	{
-		m->SetThrustCommand(_motorThrustCommands[i]);
+		m->SetThrustCommand(double(_motorThrustCommands[i]));
 		m->Run(dt);
 		i++;
 
@@ -69,6 +72,14 @@ void Quadcopter::Run(double dt)
 	 _vel += acc*dt;
 	 _att  = Rotationd::FromRotationVector(-omega*dt)*att;
 	 _angVel += angAcceleration*dt;
+
+	 //Run the onboard logic:
+	 //Fake the estimation:
+	 _logic.FakeEstimator(Vec3f(_pos), Vec3f(_vel), Rotationf(_att), Vec3f(_angVel));
+	 //Run the logic TODO: This assumes that the simulation & logic run at the same frequency...
+	 _logic.Run();
+	 //output the motor forces:
+	 _logic.GetMotorForces(_motorThrustCommands);
 
 	 return;
 }
