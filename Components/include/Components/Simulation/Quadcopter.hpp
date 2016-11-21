@@ -7,7 +7,6 @@
 #include "Common/Math/Vec3.hpp"
 #include "Common/Math/Rotation.hpp"
 
-#include "Components/Simulation/SimulationObject.hpp"
 #include "Components/Simulation/Motor.hpp"
 
 #include "Components/Logic/QuadcopterLogic.hpp"
