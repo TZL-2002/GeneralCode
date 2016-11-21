@@ -7,3 +7,4 @@ include_directories(
 )
 
 add_subdirectory(TestApp)
+add_subdirectory(Simulator)

@@ -3,11 +3,24 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib") 
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 
-project(Components CXX)
+project(Components_lib_project CXX)
 
 include_directories(
     ${PROJECT_SOURCE_DIR}/include
 )
 
-add_subdirectory(include)
-add_subdirectory(src)
+include_directories(	
+	${COMMON_DIR}/include
+	${LIB_DIR}/include
+)
+
+file(GLOB_RECURSE LIB_SOURCES
+	"src/*.cpp"
+)
+
+set(LIBRARY_NAME Components)
+
+add_library(${LIBRARY_NAME} STATIC ${LIB_SOURCES})
+
+set_target_properties( ${LIBRARY_NAME} PROPERTIES OUTPUT_NAME_DEBUG ${LIBRARY_NAME}D )
+set_target_properties( ${LIBRARY_NAME} PROPERTIES OUTPUT_NAME_RELEASE ${LIBRARY_NAME})
