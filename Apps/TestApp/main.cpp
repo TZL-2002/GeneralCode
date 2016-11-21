@@ -3,6 +3,7 @@
 #include <Common/Time/Timer.hpp>
 #include <iostream>
 #include <thread>
+#include <math.h>
 
 void TestTiming(void){
 	Timer t;
@@ -14,21 +15,39 @@ void TestTiming(void){
 
 template<typename Real>
 void TestRotations(void){
-	Rotation<Real> rot = Rotation<Real>::FromRotationVector(Vec3<Real>(1,2,3));
-	Vec3<Real> v(3,4,5);
+//	Vec3<Real> rotVec(1,0,0);
+	Vec3<Real> rotVec(0,0,Real(M_PI/2));
+	Rotation<Real> rot = Rotation<Real>::FromRotationVector(rotVec);
+	Vec3<Real> v(1,0,0);
 
 	Vec3<Real> out = rot*v;
-	printf("%f, %f, %f\n", out.x, out.y, out.z);
+	printf("Rot vec = %f, %f, %f\n", rotVec.x, rotVec.y, rotVec.z);
+	printf("In vec  = %f, %f, %f\n", v.x, v.y, v.z);
+	printf("Out     = %f, %f, %f\n", out.x, out.y, out.z);
 	printf("length  %f, %f\n", v.GetNorm2(), out.GetNorm2());
+	printf("=====================\n");
+
+	Vec3<Real> rv, vout;
+	Rotation<Real> r1;
+
+	rv = Vec3<Real>(1,1,0);
+	while(rv.GetNorm2() > M_PI)
+	{
+		printf("REducing\n");
+		rv -= 2*M_PI*rv/rv.GetNorm2();
+	}
+	vout  = Rotation<Real>::FromRotationVector(rv).ToRotationVector();
+	printf("In vec  = %f, %f, %f\n", rv.x, rv.y, rv.z);
+	printf("Out     = %f, %f, %f\n", vout.x, vout.y, vout.z);
+	printf("=====================\n");
 	return;
 }
 
 int main()
 {
-//	TestTiming();
-
 	TestRotations<float>();
 	TestRotations<double>();
 
+	TestTiming();
 	return 0;
 }
