@@ -10,7 +10,7 @@
 template<typename Real>
 class Vec3;
 
-//Some operator overloading:
+//Some operator overloading (declaration):
 template<typename Real>
 inline Vec3<Real> operator*(const Real lhs, const Vec3<Real> rhs);
 template<typename Real>
@@ -34,12 +34,15 @@ public:
 	//!Getter function, index 0 <-> x, 1 <-> y, 2 <-> z
 	inline Real operator[](int i) const
 	{
-		switch(i)
+		switch (i)
 		{
-		case 0: return x;
-		case 1: return y;
-		case 2: return z;
-		break;
+		case 0:
+			return x;
+		case 1:
+			return y;
+		case 2:
+			return z;
+			break;
 		}
 		//we're doing something wrong if we get here
 		assert(0);
@@ -95,6 +98,11 @@ template <typename Real>
 inline Vec3<Real> operator*(const Real lhs, const Vec3<Real> rhs) {return Vec3<Real>(lhs*rhs.x, lhs*rhs.y, lhs*rhs.z);};
 template <typename Real>
 inline Vec3<Real> operator*(const Vec3<Real> lhs, const Real rhs) {return Vec3<Real>(lhs.x*rhs, lhs.y*rhs, lhs.z*rhs);};
+
+template <typename Real>
+inline Vec3<Real> operator*(const int lhs, const Vec3<Real> rhs) {return Vec3<Real>(lhs*rhs.x, lhs*rhs.y, lhs*rhs.z);};
+template <typename Real>
+inline Vec3<Real> operator*(const Vec3<Real> lhs, const int rhs) {return Vec3<Real>(lhs.x*rhs, lhs.y*rhs, lhs.z*rhs);};
 
 template <>
 inline double Vec3<double>::tsqrt(double in){return sqrt(in);};

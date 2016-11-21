@@ -34,6 +34,7 @@ class Rotation
     static inline Real tatan2(Real in1, Real in2);
 
     Real static constexpr half = Real(0.5);
+    Real static constexpr MIN_ANGLE = Real(4.84813681e-6);//less than one arc second.
 public:
 	Rotation(void){};
 
@@ -67,7 +68,7 @@ public:
 	static Rotation FromRotationVector(const Vec3<Real> rotVec)
 	{
 		const Real theta = rotVec.GetNorm2();
-		if(theta < Real(4.84813681e-6)) return Identity();//less than one arc second :)
+		if(theta < MIN_ANGLE) return Identity();//less than one arc second :)
 		return FromAxisAngle(rotVec/theta,theta);
 	}
 
@@ -113,6 +114,19 @@ public:
 	}
 
 	Real GetAngle(void) const { return tatan2(Vec3<Real>(_v[1],_v[2],_v[3]).GetNorm2(),_v[0])*Real(2.0); }
+
+	Vec3<Real> ToRotationVector(void) const
+	{
+        const Vec3<Real> n(_v[1],_v[2],_v[3]);
+        const Real norm = n.GetNorm2();
+        const Real angle = tasin(norm)*2;
+		if(angle < MIN_ANGLE)
+		{
+			return Vec3<Real>(0,0,0);//less than one arc second
+		}
+
+        return n*(angle/norm);
+	};
 
 	Vec3<Real> ToVectorPartOfQuaternion(void) const
 	{
