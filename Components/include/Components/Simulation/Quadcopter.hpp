@@ -24,6 +24,7 @@ public:
 	};
 
 	Quadcopter(double mass, Eigen::Matrix<double, 3, 3> inertiaMatrix);
+	virtual ~Quadcopter(){};
 
 	//NOTE! You must add them in the order of the enum, above (FR>LE>RE>RI)
 	void AddMotor(Vec3d position, Vec3d spinDirection, double minSpeed,
