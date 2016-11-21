@@ -6,16 +6,15 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 project(Components_lib_project CXX)
 
 include_directories(
-    ${PROJECT_SOURCE_DIR}/include
+    ${PROJECT_SOURCE_DIR}
 )
 
 include_directories(	
-	${COMMON_DIR}/include
-	${LIB_DIR}/include
+	${COMMON_DIR}
 )
 
 file(GLOB_RECURSE LIB_SOURCES
-	"src/*.cpp"
+	"Components/*.cpp"
 )
 
 set(LIBRARY_NAME Components)

@@ -2,8 +2,8 @@ project(Apps CXX)
 
 #Common includes for all Apps:
 include_directories(	
-	${COMMON_DIR}/include
-	${COMPONENTS_DIR}/include
+	${COMMON_DIR}
+	${COMPONENTS_DIR}
 )
 
 add_subdirectory(TestApp)
