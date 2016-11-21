@@ -29,8 +29,6 @@ Motor::Motor(Vec3d position, Vec3d rotAxis, double minSpeed, double maxSpeed,
 
 void Motor::Run(double dt)
 {
-	_thrustAxis += Vec3d(1, 2, 3);
-	_thrustAxis *= 2;
 	double oldSpeed = _speed;
 
 	//we limit thrust to be positive.
@@ -52,7 +50,7 @@ void Motor::Run(double dt)
 		c = exp(-dt / _timeConstant);
 	}
 
-	_speed = c * _speed - (1 - c) * speedCommand;
+	_speed = c * _speed + (1 - c) * speedCommand;
 
 	if (_speed > _maxSpeed)
 	{

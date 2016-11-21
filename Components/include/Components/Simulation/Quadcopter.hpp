@@ -25,19 +25,12 @@ public:
 		MOTOR_RI = 3, //right
 	};
 
-	Quadcopter(double mass, Eigen::Matrix<double, 3, 3> inertiaMatrix);
-	virtual ~Quadcopter(){};
+	Quadcopter(double mass, Eigen::Matrix<double, 3, 3> inertiaMatrix,
+			double armLength, double motorMinSpeed, double motorMaxSpeed,
+			double propThrustFromSpeedSqr, double propTorqueFromSpeedSqr,
+			double motorTimeConst, double motorInertia);
 
-	//NOTE! You must add them in the order of the enum, above (FR>LE>RE>RI)
-	void AddMotor(Vec3d position, Vec3d spinDirection, double minSpeed,
-			double maxSpeed, double thrustFromSpeedSqr,
-			double torqueFromSpeedSqr, double timeConst, double inertia)
-	{
-		_motors.push_back(
-				Motor(position, spinDirection, minSpeed, maxSpeed,
-						thrustFromSpeedSqr, torqueFromSpeedSqr, timeConst,
-						inertia));
-	}
+	virtual ~Quadcopter(){};
 
 	virtual void Run(double dt);
 
@@ -61,27 +54,44 @@ public:
 		return _angVel;
 	}
 
-	void GetPosition(Vec3d in)
+	double GetMotorForce(unsigned i) const
+	{
+		//todo: this is a bit of a hack! should do something nicer than just z-component.
+		return _motors[i].GetForce().z;
+	}
+
+	void SetPosition(Vec3d in)
 	{
 		_pos = in;
 	}
 
-	void GetVelocity(Vec3d in)
+	void SetVelocity(Vec3d in)
 	{
 		_vel = in;
 	}
 
-	void GetAttitude(Rotationd in)
+	void SetAttitude(Rotationd in)
 	{
 		_att = in;
 	}
 
-	void GetAngularVelocity(Vec3d in)
+	void SetAngularVelocity(Vec3d in)
 	{
 		_angVel = in;
 	}
 
 private:
+
+	//NOTE! You must add them in the order of the enum, above (FR>LE>RE>RI)
+	void AddMotor(Vec3d position, Vec3d spinDirection, double minSpeed,
+			double maxSpeed, double thrustFromSpeedSqr,
+			double torqueFromSpeedSqr, double timeConst, double inertia)
+	{
+		_motors.push_back(
+				Motor(position, spinDirection, minSpeed, maxSpeed,
+						thrustFromSpeedSqr, torqueFromSpeedSqr, timeConst,
+						inertia));
+	}
 
 	Eigen::Matrix<double, 3, 3> _inertiaMatrix;
 	Eigen::Matrix<double, 3, 3> _inertiaMatrixInv;

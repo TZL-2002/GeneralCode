@@ -18,7 +18,7 @@ public:
 		{
             _desMotorForces[i] = 0;
 		}
-		_state = FS_DISABLED;
+		_state = FS_FULLY_AUTONOMOUS;
 		_mass = 0;
 	}
 
@@ -28,7 +28,7 @@ public:
 
 	enum FlightState
 	{
-		FS_DISABLED = 0, //safe state
+		//TODO: add an initial state to enable...
 		FS_FULLY_AUTONOMOUS,
 		FS_PANIC,//sink, motors always remain off
 	};

@@ -12,16 +12,16 @@ void QuadcopterLogic::Initialise()
 	const float attControl_timeConst_xy = 0.5f;//TODO??
 	const float attControl_timeConst_z  = 0.5f;//TODO??
 
-	const float angVelControl_timeConst_xy = 0.5f;//TODO??
+	const float angVelControl_timeConst_xy = 0.03f;//TODO??
 	const float angVelControl_timeConst_z  = 0.5f;//TODO??
 
 	//physical constants:
-	_mass = 0.5f; // TODO??
-	const float angVelControl_inertia_xx   = 0.5f;//TODO??
-	const float angVelControl_inertia_zz   = 0.5f;//TODO??
+	_mass = 0.028f; //CF
+	const float angVelControl_inertia_xx   = 16e-6f; //CF
+	const float angVelControl_inertia_zz   = 29e-6f;//CF
 
-	const float quadArmLength = 0.5f; //[m]
-	const float propellerTorqueFromThrust = 0.016f;//[N.m/N]
+	const float quadArmLength = 46e-3f; //CF [m]
+	const float propellerTorqueFromThrust = 0.005964f;//[N.m/N]
 	const int prop0SpinDir = 1;//prop zero spins upwards
 
     _posCtrl.SetParameters(posControl_natFreq, posControl_damping);
@@ -33,7 +33,7 @@ void QuadcopterLogic::Initialise()
 
     _timer.Reset();
 
-    _state = FS_DISABLED;
+    _state = FS_FULLY_AUTONOMOUS;
 }
 
 
@@ -51,12 +51,17 @@ void QuadcopterLogic::Run()
 	bool unsafeState = false;
     if(_estPos.z < -1.0f)
     {
-    	unsafeState = true;
+//    	unsafeState = true;
     }
     //TODO: More state safety checks
 
     if(unsafeState)
     {
+    	if(_state != FS_PANIC)
+    	{
+    		printf("Panic!\n");
+    	}
+
     	_state = FS_PANIC;
     }
 

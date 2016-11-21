@@ -88,6 +88,7 @@ public:
 	inline Vec3 operator+(const Vec3 rhs)const {return Vec3(x+rhs.x,y+rhs.y,z+rhs.z);};
 	inline Vec3 operator-(const Vec3 rhs)const {return Vec3(x-rhs.x,y-rhs.y,z-rhs.z);};
 	inline Vec3 operator/(const Real rhs)const {return Vec3(x/rhs,y/rhs,z/rhs);};
+    inline Vec3 operator+()const{return (*this);};//mostly used to write things prettily, contrasting to the below.
     inline Vec3 operator-()const{return (*this)*Real(-1);};
 
 	inline Vec3 operator+=(const Vec3 rhs){(*this) = (*this) + rhs; return *this;};

@@ -8,3 +8,4 @@ CMakeFiles/*
 .settings/*
 lib/*
 bin/*
+*.pydevproject

@@ -2,16 +2,29 @@
 
 using namespace Simulation;
 
-Quadcopter::Quadcopter(double mass, Eigen::Matrix<double, 3, 3> inertiaMatrix) :
-		_inertiaMatrix(inertiaMatrix), _inertiaMatrixInv(inertiaMatrix.inverse()),
-		_mass(mass), _pos(0, 0, 0), _vel(0, 0,
-				0), _att(Rotationd::Identity()), _angVel(0, 0, 0),
-				_logic()
+Quadcopter::Quadcopter(double mass, Eigen::Matrix<double, 3, 3> inertiaMatrix,
+		double armLength, double motorMinSpeed, double motorMaxSpeed,
+		double propThrustFromSpeedSqr, double propTorqueFromSpeedSqr,
+		double motorTimeConst, double motorInertia) :
+		_inertiaMatrix(inertiaMatrix), _inertiaMatrixInv(
+				inertiaMatrix.inverse()), _mass(mass), _pos(0, 0, 0), _vel(0, 0,
+				0), _att(Rotationd::Identity()), _angVel(0, 0, 0), _logic()
 {
 	_motorThrustCommands[0] = 0;
 	_motorThrustCommands[1] = 0;
 	_motorThrustCommands[2] = 0;
 	_motorThrustCommands[3] = 0;
+
+	//motor constants:
+	Vec3d const spinDir(0, 0, 1);
+	AddMotor(Vec3d(+armLength, 0, 0), +spinDir, motorMinSpeed, motorMaxSpeed,
+			propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst, motorInertia);
+	AddMotor(Vec3d(0, +armLength, 0), -spinDir, motorMinSpeed, motorMaxSpeed,
+			propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst, motorInertia);
+	AddMotor(Vec3d(-armLength, 0, 0), +spinDir, motorMinSpeed, motorMaxSpeed,
+			propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst, motorInertia);
+	AddMotor(Vec3d(0, -armLength, 0), -spinDir, motorMinSpeed, motorMaxSpeed,
+			propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst, motorInertia);
 
 	_logic.Initialise();
 }
@@ -22,7 +35,7 @@ void Quadcopter::Run(double dt)
 	Vec3d totalForce_b(0, 0, 0);
 	Vec3d totalTorque_b(0, 0, 0);
 
-	int i=0;
+	int i = 0;
 	for (auto m = _motors.begin(); m != _motors.end(); m++)
 	{
 		m->SetThrustCommand(double(_motorThrustCommands[i]));
@@ -39,11 +52,13 @@ void Quadcopter::Run(double dt)
 	//totalTorque_b +=
 
 	//TODO cleaner solution
-	Vec3d angMomentum(0,0,0);//_inertiaMatrix*omega;
-	for(int i=0; i<3; i++){
-        for(int j=0; j<3; j++){
-        	angMomentum[i] += _inertiaMatrix(i,j)*_angVel[j];
-        }
+	Vec3d angMomentum(0, 0, 0);	//_inertiaMatrix*omega;
+	for (int i = 0; i < 3; i++)
+	{
+		for (int j = 0; j < 3; j++)
+		{
+			angMomentum[i] += _inertiaMatrix(i, j) * _angVel[j];
+		}
 	}
 
 	for (auto m = _motors.begin(); m != _motors.end(); m++)
@@ -52,35 +67,39 @@ void Quadcopter::Run(double dt)
 	}
 
 	//TODO cleaner solution
-	Vec3d angAcceleration(0,0,0);
-	for(int i=0; i<3; i++){
-        for(int j=0; j<3; j++){
-        	angAcceleration[i] += _inertiaMatrixInv(i,j)*(totalTorque_b - _angVel.Cross(angMomentum))[j];
-        }
+	Vec3d angAcceleration(0, 0, 0);
+	for (int i = 0; i < 3; i++)
+	{
+		for (int j = 0; j < 3; j++)
+		{
+			angAcceleration[i] += _inertiaMatrixInv(i, j)
+					* (totalTorque_b - _angVel.Cross(angMomentum))[j];
+		}
 	}
 
 	//do the integration:
-	Vec3d acc = Vec3d(0,0,-9.81);//gravity
-	acc += _att.Inverse()*totalForce_b/_mass;
+	Vec3d acc = Vec3d(0, 0, -9.81);	//gravity
+	acc += _att.Inverse() * totalForce_b / _mass;
 
 	//temp variables
 	Vec3d vel = _vel;
 	Rotationd att = _att;
 	Vec3d omega = _angVel;
 
-	 _pos += vel*dt;
-	 _vel += acc*dt;
-	 _att  = Rotationd::FromRotationVector(-omega*dt)*att;
-	 _angVel += angAcceleration*dt;
+	_pos += vel * dt;
+	_vel += acc * dt;
+	_att = att*Rotationd::FromRotationVector(omega * dt);
+	_angVel += angAcceleration * dt;
 
-	 //Run the onboard logic:
-	 //Fake the estimation:
-	 _logic.FakeEstimator(Vec3f(_pos), Vec3f(_vel), Rotationf(_att), Vec3f(_angVel));
-	 //Run the logic TODO: This assumes that the simulation & logic run at the same frequency...
-	 _logic.Run();
-	 //output the motor forces:
-	 _logic.GetMotorForces(_motorThrustCommands);
+	//Run the onboard logic:
+	//Fake the estimation:
+	_logic.FakeEstimator(Vec3f(_pos), Vec3f(_vel), Rotationf(_att),
+			Vec3f(_angVel));
+	//Run the logic TODO: This assumes that the simulation & logic run at the same frequency...
+	_logic.Run();
+	//output the motor forces:
+	_logic.GetMotorForces(_motorThrustCommands);
 
-	 return;
+	return;
 }
 

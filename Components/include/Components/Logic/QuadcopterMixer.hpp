@@ -18,7 +18,7 @@ public:
 			int prop0SpinDir)
 	{
 		_l = armLength;
-		_k = prop0SpinDir * propellerTorqueFromThrust;
+		_k = (-prop0SpinDir) * propellerTorqueFromThrust;
 	}
 
 	void GetMotorForces(const float desTotalForce, const Vec3f desTorque,

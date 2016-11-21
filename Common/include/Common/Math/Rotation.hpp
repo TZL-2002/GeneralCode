@@ -151,6 +151,13 @@ public:
 		r = tatan2(Real(2.0)*_v[2]*_v[3] + 2.0*_v[0]*_v[1], _v[3]*_v[3] - _v[2]*_v[2] - _v[1]*_v[1] + _v[0]*_v[0]);
 	}
 
+	inline Vec3<Real> ToEulerYPR(void) const
+	{
+		Vec3<Real> out;
+		ToEulerYPR(out.x, out.y, out.z);
+		return out;
+	}
+
 	//for debugging
 	void PrintRotationMatrix(void)
 	{
