@@ -8,7 +8,7 @@ add_definitions(-D_MICROCONTROLLER)
 px4_add_module(
 	MODULE Apps__QuadcopterLogic
 	COMPILE_FLAGS
-	MAIN QuadcopterLogic
+	MAIN quad
 	SRCS
 		main.cpp
 	)

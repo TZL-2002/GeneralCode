@@ -1,121 +1,170 @@
-#include <Common/Math/HAMatrix.hpp>
-#include <Common/Math/Rotation.hpp>
-#include <Common/Time/Timer.hpp>
-//#include <iostream>
-#include <math.h>
+/* Quadcopter app
+ */
+
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 
-void TestTiming(void);
-template<typename Real>
-void TestRotations(void);
+#include <px4_config.h>
+#include <px4_tasks.h>
+#include <px4_posix.h>
 
-void TestTiming(void)
+#include <nuttx/sched.h>
+
+#include <systemlib/systemlib.h>
+#include <systemlib/perf_counter.h>
+#include <systemlib/err.h>
+
+#include <uORB/uORB.h>
+
+#include <pthread.h>
+
+
+#include "Components/Logic/QuadcopterLogic.hpp"
+
+static volatile bool thread_running = false; /**< Daemon status flag */
+static int daemon_task; /**< Handle of daemon task / thread */
+
+extern "C" __EXPORT int quad_main(int argc, char *argv[]);
+void OnTimer(void* p);
+int logicThread(int argc, char *argv[]);
+int StartMainDaemon(void);
+int StopMainDaemon();
+
+const unsigned ONBOARD_FREQUENCY = 1000;
+
+using namespace Onboard;
+
+QuadcopterLogic logic;
+
+void OnTimer(void* p)
 {
-	Timer t;
-	int sleepTime = 1;
-	printf("Will sleep for %d seconds\n", sleepTime);
-	usleep(unsigned(1000000 * sleepTime));
-	printf("\tMeasured duration %lfs, or %dus\n", double(t.GetSeconds<float>()),
-			int(t.GetMicroSeconds()));
+  sem_t* _sem = (sem_t*)p;
+  int svalue;
+  sem_getvalue(_sem, &svalue);
+  if(svalue<0) sem_post(_sem);
 }
 
-template<typename Real>
-void TestRotations(void)
+static void
+usage()
 {
-//	Vec3<Real> rotVec(1,0,0);
-	Vec3<Real> rotVec(0, 0, Real(M_PI / 2));
-	Rotation<Real> rot = Rotation<Real>::FromRotationVector(rotVec);
-	Vec3<Real> v(1, 0, 0);
-
-	Vec3<Real> out = rot * v;
-	printf("Rot vec = %.3f, %.3f, %.3f\n", double(rotVec.x), double(rotVec.y),
-			double(rotVec.z));
-	printf("In vec  = %.3f, %.3f, %.3f\n", double(v.x), double(v.y),
-			double(v.z));
-	printf("Out     = %.3f, %.3f, %.3f\n", double(out.x), double(out.y),
-			double(out.z));
-	printf("length  %.3f, %.3f\n", double(v.GetNorm2()),
-			double(out.GetNorm2()));
-	printf("=====================\n");
-
-	Vec3<Real> rv, vout;
-	Rotation<Real> r1;
-
-	rv = Vec3<Real>(1, 1, 0);
-	while (rv.GetNorm2() > Real(M_PI))
-	{
-		printf("REducing\n");
-		rv -= 2 * M_PI * rv / rv.GetNorm2();
-	}
-	vout = Rotation<Real>::FromRotationVector(rv).ToRotationVector();
-	printf("In vec  = %.3f, %.3f, %.3f\n", double(rv.x), double(rv.y),
-			double(rv.z));
-	printf("Out     = %.3f, %.3f, %.3f\n", double(vout.x), double(vout.y),
-			double(vout.z));
-	printf("=====================\n");
-	return;
+  printf("usage:\n");
+  printf("Normal operation: quad {start|stop|status}\n");
+  printf("\n");
+  return;
 }
 
-template<int M, int N>
-void PrintMatrix(Matrix<M, N> m);
-
-template<int M, int N>
-void PrintMatrix(Matrix<M, N> m)
+int logicThread(int argc, char *argv[])
 {
-	printf("=====================\n");
-	for (int i = 0; i < M; i++)
-	{
-		for (int j = 0; j < N; j++)
-		{
-			printf("\t%.3f,", double(m(i, j)));
-		}
-		printf("\n");
-	}
+  static struct hrt_call ol_tick_call;
+  memset(&ol_tick_call, 0, sizeof(ol_tick_call));
+
+  printf("Started: fast_loop...\n");
+
+  sem_t _sem;
+  sem_init(&_sem, 0, 0);
+
+  const hrt_abstime updatePeriod = 1000000/ONBOARD_FREQUENCY;
+  hrt_call_every(&ol_tick_call, updatePeriod, updatePeriod, &OnTimer, &_sem);
+
+  perf_counter_t perf_timer_obLogic;
+  perf_timer_obLogic = perf_alloc(PC_ELAPSED, "quad_logic_run");
+
+  while(thread_running)
+  {
+    sem_wait(&_sem);
+    perf_begin(perf_timer_obLogic);
+
+    //TODO: set inputs
+
+    logic.Run();
+
+    //TODO outputs
+
+    perf_end(perf_timer_obLogic);
+  }
+
+  hrt_cancel(&ol_tick_call);
+  usleep(100);
+  sem_destroy(&_sem);
+
+  printf("Exiting: fast_loop\n");
+
+  return 0;
 }
 
-void TestMatrix(void);
-void TestMatrix(void)
+
+int StartMainDaemon(void)
 {
-	Matrix<4, 3> m43;
-	Matrix<3, 2> m32;
+  if(thread_running)
+  {
+    printf("Thread already running\n");
+    return 0;
+  }
 
-	for (int i = 0; i < 4; i++)
-	{
-		for (int j = 0; j < 4; j++)
-		{
-			m43(i, j) = i + j;
-		}
-	}
+  usleep(100000);
 
-	for (int i = 0; i < 3; i++)
-	{
-		for (int j = 0; j < 2; j++)
-		{
-			m32(i, j) = i + j;
-			if (i * j < 0)
-			{
-				m32(i, j) *= -1;
-			}
-		}
-	}
+  printf("Started\n");
+  thread_running = true;
 
-	Matrix<4, 2> out = m43 * m32;
+    daemon_task = px4_task_spawn_cmd("logic_quad",
+                     SCHED_DEFAULT,
+                     SCHED_PRIORITY_DEFAULT,
+                     4096,
+                     logicThread,
+                     (char *const *)NULL);
 
-	printf("Product of \n");
-	PrintMatrix<4,3>(m43);
-	printf("and\n");
-	PrintMatrix<3,2>(m32);
-	printf("Equals\n");
-	PrintMatrix<4,2>(out);
-
+  return 0;
 }
 
-extern "C" __EXPORT int QuadcopterLogic_main(int argc, char *argv[]);
-
-int QuadcopterLogic_main(int argc, char *argv[])
+int StopMainDaemon()
 {
-	TestRotations<float>();
-	TestMatrix();
-	TestTiming();
-	return 0;
+  if(!thread_running) return 0;
+  thread_running = false;
+
+  usleep(1000);
+  OnTimer(nullptr);
+
+  printf("done!\n");
+  return 0;
+}
+
+int quad_main(int argc, char *argv[])
+{
+  if (argc < 1)
+  {
+    usage();
+    return -1;
+  }
+
+  if (!strcmp(argv[1], "start")) return StartMainDaemon();
+  if (!strcmp(argv[1], "stop"))  return StopMainDaemon();
+
+  if(!strcmp(argv[1], "test") || !strcmp(argv[1], "t"))
+  {
+    if(argc < 2)
+    {
+      usage();
+      return -1;
+    }
+
+    //TODO: test modes
+  }
+
+  if (!strcmp(argv[1], "status"))
+  {
+    if (thread_running)
+    {
+      printf("\tquad is running.\n");
+    }
+    else
+    {
+      printf("\tquad not started\n");
+    }
+    return 0;
+  }
+
+  usage();
+  return -1;
 }
