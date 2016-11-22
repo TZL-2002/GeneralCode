@@ -1,5 +1,6 @@
 include_directories(${CMAKE_SOURCE_DIR}/src/lib/Components/)
 include_directories(${CMAKE_SOURCE_DIR}/src/lib/Common/)
+add_definitions(-D_MICROCONTROLLER)
 
 px4_add_module(
 	MODULE lib__Components

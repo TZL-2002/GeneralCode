@@ -12,7 +12,7 @@
 
 #include <stdint.h>
 
-#ifdef _MCU
+#ifdef _MICROCONTROLLER
 #include <drivers/drv_hrt.h>
 
 #else
@@ -41,7 +41,7 @@ public:
 
 	inline uint64_t GetMicroSeconds(void) const
 	{
-#ifdef _MCU
+#ifdef _MICROCONTROLLER
 		return (hrt_absolute_time() - _lastResetTime_usec);
 #else
 		return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-_lastResetTime).count();
@@ -50,7 +50,7 @@ public:
 
 	inline void Reset(void)
 	{
-#ifdef _MCU
+#ifdef _MICROCONTROLLER
 		_lastResetTime_usec = hrt_absolute_time();
 #else
 		_lastResetTime = std::chrono::steady_clock::now();
@@ -59,7 +59,7 @@ public:
 
 private:
 
-#ifdef _MCU
+#ifdef _MICROCONTROLLER
 	uint64_t _lastResetTime_usec;
 #else
 	std::chrono::time_point<std::chrono::steady_clock> _lastResetTime;
