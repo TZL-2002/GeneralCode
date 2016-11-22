@@ -19,4 +19,4 @@ set(COMPONENTS_DIR ${CMAKE_CURRENT_LIST_DIR}/Components)
 add_subdirectory(Common)
 add_subdirectory(Components)
 
-add_subdirectory(Apps)
+add_subdirectory(PC-Apps)
