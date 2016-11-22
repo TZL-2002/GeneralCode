@@ -29,17 +29,18 @@ class __EXPORT Timer
 {
 public:
 	Timer(void)
+        :_lastResetTime_usec(0)
 	{
 		Reset();
 	}
 
 	template<typename Real>
-	inline Real GetSeconds(void) const
+	Real GetSeconds(void) const
 	{
 		return (Real)(GetMicroSeconds()*Real(1e-6)); //from microseconds, to seconds
 	}
 
-	inline uint64_t GetMicroSeconds(void) const
+	uint64_t GetMicroSeconds(void) const
 	{
 #ifdef _MICROCONTROLLER
 		return (hrt_absolute_time() - _lastResetTime_usec);
@@ -48,7 +49,7 @@ public:
 #endif
 	}
 
-	inline void Reset(void)
+	void Reset(void)
 	{
 #ifdef _MICROCONTROLLER
 		_lastResetTime_usec = hrt_absolute_time();
