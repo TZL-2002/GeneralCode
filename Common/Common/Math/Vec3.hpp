@@ -38,6 +38,12 @@ class Vec3 {
         z(zin) {
   }  //!< Initialise vector
 
+  Vec3(const Real in[3])
+      : x(in[0]),
+        y(in[1]),
+        z(in[2]) {
+  }  //!< Initialise vector
+
   Vec3(Vec3<double> const &in)
       : x(Real(in.x)),
         y(Real(in.y)),
