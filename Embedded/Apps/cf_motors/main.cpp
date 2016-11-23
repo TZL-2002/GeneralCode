@@ -10,6 +10,7 @@
 #include <px4_config.h>
 #include <px4_tasks.h>
 #include <px4_posix.h>
+#include <poll.h>
 
 #include <nuttx/sched.h>
 
@@ -23,24 +24,21 @@
 
 #include "drivers/drv_pwm_output.h"
 
+#include <uORB/topics/actuator_direct.h>
+
+#include "Common/Time/Timer.hpp"
+
 static volatile bool thread_running = false; /**< Daemon status flag */
 static int daemon_task; /**< Handle of daemon task / thread */
 
 extern "C" __EXPORT int cf_motors_main(int argc, char *argv[]);
-void cf_motors_onTimer(void* p);
-int motorsThread(int argc, char *argv[]);
-int cf_motors_stopMainDaemon();
+int testMotors(float desiredSpeed);
+int cf_motors_thread(int argc, char *argv[]);
+int pwm_value_from_speed(const float speed);
 
-const unsigned LOOP_FREQUENCY = 1000;
+const unsigned LOOP_FREQUENCY = 1000; //Hz
 
-void cf_motors_onTimer(void* p)
-{
-	sem_t* _sem = (sem_t*) p;
-	int svalue;
-	sem_getvalue(_sem, &svalue);
-	if (svalue < 0)
-		sem_post(_sem);
-}
+int sub_fd_actuator_direct = orb_subscribe(ORB_ID(actuator_direct));
 
 static void usage()
 {
@@ -50,7 +48,13 @@ static void usage()
 	return;
 }
 
-int motorsThread(int argc, char *argv[])
+int pwm_value_from_speed(const float speed)
+{
+	//TODO: @Loren, insert function here.
+	return int(speed);//temp, just assume it's a feed-through
+}
+
+int testMotors(float desiredSpeed)
 {
 	const uint32_t updatePeriod_us = 1000000 / LOOP_FREQUENCY;
 	printf("sleep  = %d\n", int(updatePeriod_us));
@@ -68,27 +72,13 @@ int motorsThread(int argc, char *argv[])
     int ret2 = ioctl(fd, PWM_SERVO_ARM, 0);
 	printf("Arming = %d, %d\n", ret1, ret2);
 
-	int counter = 0;
-	int pwm_value;
-	if(argc>1)
-	{
-		//assume user is passing a PWM value
-		pwm_value = atoi(argv[1]);
-		printf("input = <%s> -> %d\n", argv[1], pwm_value);
-	}
-	else
-	{
-		pwm_value = 100;
-	}
+    int pwm_value = pwm_value_from_speed(desiredSpeed);
 
-	while (thread_running)
-	{
-		counter++;
-		if (counter > 1000)
-		{
-			thread_running = false;
-		}
+    Timer t;
+    const float RUN_TIME = 5.0f;
 
+    while(t.GetSeconds<float>() < RUN_TIME)
+	{
 		for (int i = 0; i < 4; i++)
 		{
 			int ret = ioctl(fd, PWM_SERVO_SET(i), pwm_value);
@@ -118,21 +108,77 @@ int motorsThread(int argc, char *argv[])
     int ret = ioctl(fd, PWM_SERVO_DISARM, 0);
     printf("Disarmed PWM =%d\n", ret);
 
-	printf("Exiting: fast_loop\n");
-
 	return 0;
 }
 
-int cf_motors_stopMainDaemon()
+int cf_motors_thread(int argc, char *argv[])
 {
-	if (!thread_running)
-		return 0;
-	thread_running = false;
+	const uint32_t updatePeriod_us = 1000000 / LOOP_FREQUENCY;
+	printf("sleep  = %d\n", int(updatePeriod_us));
 
-	usleep(1000);
-	cf_motors_onTimer(nullptr);
+	/* open for ioctl only */
+	const char *dev = PWM_OUTPUT0_DEVICE_PATH;
+	int fd = open(dev, 0);
 
-	printf("done!\n");
+	if (fd < 0) {
+		printf("can't open %s, err = %d\n", dev, fd);
+		return -1;
+	}
+
+    int ret1 = ioctl(fd, PWM_SERVO_SET_ARM_OK, 0);
+    int ret2 = ioctl(fd, PWM_SERVO_ARM, 0);
+	printf("Arming = %d, %d\n", ret1, ret2);
+
+
+    px4_pollfd_struct_t fds[1];
+    fds[0].fd = sub_fd_actuator_direct;
+    fds[0].events = POLLIN;
+
+    bool motorsOff = true;
+
+	while (thread_running)
+	{
+		int poll_ret = px4_poll(fds, 1, 1000);
+		if(poll_ret==0 && !motorsOff)
+		{
+			//time-out, but motors' last command wasn't zero!
+			//PANIC!
+            thread_running = false;
+            motorsOff = true;
+            break;
+		}
+
+		/*
+		for (int i = 0; i < 4; i++)
+		{
+			int ret = ioctl(fd, PWM_SERVO_SET(i), pwm_value);
+
+			if (ret != OK)
+			{
+				err(1, "PWM_SERVO_SET(%d)", i);
+			}
+		}
+		*/
+
+		usleep(updatePeriod_us);//TODO THis isn't very nice, there will be jitter between logic creating motor commands, and them beign executed.
+	}
+
+	//Make sure we exit with motors off:
+    for (int i = 0; i < 4; i++)
+    {
+        int ret = ioctl(fd, PWM_SERVO_SET(i), 0);
+
+        if (ret != OK)
+        {
+            err(1, "PWM_SERVO_SET(%d)", i);
+        }
+    }
+
+    int ret = ioctl(fd, PWM_SERVO_DISARM, 0);
+    printf("Disarmed PWM =%d\n", ret);
+
+	printf("Exiting: fast_loop\n");
+
 	return 0;
 }
 
@@ -142,6 +188,32 @@ int cf_motors_main(int argc, char *argv[])
 	{
 		usage();
 		return -1;
+	}
+
+	if (!strcmp(argv[1], "test"))
+	{
+        if (thread_running)
+        {
+            printf("A thread already running\n");
+            return -1;
+        }
+
+        float desSpeed;
+        if(argc>2)
+        {
+            desSpeed = atof(argv[2]);
+            printf("input = <%s> -> %f\n", argv[1], double(desSpeed));
+        }
+        else
+        {
+            desSpeed = 100;
+        }
+
+        testMotors(desSpeed);
+
+        usleep(100000);
+
+        return 0;
 	}
 
 	if (!strcmp(argv[1], "start"))
@@ -157,14 +229,26 @@ int cf_motors_main(int argc, char *argv[])
         thread_running = true;
 
         daemon_task = px4_task_spawn_cmd("cf_motors", SCHED_DEFAULT,
-            SCHED_PRIORITY_DEFAULT + 5, 2000, motorsThread,
+            SCHED_PRIORITY_DEFAULT + 5, 2000, cf_motors_thread,
                 (argv) ? (char * const *) &argv[2] : (char * const *) NULL);
 
         printf("Started\n");
         return 0;
 	}
+
 	if (!strcmp(argv[1], "stop"))
-		return cf_motors_stopMainDaemon();
+	{
+        if (!thread_running)
+        {
+        	printf("Nothing to do...\n");
+            return 0;
+        }
+
+        thread_running = false;
+
+        printf("Stopped!\n");
+        return 0;
+	}
 
 	if (!strcmp(argv[1], "test") || !strcmp(argv[1], "t"))
 	{
