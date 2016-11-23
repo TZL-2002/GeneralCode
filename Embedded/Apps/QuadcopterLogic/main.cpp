@@ -5,25 +5,21 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <pthread.h>
+
+#include <nuttx/sched.h>
 
 #include <px4_config.h>
 #include <px4_tasks.h>
 #include <px4_posix.h>
 
-#include <nuttx/sched.h>
-
 #include <systemlib/systemlib.h>
 #include <systemlib/perf_counter.h>
 #include <systemlib/err.h>
 
-#include <uORB/topics/actuator_direct.h>
-
-struct actuator_direct_s actuatorCmds;
-orb_advert_t actuatorCmds_pub_fd;
-
 #include <uORB/uORB.h>
-
-#include <pthread.h>
+#include <uORB/topics/actuator_direct.h>
+#include <uORB/topics/battery_status.h>
 
 #include "Components/Logic/QuadcopterLogic.hpp"
 
@@ -33,14 +29,10 @@ static int daemon_task; /**< Handle of daemon task / thread */
 extern "C" __EXPORT int quad_main(int argc, char *argv[]);
 void OnTimer(void* p);
 int logicThread(int argc, char *argv[]);
-int StartMainDaemon(void);
-int StopMainDaemon();
 
-const unsigned ONBOARD_FREQUENCY = 1000;
+const unsigned ONBOARD_FREQUENCY = 1000;//Hz
 
-using namespace Onboard;
-
-QuadcopterLogic logic;
+Onboard::QuadcopterLogic logic;
 
 void OnTimer(void* p)
 {
@@ -59,8 +51,26 @@ static void usage()
 	return;
 }
 
+//UORB STUFF
+struct actuator_direct_s actuatorCmds;
+orb_advert_t actuatorCmds_pub_fd;
+int battery_sub;
+
+volatile unsigned numCmdsSent = 0;
+
 int logicThread(int argc, char *argv[])
 {
+	static bool haveAdvertised = false;
+	if(!haveAdvertised)
+	{
+		haveAdvertised = true;
+		memset(&actuatorCmds, 0, sizeof(actuatorCmds));
+		actuatorCmds_pub_fd = orb_advertise(ORB_ID(actuator_direct), &actuatorCmds);
+		printf("Advertising uorb = %d\n", int(actuatorCmds_pub_fd));
+
+        battery_sub = orb_subscribe(ORB_ID(battery_status));
+	}
+
 	static struct hrt_call ol_tick_call;
 	memset(&ol_tick_call, 0, sizeof(ol_tick_call));
 
@@ -81,6 +91,15 @@ int logicThread(int argc, char *argv[])
 		perf_begin(perf_timer_obLogic);
 
 		//TODO: set inputs
+		bool updated;
+
+		updated = false;
+		orb_check(battery_sub, &updated);
+		if (updated) {
+			battery_status_s batt;
+			orb_copy(ORB_ID(battery_status), battery_sub, &batt);
+			//TODO: set batt status to logic
+		}
 
 		logic.Run();
 
@@ -88,9 +107,16 @@ int logicThread(int argc, char *argv[])
 		for(int i=0; i<4; i++)
 		{
 //			actuatorCmds.values[i] = logic.GetMotorSpeedCmd(i);
-            actuatorCmds.values[i] = 100;
+            actuatorCmds.values[i] = 50;
 		}
-        orb_publish(ORB_ID(actuator_direct), actuatorCmds_pub_fd, &actuatorCmds);
+        int res = orb_publish(ORB_ID(actuator_direct), actuatorCmds_pub_fd, &actuatorCmds);
+        if(res < 0)
+        {
+        	thread_running = false;
+        	printf("Error publishing to uorb = %d\n", res);
+        	continue;
+        }
+        numCmdsSent++;
 
 		//TODO outputs
 
@@ -106,48 +132,8 @@ int logicThread(int argc, char *argv[])
 	return 0;
 }
 
-int StartMainDaemon(void)
-{
-	if (thread_running)
-	{
-		printf("Thread already running\n");
-		return 0;
-	}
-
-	usleep(100000);
-
-	printf("Started\n");
-	thread_running = true;
-
-	daemon_task = px4_task_spawn_cmd("logic_quad", SCHED_DEFAULT,
-	SCHED_PRIORITY_DEFAULT, 4096, logicThread, (char * const *) NULL);
-
-	return 0;
-}
-
-int StopMainDaemon()
-{
-	if (!thread_running)
-		return 0;
-	thread_running = false;
-
-	usleep(1000);
-	OnTimer(nullptr);
-
-	printf("done!\n");
-	return 0;
-}
-
 int quad_main(int argc, char *argv[])
 {
-	static bool haveAdvertised = false;
-	if(!haveAdvertised)
-	{
-		haveAdvertised = true;
-		memset(&actuatorCmds, 0, sizeof(actuatorCmds));
-		actuatorCmds_pub_fd = orb_advertise(ORB_ID(actuator_direct), &actuatorCmds);
-
-	}
 
 	if (argc < 1)
 	{
@@ -156,9 +142,36 @@ int quad_main(int argc, char *argv[])
 	}
 
 	if (!strcmp(argv[1], "start"))
-		return StartMainDaemon();
+	{
+        if (thread_running)
+        {
+            printf("Thread already running\n");
+            return 0;
+        }
+
+        thread_running = true;
+
+        daemon_task = px4_task_spawn_cmd("logic_quad", SCHED_DEFAULT,
+        SCHED_PRIORITY_DEFAULT, 4096, logicThread, (char * const *) NULL);
+
+        printf("Started\n");
+        return 0;
+	}
 	if (!strcmp(argv[1], "stop"))
-		return StopMainDaemon();
+	{
+		if (!thread_running)
+		{
+			printf("thread not running\n");
+			return 0;
+		}
+		thread_running = false;
+
+		usleep(1000);
+		OnTimer(nullptr);
+
+		printf("done!\n");
+		return 0;
+	}
 
 	if (!strcmp(argv[1], "test") || !strcmp(argv[1], "t"))
 	{
@@ -175,7 +188,8 @@ int quad_main(int argc, char *argv[])
 	{
 		if (thread_running)
 		{
-			printf("\tquad is running.\n");
+			printf("quad is running.\n");
+			printf("\tpublished %d cmds\n", numCmdsSent);
 		}
 		else
 		{

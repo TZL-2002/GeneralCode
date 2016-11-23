@@ -39,12 +39,16 @@ int pwm_value_from_speed(const float speed);
 
 const unsigned LOOP_FREQUENCY = 1000; //Hz
 
-int sub_fd_actuator_direct = orb_subscribe(ORB_ID(actuator_direct));
+volatile unsigned numTimeouts = 0;
+volatile unsigned numCmdsReceived = 0;
+
+int sub_fd_actuator_direct = 0;
 
 static void usage()
 {
 	printf("usage:\n");
 	printf("Normal operation: cf_motor {start|stop|status}\n");
+	printf(" Test operation (replace <N> with desired speed [rad/s]: cf_motor test N\n");
 	printf("\n");
 	return;
 }
@@ -106,14 +110,24 @@ int testMotors(float desiredSpeed)
         }
     }
 
-    int ret = ioctl(fd, PWM_SERVO_DISARM, 0);
-    printf("Disarmed PWM =%d\n", ret);
+    ioctl(fd, PWM_SERVO_DISARM, 0);
 
 	return 0;
 }
 
 int cf_motors_thread(int argc, char *argv[])
 {
+	if(!sub_fd_actuator_direct)
+	{
+		 sub_fd_actuator_direct = orb_subscribe(ORB_ID(actuator_direct));
+	}
+
+	if(sub_fd_actuator_direct <= 0)
+	{
+		printf("Error in sub_fd_actuator_direct  = %d\n", sub_fd_actuator_direct);
+		return -1;
+	}
+
 	const uint32_t updatePeriod_us = 1000000 / LOOP_FREQUENCY;
 	printf("sleep  = %d\n", int(updatePeriod_us));
 
@@ -138,34 +152,52 @@ int cf_motors_thread(int argc, char *argv[])
     struct actuator_direct_s actuatorCmds;
 
     bool motorsOff = true;
+    const unsigned MOTOR_TIMEOUT_ms = 50;//if we don't receive a command every this often, kill motors.
 
 	while (thread_running)
 	{
-		int poll_ret = px4_poll(fds, 1, 1000);
-		if(poll_ret==0 && !motorsOff)
+		int poll_ret = px4_poll(fds, 1, MOTOR_TIMEOUT_ms);
+		if(poll_ret==0)
 		{
-			//time-out, but motors' last command wasn't zero!
-			//PANIC!
+			numTimeouts++;
+			if(motorsOff)
+            {
+                //nothing to be done.
+                continue;
+            }
+            //time-out, but motors' last command wasn't zero!
+            //PANIC!
             thread_running = false;
             motorsOff = true;
+            printf("Timeout panic! Killing motors\n");
             break;
 		}
 
 	    if (fds[0].revents & POLLIN) {
 	        /* obtained data for the first file descriptor */
 	        /* copy sensors raw data into local buffer */
+	    	numCmdsReceived++;
 	        orb_copy(ORB_ID(actuator_direct), sub_fd_actuator_direct, &actuatorCmds);
+	        if(actuatorCmds.nvalues==0 && motorsOff)
+	        {
+	        	//empty command, most likely the first we get. Skip it.
+	        	continue;
+	        }
 	        if(actuatorCmds.nvalues!=4)
 			{
 	        	//Incorrect number of motors!
-                err(1, "PWM: incorrect number of motors!", actuatorCmds.nvalues);
+                err(1, "PWM: incorrect number of motors! %d", actuatorCmds.nvalues);
 				thread_running = false;
-				motorsOff = true;
 				break;
 	        }
 
             for (int i = 0; i < 4; i++)
             {
+            	if(actuatorCmds.values[i] > 0)
+            	{
+            		motorsOff = false;
+            	}
+
                 int ret = ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(actuatorCmds.values[i]));
 
                 if (ret != OK)
@@ -189,10 +221,9 @@ int cf_motors_thread(int argc, char *argv[])
         }
     }
 
-    int ret = ioctl(fd, PWM_SERVO_DISARM, 0);
-    printf("Disarmed PWM =%d\n", ret);
+    ioctl(fd, PWM_SERVO_DISARM, 0);
 
-	printf("Exiting: fast_loop\n");
+	printf("Exiting: cf_motors_thread\n");
 
 	return 0;
 }
@@ -281,6 +312,7 @@ int cf_motors_main(int argc, char *argv[])
 		if (thread_running)
 		{
 			printf("\tmotors is running.\n");
+			printf("\tNum timeouts = %d, num cmds = %d\n", numTimeouts, numCmdsReceived);
 		}
 		else
 		{
