@@ -53,6 +53,17 @@ class QuadcopterLogic {
     _imuAccelerometer.meas = Vec3f(x, y, z);
   }
 
+  void SetUWBRange(uint8_t const targetId, float const range, Vec3f const targetPos, float const targetPosCov[6]) {
+    _rangeMeas.isNew = true;
+    _rangeMeas.targetId = targetId;
+    _rangeMeas.range = range;
+    _rangeMeas.count++;
+    _rangeMeas.targetPos = targetPos;
+    for(int i=0; i<6; i++){
+      _rangeMeas.targetPosCov[i] = targetPosCov[i];
+    }
+  }
+
   enum FlightState {
     //TODO: add an initial state to enable...
     FS_FULLY_AUTONOMOUS,
@@ -75,7 +86,7 @@ class QuadcopterLogic {
 
   void PrintStatus() const  //for debugging purposes
   {
-    printf("Quad logic debugging status\n");
+    printf("Quad logic debugging status, over %d cycles\n", _cycleCounter);
     printf("\tBattery:\n");
     printf("\t\tnum meas = %d, last = [%.3fV, %.3fA]\n", _battMeas.count,
            double(_battMeas.voltage), double(_battMeas.current));
@@ -87,12 +98,18 @@ class QuadcopterLogic {
     printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)m/s**2\n",
            _imuRateGyro.count, double(_imuRateGyro.meas.x),
            double(_imuRateGyro.meas.y), double(_imuRateGyro.meas.z));
+    printf("\tUWB ranges:\n");
+    printf("\t\tnum meas = %d, last id = %d, range = %.3fm, target pos = (%.3f, %.3f, %.3f)m\n",
+           _rangeMeas.count, _rangeMeas.targetId, double(_rangeMeas.range),
+           double(_rangeMeas.targetPos.x), double(_rangeMeas.targetPos.y), double(_rangeMeas.targetPos.z));
     printf("\n\n\n");
   }
 
  private:
 
   FlightState _state;
+
+  unsigned _cycleCounter;//how many times has Run() been called?
 
   //estimator
   Vec3f _estPos;
@@ -124,6 +141,15 @@ class QuadcopterLogic {
   };
 
   Vec3fMeas _imuRateGyro, _imuAccelerometer;  //imu measurements
+
+  struct {
+    bool isNew;
+    unsigned count;
+    uint8_t targetId;
+    float range;
+    Vec3f targetPos;
+    float targetPosCov[6];
+  } _rangeMeas;
 
   Timer _timer;
 };

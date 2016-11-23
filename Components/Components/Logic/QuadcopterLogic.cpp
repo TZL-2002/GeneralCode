@@ -34,9 +34,12 @@ void QuadcopterLogic::Initialise() {
   _timer.Reset();
 
   _state = FS_FULLY_AUTONOMOUS;
+
+  _cycleCounter = 0;
 }
 
 void QuadcopterLogic::Run() {
+  _cycleCounter++;
   //Quadcopter main loop
 
   //use the battery measurement data, if relevant

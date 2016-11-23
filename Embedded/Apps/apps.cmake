@@ -13,7 +13,6 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/build_crazyflie_default/mwmCMakeHack")
         lib/Components
         )
 else()
-	MESSAGE( WARN "You will have to run make again!")
+	MESSAGE( [WARN] " You will have to run make again!")
+    file(WRITE "${CMAKE_SOURCE_DIR}/build_crazyflie_default/mwmCMakeHack" "A hack for labcode" )
 endif()
-
-file(WRITE "${CMAKE_SOURCE_DIR}/build_crazyflie_default/mwmCMakeHack" "A hack for labcode" )

@@ -4,96 +4,108 @@
 #include "DW1000Constants.h"
 #include "DW1000.h"
 
-namespace DW1000NS{
-class P2PRanging
-{
-public:
-	enum MessageTypes
-	{
-		MSG_RANGING_INIT = 0, //initiate the ranging exchange A->B.
-		MSG_RANGING_REPLY1 = 1, //acknowledge receipt of "MSG_RANGING_INIT", B->A
-		MSG_RANGING_REPLY2 = 2, //Third message in exchange, A->B
-		MSG_RANGING_REPORT = 3, //Computed range, B->A
-		MSG_RANGING_FAILED = 255, //exchange failed.
-	};
+namespace DW1000NS {
+class P2PRanging {
+ public:
+  enum MessageTypes {
+    MSG_RANGING_INIT = 0,  //initiate the ranging exchange A->B.
+    MSG_RANGING_REPLY1 = 1,  //acknowledge receipt of "MSG_RANGING_INIT", B->A
+    MSG_RANGING_REPLY2 = 2,  //Third message in exchange, A->B
+    MSG_RANGING_REPORT = 3,  //Computed range, B->A
+    MSG_RANGING_FAILED = 255,  //exchange failed.
+  };
 
-	enum MessageFields
-	{
-		MSG_FIELD_TYPE = 0, //what type of message is this?
-		MSG_FIELD_SENDER_ID = MSG_FIELD_TYPE + 1,
-		MSG_FIELD_TARGET_ID = MSG_FIELD_SENDER_ID  + 1,
-		MSG_FIELD_INTERACTION_COUNTER = MSG_FIELD_TARGET_ID + 1,
-		MSG_FIELD_DATA_START = MSG_FIELD_INTERACTION_COUNTER + 1,
-	};
+  enum MessageFields {
+    MSG_FIELD_TYPE = 0,  //what type of message is this?
+    MSG_FIELD_SENDER_ID = MSG_FIELD_TYPE + 1,
+    MSG_FIELD_TARGET_ID = MSG_FIELD_SENDER_ID + 1,
+    MSG_FIELD_INTERACTION_COUNTER = MSG_FIELD_TARGET_ID + 1,
+    MSG_FIELD_DATA_START = MSG_FIELD_INTERACTION_COUNTER + 1,
+  };
 
-	enum
-	{ //some constants
-		LEN_DATA = 19,
-		RESET_PERIOD_MS = 3,
-		DELAY_TIME_US = 300,
-	};
+  enum {  //some constants
+    LEN_DATA = 19,
+    RESET_PERIOD_MS = 3,
+    DELAY_TIME_US = 300,
+  };
 
-	P2PRanging();
+  P2PRanging();
 
-	static int Initialize(uint8_t deviceId, uint16_t networkId);
+  static int Initialize(uint8_t deviceId, uint16_t networkId);
 
-	static void LoopFunction(void);
+  static void LoopFunction(void);
 
-	void printStatus();
-	void clearSysStatus();
+  static bool HaveNewResult(){
+    return _haveNewResult;
+  }
 
-	void setRangingTarget(uint8_t id){
-		_rangingTargetId = id;
-	}
+  static void GetLatestResult(float &range, uint8_t &senderId, float senderPos[3], float senderPosCov[6]){
+    range = _resultRange;
+    senderId = _resultTargetId;
+    for(int i=0; i<3; i++){
+      senderPos[i] = _resultTargetPos[i];
+    }
+    for(int i=0; i<6; i++){
+      senderPosCov[i] = _resultTargetPosCov[i];
+    }
 
-	static void runLoop();
+    return;
+  }
 
-private:
-	static void noteActivity()
-	{
-		_lastActivityTime_ms = DW1000Class::getCPUTimeMillis();
-	}
+  void printStatus();
+  void clearSysStatus();
 
-	static bool isRxMessageConsistent();
+  void setRangingTarget(uint8_t id) {
+    _rangingTargetId = id;
+  }
 
-	static void resetInactive();
+  static void runLoop();
 
-	static void handleSent();
-	static void handleReceived();
-	static void handleError();
-	static void handleReceiveFailed();
-	static void handleReceiveTimeout();
-	static void handleReceiveTimestampAvailable();
+ private:
+  static void noteActivity() {
+    _lastActivityTime_ms = DW1000Class::getCPUTimeMillis();
+  }
 
-	//the four message types
-	static void transmitRangingInit();
-	static void transmitRangingReply1();
-	static void transmitRangingReply2();
-	static void transmitRangeReport(const uint32_t curRange_um);
-	static void transmitRangeFailed();
+  static bool isRxMessageConsistent();
 
-	static void computeRangeAsymmetric();
-	static void computeRangeSymmetric();
+  static void resetInactive();
 
-	static void rangingReceiver(); //->setUpAsReceiver();
+  static void handleSent();
+  static void handleReceived();
+  static void handleError();
+  static void handleReceiveFailed();
+  static void handleReceiveTimeout();
+  static void handleReceiveTimestampAvailable();
 
-    void printMessageStr(MessageTypes msg);
+  //the four message types
+  static void transmitRangingInit();
+  static void transmitRangingReply1();
+  static void transmitRangingReply2();
+  static void transmitRangeReport(const uint32_t curRange_um);
+  static void transmitRangeFailed();
 
-	static volatile MessageTypes _expectedMsg;
-	static volatile MessageTypes _lastTxMsg;
-	static volatile MessageTypes _lastRxMsg;
+  static void computeRangeAsymmetric();
+  static void computeRangeSymmetric();
 
-	// message sent/received state
-	static volatile bool _haveUnhandledSentMsg;
-	static volatile bool _haveUnhandledReceivedMsg;
-	static volatile bool _haveUnhandledError;
-	static volatile bool _haveUnhandledReceiveFailed;
-	static volatile bool _haveUnhandledReceiveTimeout;
-	static volatile bool _haveUnhandledReceiveTimestampAvailable;
-	// protocol error state
-	static volatile bool _protocolFailed;
+  static void rangingReceiver();  //->setUpAsReceiver();
 
-	// timestamps to remember
+  void printMessageStr(MessageTypes msg);
+
+  static volatile MessageTypes _expectedMsg;
+  static volatile MessageTypes _lastTxMsg;
+  static volatile MessageTypes _lastRxMsg;
+
+  // message sent/received state
+  static volatile bool _haveUnhandledSentMsg;
+  static volatile bool _haveUnhandledReceivedMsg;
+  static volatile bool _haveUnhandledError;
+  static volatile bool _haveUnhandledReceiveFailed;
+  static volatile bool _haveUnhandledReceiveTimeout;
+  static volatile bool _haveUnhandledReceiveTimestampAvailable;
+  // protocol error state
+  static volatile bool _protocolFailed;
+
+  // timestamps to remember
 //	static volatile uint8_t _timestampRaw_RangingInit_tx[LEN_RX_STAMP];
 //	static volatile uint8_t _timestampRaw_RangingInit_rx[LEN_RX_STAMP];
 //	static volatile uint8_t _timestampRaw_Reply1_tx[LEN_RX_STAMP];
@@ -101,41 +113,47 @@ private:
 //	static volatile uint8_t _timestampRaw_Reply2_tx[LEN_RX_STAMP];
 //	static volatile uint8_t _timestampRaw_Reply2_rx[LEN_RX_STAMP];
 
-	// timestamps to remember
-	static DW1000Time _timeRangingInitSent;
-	static DW1000Time _timeRangingInitReceived;
-	static DW1000Time _timeRangingReply1Sent;
-	static DW1000Time _timeRangingReply1Received;
-	static DW1000Time _timeRangingReply2Sent;
-	static DW1000Time _timeRangingReply2Received;
-	// last computed range/time
-	static DW1000Time _timeComputedRange;
-	// data buffer
-	static uint8_t _rxData[LEN_DATA];
-	static uint8_t _txData[LEN_DATA];
-	// watchdog and reset period
-	static volatile uint32_t _lastActivityTime_ms;
-	// ranging counter (per second)
-	static uint16_t _successRangingCount;
-	static uint32_t _rangingCountPeriod;
-	static float _samplingRate;
+  // timestamps to remember
+  static DW1000Time _timeRangingInitSent;
+  static DW1000Time _timeRangingInitReceived;
+  static DW1000Time _timeRangingReply1Sent;
+  static DW1000Time _timeRangingReply1Received;
+  static DW1000Time _timeRangingReply2Sent;
+  static DW1000Time _timeRangingReply2Received;
+  // last computed range/time
+  static DW1000Time _timeComputedRange;
+  // data buffer
+  static uint8_t _rxData[LEN_DATA];
+  static uint8_t _txData[LEN_DATA];
+  // watchdog and reset period
+  static volatile uint32_t _lastActivityTime_ms;
+  // ranging counter (per second)
+  static uint16_t _successRangingCount;
+  static uint32_t _rangingCountPeriod;
+  static float _samplingRate;
 
-	static uint8_t _myId;
-	static uint8_t _commPartnerId;//the Id of the other party we're talking to
-	static uint8_t _rangingTargetId ;//next target for ranging (zero if no-one).
-    static uint16_t _networkId;
+  static uint8_t _myId;
+  static uint8_t _commPartnerId;  //the Id of the other party we're talking to
+  static uint8_t _rangingTargetId;  //next target for ranging (zero if no-one).
+  static uint16_t _networkId;
 
-	static unsigned _numRangingsInitiationsSent;
-	static unsigned _numRangingsInitiationsReceived;
-	static unsigned _numRangingsCompletedSent;
-	static unsigned _numRangingsCompletedReceived;
-	static unsigned _numTimeouts;
-	static unsigned _numResets;
-    static unsigned _numMsgReceived;
-    static unsigned _numMsgSent;
-    static unsigned _numMsgSentInit;
-    static unsigned volatile _numIRQReceived;
-    static unsigned volatile _numIRQSent;
+  static unsigned _numRangingsInitiationsSent;
+  static unsigned _numRangingsInitiationsReceived;
+  static unsigned _numRangingsCompletedSent;
+  static unsigned _numRangingsCompletedReceived;
+  static unsigned _numTimeouts;
+  static unsigned _numResets;
+  static unsigned _numMsgReceived;
+  static unsigned _numMsgSent;
+  static unsigned _numMsgSentInit;
+  static unsigned volatile _numIRQReceived;
+  static unsigned volatile _numIRQSent;
+
+  static bool _haveNewResult;
+  static uint8_t _resultTargetId;
+  static float _resultRange;
+  static float _resultTargetPos[3];
+  static float _resultTargetPosCov[6];
 };
 
-}// namespace DW1000NS
+}  // namespace DW1000NS

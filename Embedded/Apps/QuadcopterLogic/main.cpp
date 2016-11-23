@@ -1,4 +1,6 @@
 /* Quadcopter app
+ *
+ * TODO FIXME: We're only receiving IMU updates at 250Hz. Why?
  */
 
 #include <stdio.h>
@@ -22,6 +24,7 @@
 #include <uORB/topics/battery_status.h>
 #include <uORB/topics/sensor_accel.h>
 #include <uORB/topics/sensor_gyro.h>
+#include <uORB/topics/ranging_report.h>
 
 #include "Components/Logic/QuadcopterLogic.hpp"
 
@@ -57,6 +60,7 @@ orb_advert_t actuatorCmds_pub_fd = 0;
 int orb_sub_battery = 0;
 int orb_sub_imuAccel = 0;
 int orb_sub_imuGyro = 0;
+int orb_sub_rangingReport = 0;
 
 volatile unsigned numCmdsSent = 0;
 
@@ -79,6 +83,10 @@ int logicThread(int argc, char *argv[]) {
     orb_sub_imuGyro = orb_subscribe(ORB_ID(sensor_gyro));
   }
 
+  if (!orb_sub_rangingReport) {
+    orb_sub_rangingReport = orb_subscribe(ORB_ID(ranging_report));
+  }
+
   static struct hrt_call ol_tick_call;
   memset(&ol_tick_call, 0, sizeof(ol_tick_call));
 
@@ -96,6 +104,7 @@ int logicThread(int argc, char *argv[]) {
   battery_status_s batt;
   sensor_accel_s acc;
   sensor_gyro_s gyro;
+  ranging_report_s rangingReport;
   bool updated;
   while (thread_running) {
     sem_wait(&_sem);
@@ -119,24 +128,32 @@ int logicThread(int argc, char *argv[]) {
     orb_check(orb_sub_imuGyro, &updated);
     if (updated) {
       orb_copy(ORB_ID(sensor_gyro), orb_sub_imuGyro, &gyro);
-      logic.SetIMUMeasurementAccelerometer(gyro.x, gyro.y, gyro.z);
+      logic.SetIMUMeasurementRateGyro(gyro.x, gyro.y, gyro.z);
+    }
+    updated = false;
+    orb_check(orb_sub_rangingReport, &updated);
+    if (updated) {
+      orb_copy(ORB_ID(ranging_report), orb_sub_rangingReport, &rangingReport);
+      logic.SetUWBRange(rangingReport.rangeTargetId,
+                        rangingReport.range,
+                        Vec3f(rangingReport.targetPos),
+                        rangingReport.targetCov);
     }
 
     logic.Run();
 
     actuatorCmds.nvalues = 4;
     for (int i = 0; i < 4; i++) {
-//			actuatorCmds.values[i] = logic.GetMotorSpeedCmd(i);
-      actuatorCmds.values[i] = 50;
+      actuatorCmds.values[i] = logic.GetMotorSpeedCmd(i);
+      int res = orb_publish(ORB_ID(actuator_direct), actuatorCmds_pub_fd,
+                            &actuatorCmds);
+      if (res < 0) {
+        thread_running = false;
+        printf("Error publishing to uorb = %d\n", res);
+        continue;
+      }
+      numCmdsSent++;
     }
-    int res = orb_publish(ORB_ID(actuator_direct), actuatorCmds_pub_fd,
-                          &actuatorCmds);
-    if (res < 0) {
-      thread_running = false;
-      printf("Error publishing to uorb = %d\n", res);
-      continue;
-    }
-    numCmdsSent++;
 
     //TODO outputs
 
@@ -168,8 +185,8 @@ int quad_main(int argc, char *argv[]) {
     thread_running = true;
 
     daemon_task = px4_task_spawn_cmd("logic_quad", SCHED_DEFAULT,
-                                     SCHED_PRIORITY_DEFAULT, 4096, logicThread,
-                                     (char * const *) NULL);
+    SCHED_PRIORITY_DEFAULT,
+                                     4096, logicThread, (char * const *) NULL);
 
     printf("Started\n");
     return 0;
