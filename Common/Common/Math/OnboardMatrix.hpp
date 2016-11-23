@@ -19,7 +19,6 @@ using SquareMatrix = matrix::SquareMatrix<float, M>;
 
 #else
 #include <Eigen/Dense>
-#define PCAssert(a) assert((a));
 #endif
 
 

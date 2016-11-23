@@ -29,8 +29,12 @@ class __EXPORT Timer
 {
 public:
 	Timer(void)
+#ifdef _MICROCONTROLLER
         :_lastResetTime_usec(0)
 	{
+#else
+    {
+#endif
 		Reset();
 	}
 

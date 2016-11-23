@@ -24,6 +24,7 @@
 
 #include "drivers/drv_pwm_output.h"
 
+#include <uORB/uORB.h>
 #include <uORB/topics/actuator_direct.h>
 
 #include "Common/Time/Timer.hpp"
@@ -134,6 +135,8 @@ int cf_motors_thread(int argc, char *argv[])
     fds[0].fd = sub_fd_actuator_direct;
     fds[0].events = POLLIN;
 
+    struct actuator_direct_s actuatorCmds;
+
     bool motorsOff = true;
 
 	while (thread_running)
@@ -148,17 +151,29 @@ int cf_motors_thread(int argc, char *argv[])
             break;
 		}
 
-		/*
-		for (int i = 0; i < 4; i++)
-		{
-			int ret = ioctl(fd, PWM_SERVO_SET(i), pwm_value);
-
-			if (ret != OK)
+	    if (fds[0].revents & POLLIN) {
+	        /* obtained data for the first file descriptor */
+	        /* copy sensors raw data into local buffer */
+	        orb_copy(ORB_ID(actuator_direct), fds, &actuatorCmds);
+	        if(actuatorCmds.nvalues!=4)
 			{
-				err(1, "PWM_SERVO_SET(%d)", i);
-			}
-		}
-		*/
+	        	//Incorrect number of motors!
+                err(1, "PWM: incorrect number of motors!", actuatorCmds.nvalues);
+				thread_running = false;
+				motorsOff = true;
+				break;
+	        }
+
+            for (int i = 0; i < 4; i++)
+            {
+                int ret = ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(actuatorCmds.values[i]));
+
+                if (ret != OK)
+                {
+                    err(1, "PWM_SERVO_SET(%d)", i);
+                }
+            }
+	    }
 
 		usleep(updatePeriod_us);//TODO THis isn't very nice, there will be jitter between logic creating motor commands, and them beign executed.
 	}

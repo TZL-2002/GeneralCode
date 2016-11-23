@@ -1,4 +1,0 @@
-To get the embedded code to work, pull the relevant repo.
-Then, follow the instructions in the Readme file in src/lib/Common and src/lib/Components to link the files in "LinkCMakeLists".
-Finally, link the Apps folder:
-ln -s ~/Documents/Repos/LabCode/GeneralCode/Embedded/Apps  ~/Documents/Repos/LabCode/PX4-firmware/src/Apps
