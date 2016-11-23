@@ -1,6 +1,7 @@
-include_directories(${CMAKE_SOURCE_DIR}/src/lib/Components/)
-include_directories(${CMAKE_SOURCE_DIR}/src/lib/Common/)
 add_definitions(-D_MICROCONTROLLER)
+
+include_directories(${CMAKE_SOURCE_DIR}/src/lib/Common/)
+include_directories(${CMAKE_SOURCE_DIR}/src/lib/Components/)
 
 px4_add_module(
 	MODULE lib__Components
@@ -10,4 +11,3 @@ px4_add_module(
 	DEPENDS
 		lib__Common
 	)
-# vim: set noet ft=cmake fenc=utf-8 ff=unix :

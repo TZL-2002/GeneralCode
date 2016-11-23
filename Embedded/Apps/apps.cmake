@@ -1,8 +1,18 @@
 #Here we define our own apps, is included by the file "nuttx_crazyflie_default.cmake"
-set(config_module_list
-	${config_module_list}
-	Apps/QuadcopterLogic
-	Apps/TestApp
-	Apps/cf_motors
-)
 
+#HACK! Not sure why this is necessary, but we need to first do a build without our custom modules:
+if(EXISTS "${CMAKE_SOURCE_DIR}/build_crazyflie_default/mwmCMakeHack")
+
+    set(config_module_list
+        ${config_module_list}
+        Apps/QuadcopterLogic
+        Apps/TestApp
+        Apps/cf_motors
+        lib/Common
+        lib/Components
+        )
+else()
+	MESSAGE( WARN "You will have to run make again!")
+endif()
+
+file(WRITE "${CMAKE_SOURCE_DIR}/build_crazyflie_default/mwmCMakeHack" "A hack for labcode" )

@@ -154,7 +154,7 @@ int cf_motors_thread(int argc, char *argv[])
 	    if (fds[0].revents & POLLIN) {
 	        /* obtained data for the first file descriptor */
 	        /* copy sensors raw data into local buffer */
-	        orb_copy(ORB_ID(actuator_direct), fds, &actuatorCmds);
+	        orb_copy(ORB_ID(actuator_direct), sub_fd_actuator_direct, &actuatorCmds);
 	        if(actuatorCmds.nvalues!=4)
 			{
 	        	//Incorrect number of motors!
