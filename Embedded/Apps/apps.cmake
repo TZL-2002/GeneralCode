@@ -5,6 +5,7 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/build_crazyflie_default/mwmCMakeHack")
 
     set(config_module_list
         ${config_module_list}
+        Apps/dw1000ranging
         Apps/QuadcopterLogic
         Apps/TestApp
         Apps/cf_motors
