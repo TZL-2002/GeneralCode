@@ -15,7 +15,7 @@ public:
 			double maxSpeed, double thrustFromSpeedSqr, double torqueFromSpeedSqr,
 			double timeConst, double inertia);
 
-	void SetThrustCommand(double cmd){_thrustCmd = cmd;};
+	void SetSpeedCommand(double cmd){_speedCmd = cmd;};
 	virtual void Run(double dt);
 
 	void SetSpeed(double in) {_speed = in;};
@@ -42,7 +42,7 @@ private:
 
 	double _powerConsumptionInstantaneous; //[W]
 
-	double _thrustCmd;
+	double _speedCmd;
 
 };
 

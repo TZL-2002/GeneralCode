@@ -33,9 +33,11 @@ int main(void)
 	Eigen::Matrix<double, 3, 3> inertiaMatrix;
 	inertiaMatrix << inertia_xx, 0, 0, 0, inertia_yy, 0, 0, 0, inertia_zz;
 
-	Simulation::Quadcopter _quad(mass, inertiaMatrix, armLength, motorMinSpeed,
+	Simulation::Quadcopter quad(mass, inertiaMatrix, armLength, motorMinSpeed,
 			motorMaxSpeed, propThrustFromSpeedSqr, propTorqueFromSpeedSqr,
 			motorTimeConst, motorInertia);
+
+	quad.SetPosition(Vec3d(1,0,0));
 
 	ofstream logfile;
 	logfile.open("Logs/Simulation.csv");
@@ -45,7 +47,7 @@ int main(void)
 	double nextPrintTime = 0;
 	while (t < endTime)
 	{
-		_quad.Run(dt);
+		quad.Run(dt);
 
 		t += dt;
 		if (t > nextPrintTime)
@@ -55,14 +57,14 @@ int main(void)
 		}
 		//Write the simulation state to a file:
 		logfile << t << ",";
-		logfile << toCSV(_quad.GetPosition());
-		logfile << toCSV(_quad.GetVelocity());
-		logfile << toCSV(_quad.GetAttitude().ToEulerYPR());
-		logfile << toCSV(_quad.GetAngularVelocity());
-		logfile << _quad.GetMotorForce(0) << ",";
-		logfile << _quad.GetMotorForce(1) << ",";
-		logfile << _quad.GetMotorForce(2) << ",";
-		logfile << _quad.GetMotorForce(3) << ",";
+		logfile << toCSV(quad.GetPosition());
+		logfile << toCSV(quad.GetVelocity());
+		logfile << toCSV(quad.GetAttitude().ToEulerYPR());
+		logfile << toCSV(quad.GetAngularVelocity());
+		logfile << quad.GetMotorForce(0) << ",";
+		logfile << quad.GetMotorForce(1) << ",";
+		logfile << quad.GetMotorForce(2) << ",";
+		logfile << quad.GetMotorForce(3) << ",";
 		logfile << "\n";
 	}
 	printf("Done.\n");

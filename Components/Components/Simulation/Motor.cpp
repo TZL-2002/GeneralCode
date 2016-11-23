@@ -12,7 +12,7 @@ Motor::Motor(Vec3d position, Vec3d rotAxis, double minSpeed, double maxSpeed,
 				timeConstant), _inertia(inertia), _speed(0), _position(
 				position), _rotAxis(rotAxis), _thrustAxis(Vec3d(0, 0, 0)), _thrust(
 				Vec3d(0, 0, 0)), _torque(Vec3d(0, 0, 0)), _angularMomentum(
-				Vec3d(0, 0, 0)), _powerConsumptionInstantaneous(0), _thrustCmd(0)
+				Vec3d(0, 0, 0)), _powerConsumptionInstantaneous(0), _speedCmd(0)
 {
 	assert(thrustFromSpeedSqr > 0);
 	assert(torqueFromSpeedSqr > 0);
@@ -31,13 +31,10 @@ void Motor::Run(double dt)
 {
 	double oldSpeed = _speed;
 
-	//we limit thrust to be positive.
-	if (_thrustCmd < 0)
+	if (_speedCmd < 0)
 	{
-		_thrustCmd = 0;
+		_speedCmd = 0;
 	}
-
-	double speedCommand = sqrt(_thrustCmd / fabs(_thrustFromSpeedSqr));
 
 	//discretize time constant
 	double c;
@@ -50,7 +47,7 @@ void Motor::Run(double dt)
 		c = exp(-dt / _timeConstant);
 	}
 
-	_speed = c * _speed + (1 - c) * speedCommand;
+	_speed = c * _speed + (1 - c) * _speedCmd;
 
 	if (_speed > _maxSpeed)
 	{

@@ -104,7 +104,7 @@ private:
 	Vec3d _angVel;
 
 	std::vector<Motor> _motors;
-	float _motorThrustCommands[4];
+	float _motorSpeedCommands[4];
 
     Onboard::QuadcopterLogic _logic;
 };

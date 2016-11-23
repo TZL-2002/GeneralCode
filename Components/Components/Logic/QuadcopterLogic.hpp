@@ -16,7 +16,7 @@ public:
 	{
 		for(int i=0; i<4; i++)
 		{
-            _desMotorForces[i] = 0;
+            _desMotorSpeeds[i] = 0;
 		}
 		_state = FS_FULLY_AUTONOMOUS;
 		_mass = 0;
@@ -43,13 +43,10 @@ public:
 		_estAngVel = estAngVel;
 	}
 
-	void GetMotorForces(float desMotorForcesOut[4]) const
+	float GetMotorSpeedCmd(unsigned i) const
 	{
-		for (int i = 0; i < 4; i++)
-		{
-			desMotorForcesOut[i] = _desMotorForces[i];
-		}
-		return;
+		assert(i<4);
+		return _desMotorSpeeds[i];
 	}
 
 private:
@@ -69,8 +66,9 @@ private:
 	QuadcopterAngularVelocityController _angVelCtrl;
 	QuadcopterMixer _mixer;
 
-	float _desMotorForces[4];
+	float _desMotorSpeeds[4];
 	float _mass;//[kg]
+	float _propThrustConst;
 
 	Timer _timer;
 };

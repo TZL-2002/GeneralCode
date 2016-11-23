@@ -9,8 +9,8 @@ void QuadcopterLogic::Initialise()
 	const float posControl_natFreq = 2.0f;
 	const float posControl_damping = 0.7f;
 
-	const float attControl_timeConst_xy = 0.5f;//TODO??
-	const float attControl_timeConst_z  = 0.5f;//TODO??
+	const float attControl_timeConst_xy = 0.1f;//TODO??
+	const float attControl_timeConst_z  = 1.0f;//TODO??
 
 	const float angVelControl_timeConst_xy = 0.03f;//TODO??
 	const float angVelControl_timeConst_z  = 0.5f;//TODO??
@@ -21,6 +21,7 @@ void QuadcopterLogic::Initialise()
 	const float angVelControl_inertia_zz   = 29e-6f;//CF
 
 	const float quadArmLength = 46e-3f; //CF [m]
+	const float propellerThrustFromSpeedSqr = 6.8181e-8f;//[N/(rad/s)**2]
 	const float propellerTorqueFromThrust = 0.005964f;//[N.m/N]
 	const int prop0SpinDir = 1;//prop zero spins upwards
 
@@ -29,7 +30,7 @@ void QuadcopterLogic::Initialise()
 	_angVelCtrl.SetParameters(angVelControl_timeConst_xy,
 			angVelControl_timeConst_z, angVelControl_inertia_xx,
 			angVelControl_inertia_zz);
-    _mixer.SetParameters(quadArmLength, propellerTorqueFromThrust, prop0SpinDir);
+    _mixer.SetParameters(quadArmLength, propellerThrustFromSpeedSqr, propellerTorqueFromThrust, prop0SpinDir);
 
     _timer.Reset();
 
@@ -70,7 +71,7 @@ void QuadcopterLogic::Run()
 	{
 		for(int i=0; i<4; i++)
 		{
-            _desMotorForces[i] = 0;
+            _desMotorSpeeds[i] = 0;
 		}
 		return;
 	}
@@ -106,7 +107,14 @@ void QuadcopterLogic::Run()
     Vec3f const desAngVel = _attCtr.GetDesiredAngularVelocity(desAtt, _estAtt);
     Vec3f const desTorque = _angVelCtrl.GetDesiredTorques(desAngVel, _estAngVel);
 
-    _mixer.GetMotorForces(totalNormThrust*_mass, desTorque, _desMotorForces);
+    float desMotorForces[4];
+    _mixer.GetMotorForces(totalNormThrust*_mass, desTorque, desMotorForces);
+    //convert forces to spees
+    for(int i=0; i<4; i++)
+    {
+    	_desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(desMotorForces[i]);
+    }
+
     return;
 }
 

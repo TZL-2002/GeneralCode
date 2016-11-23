@@ -10,10 +10,10 @@ Quadcopter::Quadcopter(double mass, Eigen::Matrix<double, 3, 3> inertiaMatrix,
 				inertiaMatrix.inverse()), _mass(mass), _pos(0, 0, 0), _vel(0, 0,
 				0), _att(Rotationd::Identity()), _angVel(0, 0, 0), _logic()
 {
-	_motorThrustCommands[0] = 0;
-	_motorThrustCommands[1] = 0;
-	_motorThrustCommands[2] = 0;
-	_motorThrustCommands[3] = 0;
+	_motorSpeedCommands[0] = 0;
+	_motorSpeedCommands[1] = 0;
+	_motorSpeedCommands[2] = 0;
+	_motorSpeedCommands[3] = 0;
 
 	//motor constants:
 	Vec3d const spinDir(0, 0, 1);
@@ -38,7 +38,7 @@ void Quadcopter::Run(double dt)
 	int i = 0;
 	for (auto m = _motors.begin(); m != _motors.end(); m++)
 	{
-		m->SetThrustCommand(double(_motorThrustCommands[i]));
+		m->SetSpeedCommand(double(_motorSpeedCommands[i]));
 		m->Run(dt);
 		i++;
 
@@ -98,7 +98,10 @@ void Quadcopter::Run(double dt)
 	//Run the logic TODO: This assumes that the simulation & logic run at the same frequency...
 	_logic.Run();
 	//output the motor forces:
-	_logic.GetMotorForces(_motorThrustCommands);
+	for(int i=0; i<4; i++)
+	{
+        _motorSpeedCommands[i] = _logic.GetMotorSpeedCmd(i);
+	}
 
 	return;
 }
