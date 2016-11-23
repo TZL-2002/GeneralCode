@@ -25,49 +25,46 @@
 #define __EXPORT
 #endif
 
-class __EXPORT Timer
-{
-public:
-	Timer(void)
+class __EXPORT Timer {
+ public:
+  Timer(void)
 #ifdef _MICROCONTROLLER
         :_lastResetTime_usec(0)
-	{
+        {
 #else
-    {
+        {
 #endif
-		Reset();
-	}
+    Reset();
+  }
 
-	template<typename Real>
-	Real GetSeconds(void) const
-	{
-		return (Real)(GetMicroSeconds()*Real(1e-6)); //from microseconds, to seconds
-	}
+  template<typename Real>
+  Real GetSeconds(void) const {
+    return (Real) (GetMicroSeconds() * Real(1e-6));  //from microseconds, to seconds
+  }
 
-	uint64_t GetMicroSeconds(void) const
-	{
+  uint64_t GetMicroSeconds(void) const {
 #ifdef _MICROCONTROLLER
-		return (hrt_absolute_time() - _lastResetTime_usec);
+    return (hrt_absolute_time() - _lastResetTime_usec);
 #else
-		return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-_lastResetTime).count();
+    return std::chrono::duration_cast < std::chrono::microseconds
+        > (std::chrono::steady_clock::now() - _lastResetTime).count();
 #endif
-	}
+  }
 
-	void Reset(void)
-	{
+  void Reset(void) {
 #ifdef _MICROCONTROLLER
-		_lastResetTime_usec = hrt_absolute_time();
+    _lastResetTime_usec = hrt_absolute_time();
 #else
-		_lastResetTime = std::chrono::steady_clock::now();
+    _lastResetTime = std::chrono::steady_clock::now();
 #endif
-	}
+  }
 
-private:
+ private:
 
 #ifdef _MICROCONTROLLER
-	uint64_t _lastResetTime_usec;
+  uint64_t _lastResetTime_usec;
 #else
-	std::chrono::time_point<std::chrono::steady_clock> _lastResetTime;
+  std::chrono::time_point<std::chrono::steady_clock> _lastResetTime;
 #endif
 
 };

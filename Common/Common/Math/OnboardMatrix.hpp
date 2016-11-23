@@ -10,8 +10,7 @@
 #include <Eigen/Dense>
 #endif
 
-namespace Onboard
-{
+namespace Onboard {
 #ifdef _MICROCONTROLLER
 //we use the PX4 class
 template<int M, int N>
@@ -23,6 +22,7 @@ using SquareMatrix = matrix::SquareMatrix<float, M>;
 template<int M, int N>
 using Matrix = Eigen::Matrix<float, M, N>;
 template<int M>
-using SquareMatrix = Eigen::Matrix<float, M, M>;//TODO: Test
+using SquareMatrix = Eigen::Matrix<float, M, M>;
+//TODO: Test
 #endif
 }

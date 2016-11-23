@@ -20,6 +20,8 @@
 #include <uORB/uORB.h>
 #include <uORB/topics/actuator_direct.h>
 #include <uORB/topics/battery_status.h>
+#include <uORB/topics/sensor_accel.h>
+#include <uORB/topics/sensor_gyro.h>
 
 #include "Components/Logic/QuadcopterLogic.hpp"
 
@@ -53,22 +55,35 @@ static void usage()
 
 //UORB STUFF
 struct actuator_direct_s actuatorCmds;
-orb_advert_t actuatorCmds_pub_fd;
-int battery_sub;
+orb_advert_t actuatorCmds_pub_fd = 0;
+int orb_sub_battery = 0;
+int orb_sub_imuAccel = 0;
+int orb_sub_imuGyro = 0;
 
 volatile unsigned numCmdsSent = 0;
 
 int logicThread(int argc, char *argv[])
 {
-	static bool haveAdvertised = false;
-	if(!haveAdvertised)
+	if(!actuatorCmds_pub_fd)
 	{
-		haveAdvertised = true;
 		memset(&actuatorCmds, 0, sizeof(actuatorCmds));
 		actuatorCmds_pub_fd = orb_advertise(ORB_ID(actuator_direct), &actuatorCmds);
 		printf("Advertising uorb = %d\n", int(actuatorCmds_pub_fd));
+	}
 
-        battery_sub = orb_subscribe(ORB_ID(battery_status));
+	if(!orb_sub_battery)
+	{
+        orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
+	}
+
+	if(!orb_sub_imuAccel)
+	{
+        orb_sub_imuAccel = orb_subscribe(ORB_ID(sensor_accel));
+	}
+
+	if(!orb_sub_imuGyro)
+	{
+        orb_sub_imuGyro = orb_subscribe(ORB_ID(sensor_gyro));
 	}
 
 	static struct hrt_call ol_tick_call;
@@ -85,20 +100,34 @@ int logicThread(int argc, char *argv[])
 	perf_counter_t perf_timer_obLogic;
 	perf_timer_obLogic = perf_alloc(PC_ELAPSED, "quad_logic_run");
 
+    battery_status_s batt;
+    sensor_accel_s acc;
+    sensor_gyro_s gyro;
+    bool updated;
 	while (thread_running)
 	{
 		sem_wait(&_sem);
 		perf_begin(perf_timer_obLogic);
 
 		//TODO: set inputs
-		bool updated;
 
 		updated = false;
-		orb_check(battery_sub, &updated);
+		orb_check(orb_sub_battery, &updated);
 		if (updated) {
-			battery_status_s batt;
-			orb_copy(ORB_ID(battery_status), battery_sub, &batt);
-			//TODO: set batt status to logic
+			orb_copy(ORB_ID(battery_status), orb_sub_battery, &batt);
+			logic.SetBatteryMeasurement(batt.voltage_v, batt.current_a);
+		}
+		updated = false;
+		orb_check(orb_sub_imuAccel, &updated);
+		if (updated) {
+			orb_copy(ORB_ID(sensor_accel), orb_sub_imuAccel, &acc);
+			logic.SetIMUMeasurementAccelerometer(acc.x, acc.y, acc.z);
+		}
+		updated = false;
+		orb_check(orb_sub_imuGyro, &updated);
+		if (updated) {
+			orb_copy(ORB_ID(sensor_gyro), orb_sub_imuGyro, &gyro);
+			logic.SetIMUMeasurementAccelerometer(gyro.x, gyro.y, gyro.z);
 		}
 
 		logic.Run();
@@ -190,6 +219,7 @@ int quad_main(int argc, char *argv[])
 		{
 			printf("quad is running.\n");
 			printf("\tpublished %d cmds\n", numCmdsSent);
+			logic.PrintStatus();
 		}
 		else
 		{
