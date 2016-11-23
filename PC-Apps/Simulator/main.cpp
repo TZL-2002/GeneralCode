@@ -1,4 +1,4 @@
-#include <eigen3/Eigen/Dense>
+#include <Eigen/Dense>
 #include "Components/Simulation/Quadcopter.hpp"
 
 #include <fstream>
