@@ -29,7 +29,6 @@ uint32_t P2PRanging::_rangingCountPeriod;
 float P2PRanging::_samplingRate;
 uint8_t P2PRanging::_myId;
 uint8_t P2PRanging::_commPartnerId;
-uint8_t P2PRanging::_rangingTargetId;
 uint16_t P2PRanging::_networkId;
 unsigned P2PRanging::_numRangingsInitiationsSent;
 unsigned P2PRanging::_numRangingsInitiationsReceived;
@@ -42,6 +41,9 @@ unsigned P2PRanging::_numMsgSent;
 unsigned P2PRanging::_numMsgSentInit;
 unsigned volatile P2PRanging::_numIRQReceived;
 unsigned volatile P2PRanging::_numIRQSent;
+unsigned P2PRanging::_numRangingTargets;
+unsigned P2PRanging::_currRangingTargetIdx;
+uint8_t P2PRanging::_rangingTargets[P2PRanging::MAX_NUM_RANGING_TARGETS];
 
 bool P2PRanging::_haveNewResult;
 uint8_t P2PRanging::_resultTargetId;
@@ -100,8 +102,6 @@ P2PRanging::P2PRanging() {
   _samplingRate = 0;
   _lastActivityTime_ms = 0;
 
-  _rangingTargetId = 0;
-
   _numRangingsInitiationsSent = 0;
   _numRangingsInitiationsReceived = 0;
   _numRangingsCompletedSent = 0;
@@ -124,6 +124,9 @@ P2PRanging::P2PRanging() {
   for(int i=0; i<6; i++){
     _resultTargetPosCov[i] = 0;
   }
+
+  _numRangingTargets = 0;
+  _currRangingTargetIdx = 0;
 }
 
 int P2PRanging::Initialize(uint8_t deviceId, uint16_t networkId) {
@@ -225,8 +228,10 @@ void P2PRanging::handleReceiveTimestampAvailable() {
 }
 
 void P2PRanging::transmitRangingInit() {
-  _commPartnerId = _rangingTargetId;
-  _rangingTargetId = 0;
+  //automatically cycle through the ranging partners:
+
+  _currRangingTargetIdx = (_currRangingTargetIdx+1)%_numRangingTargets;
+  _commPartnerId = _rangingTargets[_currRangingTargetIdx];
 
   DW1000.newTransmit();
   DW1000.setDefaults();
@@ -520,7 +525,7 @@ void P2PRanging::runLoop() {
         _resultTargetId = senderId;
         //TODO: Implement target position & covariance!
 
-        if (_rangingTargetId) {
+        if (_numRangingTargets) {
           transmitRangingInit();
         }
         noteActivity();
@@ -532,7 +537,7 @@ void P2PRanging::runLoop() {
         perf_count(pc_count_RangingFailed);
         printf("Ranging failed!\n");
         _expectedMsg = MSG_RANGING_INIT;
-        if (_rangingTargetId) {
+        if (_numRangingTargets) {
           transmitRangingInit();
         }
         noteActivity();
@@ -549,7 +554,7 @@ void P2PRanging::runLoop() {
     perf_count(pc_timeout);
     resetInactive();
     _numTimeouts++;
-    if (_rangingTargetId) {
+    if (_numRangingTargets) {
       transmitRangingInit();  //mwm todo: We should have a nicer way of deciding to initiate a conversation...
     }
     return;
@@ -601,8 +606,8 @@ void P2PRanging::computeRangeSymmetric() {
 
 void P2PRanging::printStatus() {
   printf("\n== P2PRanging status: ==\n");
-  printf("\tMy ID = %d, comm partner = %d, ranging target = %d\n", int(_myId),
-         int(_commPartnerId), int(_rangingTargetId));
+  printf("\tMy ID = %d, comm partner = %d, num ranging targets = %d\n", int(_myId),
+         int(_commPartnerId), int(_numRangingTargets));
   printf("\tLast Tx message type = ");
   printMessageStr(_lastTxMsg);
   printf("\n\tLast Rx message type = ");

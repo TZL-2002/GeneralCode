@@ -68,13 +68,17 @@ int ranging_thread_main(int argc, char *argv[]);
 void usage();
 
 void usage() {
-  printf("Need at least one argument:\n");
-  printf("\tA -> start ranging Anchor (sink state)\n");
-  printf("\tT -> start ranging Tag (sink state)\n");
-//	printf("\tc -> basic connectivity test\n");
-//	printf("\ts -> basic sender\n");
-//	printf("\tr -> basic receiver\n");
-//	printf("\tt -> Timing test\n");
+  printf("UWB Ranging app, USAGE: range {start|stop|status}\n");
+  printf("\t You need to start the app as follows:\n");
+  printf("\t nsh> ranging start MY_ID VERBOSE [TARGETS]\n");
+  printf("where:\n");
+  printf("\t\tMY_ID is a positive integer, defining this unit's (unique) ID\n");
+  printf("\t\tVERBOSE is either 0 or 1, defining whether to print the ranges to the screen\n");
+  printf("\t\tTARGETS is an optional list of space-separated ranging target IDs\n");
+  printf("\t\t  if no TARGETS are supplied, the unit will simply listen & respond.\n");
+  printf("\t\t  NB: At most ONE unit may be configured with targets, for now.\n");
+  printf("\n\nExample, for a listening unit, ID=1, not printing diagnostics:\n\tnsh> ranging start 1 0\n");
+  printf("\n\nExample, for a range requesting unit, ID=2, ranging to IDs 1,3,4, and printing diagnostics:\n\tnsh> ranging start 2 1 1 3 4\n");
 
 }
 
@@ -83,24 +87,6 @@ int ranging_main(int argc, char *argv[]) {
     usage();
     return 0;
   }
-  /*
-   if (!strcmp(argv[1], "t"))
-   {
-   return markTestTimestampTest();
-   }
-   if (!strcmp(argv[1], "c"))
-   {
-   return basicConnectivityTest();
-   }
-   if (!strcmp(argv[1], "r"))
-   {
-   return basicReceiver();
-   }
-   if (!strcmp(argv[1], "s"))
-   {
-   return basicSender();
-   }
-   */
 
   if (!strcmp(argv[1], "stop")) {
     thread_should_exit = true;
@@ -159,6 +145,17 @@ int ranging_main(int argc, char *argv[]) {
 }
 
 int ranging_thread_main(int argc, char *argv[]) {
+  //make sure the passed arguments make sense:
+  //nsh> ranging start MY_ID VERBOSE [TARGETS]
+  if(argc<3)
+  {
+    printf("Insufficient argument count = %d\n", argc);
+    return -1;
+  }
+
+  uint8_t myId = uint8_t(atoi(argv[1]));
+  bool verbose = !strcmp(argv[2], "1");
+
   if (!pub_fd_rangingReport) {
     memset(&rangingReport, 0, sizeof(rangingReport));
     pub_fd_rangingReport = orb_advertise(ORB_ID(ranging_report),
@@ -166,63 +163,57 @@ int ranging_thread_main(int argc, char *argv[]) {
     printf("Advertising uorb = %d\n", int(pub_fd_rangingReport));
   }
 
-  if (!strcmp(argv[1], "A") || !strcmp(argv[1], "T")) {
-    printf("### P2P-ranging ###\n");
-    static DW1000NS::P2PRanging p2pRanging;
-
-    bool isRequester = false;
-
-    uint8_t myId;
-    if (!strcmp(argv[1], "T")) {
-      isRequester = true;
-    }
-
-    if (isRequester) {
-      myId = 1;
-      targetId = 2;
-    } else {
-      myId = 2;
-    }
-
-    if (p2pRanging.Initialize(myId, 10)) {
-      printf("Init failed, returning.");
-      return -1;
-    }
-
-    thread_running = true;
-
-    for (;;) {
-      if (isRequester) {
-        //always range to this guy (this will force doing an immediate range after completion)
-        p2pRanging.setRangingTarget(targetId);
-      }
-      p2pRanging.runLoop();
-      if (p2pRanging.HaveNewResult()) {
-        p2pRanging.GetLatestResult(rangingReport.range,
-                                   rangingReport.rangeTargetId,
-                                   rangingReport.targetPos,
-                                   rangingReport.targetCov);
-        int res = orb_publish(ORB_ID(ranging_report), pub_fd_rangingReport,
-                              &rangingReport);
-        if (res < 0) {
-          thread_running = false;
-          printf("Error publishing to uorb = %d\n", res);
-          continue;
-        }
-      }
-
-      usleep(100);
-      if (thread_should_exit) {
-        break;
-      }
-      if (thread_should_print_status) {
-        thread_should_print_status = false;
-        p2pRanging.printStatus();
-      }
-    }
-    thread_running = false;
-    return 0;
+  printf("### P2P-ranging ###\n");
+  if(verbose){
+    printf("Verbose = true\n");
+    printf("My ID = %d\n", int(myId));
   }
-  printf("Unrecognized command\n");
-  return -1;
+
+  static DW1000NS::P2PRanging p2pRanging;
+
+  if (p2pRanging.Initialize(myId, 10)) {
+    printf("Init failed, returning.");
+    return -1;
+  }
+
+  for(int i=3; i<argc; i++){
+    uint8_t target = uint8_t(atoi(argv[i]));
+    printf("Adding target id = %d\n", int(target));
+    if(p2pRanging.AddRangingTarget(target)==0){
+      printf("Adding target id = %d\n", int(target));
+    }
+    else{
+      printf("Coulnd't add ranging target id =%d!\n", int(target));
+    }
+  }
+
+  thread_running = true;
+
+  for (;;) {
+    p2pRanging.runLoop();
+    if (p2pRanging.HaveNewResult()) {
+      p2pRanging.GetLatestResult(rangingReport.range,
+                                 rangingReport.rangeTargetId,
+                                 rangingReport.targetPos,
+                                 rangingReport.targetCov);
+      int res = orb_publish(ORB_ID(ranging_report), pub_fd_rangingReport,
+                            &rangingReport);
+      if (res < 0) {
+        thread_running = false;
+        printf("Error publishing to uorb = %d\n", res);
+        continue;
+      }
+    }
+
+    usleep(100);
+    if (thread_should_exit) {
+      break;
+    }
+    if (thread_should_print_status) {
+      thread_should_print_status = false;
+      p2pRanging.printStatus();
+    }
+  }
+  thread_running = false;
+  return 0;
 }

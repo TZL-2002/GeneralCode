@@ -52,12 +52,25 @@ class P2PRanging {
     return;
   }
 
+  static bool AddRangingTarget(uint8_t targetId){
+    if(!targetId){
+      //inadmissable!
+      return -1;
+    }
+
+    if(_numRangingTargets >= MAX_NUM_RANGING_TARGETS){
+      //can't add another target
+      return -2;
+    }
+
+    _rangingTargets[_numRangingTargets] = targetId;
+    _numRangingTargets++;
+
+    return 0;
+  }
+
   void printStatus();
   void clearSysStatus();
-
-  void setRangingTarget(uint8_t id) {
-    _rangingTargetId = id;
-  }
 
   static void runLoop();
 
@@ -134,7 +147,6 @@ class P2PRanging {
 
   static uint8_t _myId;
   static uint8_t _commPartnerId;  //the Id of the other party we're talking to
-  static uint8_t _rangingTargetId;  //next target for ranging (zero if no-one).
   static uint16_t _networkId;
 
   static unsigned _numRangingsInitiationsSent;
@@ -148,6 +160,13 @@ class P2PRanging {
   static unsigned _numMsgSentInit;
   static unsigned volatile _numIRQReceived;
   static unsigned volatile _numIRQSent;
+
+  enum {
+    MAX_NUM_RANGING_TARGETS = 16
+  };
+  static unsigned _numRangingTargets;
+  static unsigned _currRangingTargetIdx;
+  static uint8_t _rangingTargets[MAX_NUM_RANGING_TARGETS];
 
   static bool _haveNewResult;
   static uint8_t _resultTargetId;
