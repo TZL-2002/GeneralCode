@@ -49,7 +49,9 @@ void QuadcopterLogic::Run() {
   //update the estimator
   if(_uwbRangeMeas.isNew){
     _uwbRangeMeas.isNew = false;
-    //USE THIS.
+    //@Saman: you could now pass this range to a localizer, or estimator, for example.
+
+    //printf("[cycle=%d] New radio measurement from %d, at range = %fm\n", _cycleCounter, _uwbRangeMeas.targetId, _uwbRangeMeas.range);
 
     //set up next ranging:
     _nextRangingTargetIdx = (_nextRangingTargetIdx+1)%_numRangingTargets;

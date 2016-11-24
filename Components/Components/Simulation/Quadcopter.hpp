@@ -1,8 +1,8 @@
 #pragma once
 
 #include <vector>
-//#include <Eigen/Dense>
-#include <eigen3/Eigen/Dense>
+#include <memory>
+#include <Eigen/Dense>
 
 #include "Common/Math/Vec3.hpp"
 #include "Common/Math/Rotation.hpp"
@@ -14,7 +14,7 @@
 
 namespace Simulation {
 
-class Quadcopter : public UWBRadio {
+class Quadcopter : public SimulationObject {
  public:
   enum {
     MOTOR_FR = 0,  //front
@@ -52,6 +52,10 @@ class Quadcopter : public UWBRadio {
   double GetMotorForce(unsigned i) const {
     //todo: this is a bit of a hack! should do something nicer than just z-component.
     return _motors[i].GetForce().z;
+  }
+
+  std::shared_ptr<UWBRadio> GetRadio(){
+      return _radio;
   }
 
   void SetPosition(Vec3d in) {
@@ -95,6 +99,8 @@ class Quadcopter : public UWBRadio {
   float _motorSpeedCommands[4];
 
   Onboard::QuadcopterLogic _logic;
+
+  std::shared_ptr<UWBRadio> _radio;
 };
 
 }  //namespace Simulation

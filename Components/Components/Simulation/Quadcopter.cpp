@@ -8,7 +8,7 @@ Quadcopter::Quadcopter(double mass, Eigen::Matrix<double, 3, 3> inertiaMatrix,
     double propTorqueFromSpeedSqr, double motorTimeConst,
     double motorInertia,
     uint8_t id)
-: UWBRadio(id),
+:
 _inertiaMatrix(inertiaMatrix),
 _inertiaMatrixInv(inertiaMatrix.inverse()),
 _mass(mass),
@@ -37,6 +37,9 @@ _logic()
   AddMotor(Vec3d(0, -armLength, 0), -spinDir, motorMinSpeed, motorMaxSpeed,
       propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
       motorInertia);
+
+  //create the radio
+  _radio.reset(new UWBRadio(id));
 
   _logic.Initialise();
 }
@@ -100,6 +103,20 @@ void Quadcopter::Run(double dt) {
   //Fake the estimation:
   _logic.FakeEstimator(Vec3f(_pos), Vec3f(_vel), Rotationf(_att),
                        Vec3f(_angVel));
+
+  //TODO: worry about timing for these sensors (should they really be updating every loop?)
+
+  //TODO: Battery simulation to be done.
+  const float battVoltage = 3.7f;
+  const float battCurrent = -1.0f;
+  _logic.SetBatteryMeasurement(battVoltage, battCurrent);
+
+  Vec3f rateGyroMeas(_angVel); // TODO + noise, scaling error, biases
+  _logic.SetIMUMeasurementRateGyro(rateGyroMeas.x, rateGyroMeas.y, rateGyroMeas.z);
+
+  Vec3f accMeas = Vec3f(_att*(acc + Vec3d(0,0,9.81))); // TODO + noise, scaling error, biases
+  _logic.SetIMUMeasurementAccelerometer(accMeas.x, accMeas.y, accMeas.z);
+
   //Run the logic TODO: This assumes that the simulation & logic run at the same frequency...
   _logic.Run();
   //output the motor forces:
@@ -107,19 +124,16 @@ void Quadcopter::Run(double dt) {
     _motorSpeedCommands[i] = _logic.GetMotorSpeedCmd(i);
   }
 
-  //Talk to the UWB radio:
-  SetUWBRadioPosition(_pos);
-
-  float uwbPosEstCov[6];
-  Vec3f uwbPosEst;
-  _logic.GetUWBRadioPositionEstimate(uwbPosEst, uwbPosEstCov);
-  //  UWBRadio::SetPositionEstimate(uwbPosEst, uwbPosEstCov);//TODO: not yet implemented
-  UWBRadio::Run(dt);
-  UWBRadio::SetNextRangingTarget(_logic.GetNextUWBRangingTarget());
-  if(UWBRadio::GetUWBHaveNewMeasurement()){
-    UWBRadio::RangingMeasurement meas = UWBRadio::GetUWBMeasurement();
-    _logic.SetUWBMeasurement(meas.range, meas.responderId);
+  if(_radio){
+    //Talk to the UWB radio:
+    _radio->SetUWBRadioPosition(_pos);
+    _radio->SetNextRangingTarget(_logic.GetNextUWBRangingTarget());
+    if (_radio->GetUWBHaveNewMeasurement()) {
+      UWBRadio::RangingMeasurement meas = _radio->GetUWBMeasurement();
+      _logic.SetUWBMeasurement(meas.range, meas.responderId);
+    }
   }
+
   return;
 }
 

@@ -39,5 +39,5 @@ class QuadcopterPositionController {
 };
 
 }
-;
+
 //namespace Onboard

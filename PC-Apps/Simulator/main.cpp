@@ -1,5 +1,12 @@
+/* A simple simulator for a single quadcopter.
+ *
+ */
+
+#include <memory>
 #include <Eigen/Dense>
+
 #include "Components/Simulation/Quadcopter.hpp"
+#include "Components/Simulation/UWBNetwork.hpp"
 
 #include <fstream>
 
@@ -14,10 +21,11 @@ string toCSV(const Vec3d v)
 
 int main(void)
 {
+  //Basic timing:
 	const double dt = 0.001f; //run the simulation at 1kHz
 	const double endTime = 5.0f; //[s]
 
-	//create the quadcopter:
+	//Create the quadcopter:
 	double const mass = 0.028; //[kg]
 	double const inertia_xx = 16e-6; //[kg.m*2]
 	double const inertia_yy = inertia_xx; //[kg.m*2]
@@ -30,15 +38,41 @@ int main(void)
 	double motorTimeConst = 0.005; //totally made up.
 	double motorInertia = 4.2e-8;
 
+	uint8_t quadId = 1;//for the UWB network
+
 	Eigen::Matrix<double, 3, 3> inertiaMatrix;
 	inertiaMatrix << inertia_xx, 0, 0, 0, inertia_yy, 0, 0, 0, inertia_zz;
 
-	Simulation::Quadcopter quad(mass, inertiaMatrix, armLength, motorMinSpeed,
+	std::shared_ptr<Simulation::Quadcopter> quad;
+	quad.reset(new Simulation::Quadcopter(mass, inertiaMatrix, armLength, motorMinSpeed,
 			motorMaxSpeed, propThrustFromSpeedSqr, propTorqueFromSpeedSqr,
-			motorTimeConst, motorInertia);
+			motorTimeConst, motorInertia, quadId));
 
-	quad.SetPosition(Vec3d(1,0,0));
+	quad->SetPosition(Vec3d(1,0,0));
 
+	//Create other UWB objects:
+	double const uwbNetworkRangingPeriod = 1.0/100; //[s], runs at approx. 100Hz.
+
+	//Create some static UWB radios (Ids = 2,3,4)
+	std::vector<std::shared_ptr<Simulation::UWBRadio> > staticRadios;
+
+  std::shared_ptr<Simulation::UWBRadio> r2, r3, r4;
+  r2.reset(new Simulation::UWBRadio(2));
+  r2->SetUWBRadioPosition(Vec3d(2,0,0));
+  r3.reset(new Simulation::UWBRadio(3));
+  r3->SetUWBRadioPosition(Vec3d(0,2,0));
+  r4.reset(new Simulation::UWBRadio(4));
+  r4->SetUWBRadioPosition(Vec3d(2,2,0));
+
+  //add all radios to the network
+	std::shared_ptr<Simulation::UWBNetwork> uwbNetwork;
+	uwbNetwork.reset(new Simulation::UWBNetwork(uwbNetworkRangingPeriod));
+	uwbNetwork->AddRadio(r2);
+	uwbNetwork->AddRadio(r3);
+	uwbNetwork->AddRadio(r4);
+	uwbNetwork->AddRadio(quad->GetRadio());
+
+	//file for logging:
 	ofstream logfile;
 	logfile.open("Logs/Simulation.csv");
 
@@ -47,7 +81,8 @@ int main(void)
 	double nextPrintTime = 0;
 	while (t < endTime)
 	{
-		quad.Run(dt);
+		quad->Run(dt);
+		uwbNetwork->Run(dt);
 
 		t += dt;
 		if (t > nextPrintTime)
@@ -57,14 +92,14 @@ int main(void)
 		}
 		//Write the simulation state to a file:
 		logfile << t << ",";
-		logfile << toCSV(quad.GetPosition());
-		logfile << toCSV(quad.GetVelocity());
-		logfile << toCSV(quad.GetAttitude().ToEulerYPR());
-		logfile << toCSV(quad.GetAngularVelocity());
-		logfile << quad.GetMotorForce(0) << ",";
-		logfile << quad.GetMotorForce(1) << ",";
-		logfile << quad.GetMotorForce(2) << ",";
-		logfile << quad.GetMotorForce(3) << ",";
+		logfile << toCSV(quad->GetPosition());
+		logfile << toCSV(quad->GetVelocity());
+		logfile << toCSV(quad->GetAttitude().ToEulerYPR());
+		logfile << toCSV(quad->GetAngularVelocity());
+		logfile << quad->GetMotorForce(0) << ",";
+		logfile << quad->GetMotorForce(1) << ",";
+		logfile << quad->GetMotorForce(2) << ",";
+		logfile << quad->GetMotorForce(3) << ",";
 		logfile << "\n";
 	}
 	printf("Done.\n");

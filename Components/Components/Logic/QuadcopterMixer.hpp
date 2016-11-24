@@ -45,5 +45,5 @@ class QuadcopterMixer {
 };
 
 }
-;
+
 //namespace Onboard

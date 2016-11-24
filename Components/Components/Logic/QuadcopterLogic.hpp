@@ -66,6 +66,7 @@ class QuadcopterLogic {
     //TODO, nicer logic here
     _uwbRangeMeas.isNew = true;
     _uwbRangeMeas.targetId = responderId;
+    _uwbRangeMeas.range = range;
   }
 
   enum FlightState {
@@ -86,14 +87,6 @@ class QuadcopterLogic {
   float GetMotorSpeedCmd(unsigned i) const {
     assert(i < 4);
     return _desMotorSpeeds[i];
-  }
-
-  void GetUWBRadioPositionEstimate(Vec3f pos, float posCov[6]) {
-    pos = _estPos;
-    //TODO:!
-    for(int i=0; i<6; i++){
-      posCov[i] = 0;
-    }
   }
 
   uint8_t GetNextUWBRangingTarget(void) const{

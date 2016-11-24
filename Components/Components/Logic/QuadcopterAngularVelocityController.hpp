@@ -43,5 +43,5 @@ class QuadcopterAngularVelocityController {
 };
 
 }
-;
+
 //namespace Onboard
