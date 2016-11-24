@@ -8,12 +8,13 @@
 #include "Common/Math/Rotation.hpp"
 
 #include "Components/Simulation/Motor.hpp"
+#include "Components/Simulation/UWBRadio.hpp"
 
 #include "Components/Logic/QuadcopterLogic.hpp"
 
 namespace Simulation {
 
-class Quadcopter : public SimulationObject {
+class Quadcopter : public UWBRadio {
  public:
   enum {
     MOTOR_FR = 0,  //front
@@ -25,7 +26,7 @@ class Quadcopter : public SimulationObject {
   Quadcopter(double mass, Eigen::Matrix<double, 3, 3> inertiaMatrix,
              double armLength, double motorMinSpeed, double motorMaxSpeed,
              double propThrustFromSpeedSqr, double propTorqueFromSpeedSqr,
-             double motorTimeConst, double motorInertia);
+             double motorTimeConst, double motorInertia, uint8_t id);
 
   virtual ~Quadcopter() {
   }

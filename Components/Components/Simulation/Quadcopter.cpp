@@ -3,18 +3,21 @@
 using namespace Simulation;
 
 Quadcopter::Quadcopter(double mass, Eigen::Matrix<double, 3, 3> inertiaMatrix,
-                       double armLength, double motorMinSpeed,
-                       double motorMaxSpeed, double propThrustFromSpeedSqr,
-                       double propTorqueFromSpeedSqr, double motorTimeConst,
-                       double motorInertia)
-    : _inertiaMatrix(inertiaMatrix),
-      _inertiaMatrixInv(inertiaMatrix.inverse()),
-      _mass(mass),
-      _pos(0, 0, 0),
-      _vel(0, 0, 0),
-      _att(Rotationd::Identity()),
-      _angVel(0, 0, 0),
-      _logic() {
+    double armLength, double motorMinSpeed,
+    double motorMaxSpeed, double propThrustFromSpeedSqr,
+    double propTorqueFromSpeedSqr, double motorTimeConst,
+    double motorInertia,
+    uint8_t id)
+: UWBRadio(id),
+_inertiaMatrix(inertiaMatrix),
+_inertiaMatrixInv(inertiaMatrix.inverse()),
+_mass(mass),
+_pos(0, 0, 0),
+_vel(0, 0, 0),
+_att(Rotationd::Identity()),
+_angVel(0, 0, 0),
+_logic()
+{
   _motorSpeedCommands[0] = 0;
   _motorSpeedCommands[1] = 0;
   _motorSpeedCommands[2] = 0;
@@ -23,17 +26,17 @@ Quadcopter::Quadcopter(double mass, Eigen::Matrix<double, 3, 3> inertiaMatrix,
   //motor constants:
   Vec3d const spinDir(0, 0, 1);
   AddMotor(Vec3d(+armLength, 0, 0), +spinDir, motorMinSpeed, motorMaxSpeed,
-           propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
-           motorInertia);
+      propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
+      motorInertia);
   AddMotor(Vec3d(0, +armLength, 0), -spinDir, motorMinSpeed, motorMaxSpeed,
-           propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
-           motorInertia);
+      propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
+      motorInertia);
   AddMotor(Vec3d(-armLength, 0, 0), +spinDir, motorMinSpeed, motorMaxSpeed,
-           propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
-           motorInertia);
+      propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
+      motorInertia);
   AddMotor(Vec3d(0, -armLength, 0), -spinDir, motorMinSpeed, motorMaxSpeed,
-           propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
-           motorInertia);
+      propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
+      motorInertia);
 
   _logic.Initialise();
 }
@@ -104,6 +107,19 @@ void Quadcopter::Run(double dt) {
     _motorSpeedCommands[i] = _logic.GetMotorSpeedCmd(i);
   }
 
+  //Talk to the UWB radio:
+  SetUWBRadioPosition(_pos);
+
+  float uwbPosEstCov[6];
+  Vec3f uwbPosEst;
+  _logic.GetUWBRadioPositionEstimate(uwbPosEst, uwbPosEstCov);
+  //  UWBRadio::SetPositionEstimate(uwbPosEst, uwbPosEstCov);//TODO: not yet implemented
+  UWBRadio::Run(dt);
+  UWBRadio::SetNextRangingTarget(_logic.GetNextUWBRangingTarget());
+  if(UWBRadio::GetUWBHaveNewMeasurement()){
+    UWBRadio::RangingMeasurement meas = UWBRadio::GetUWBMeasurement();
+    _logic.SetUWBMeasurement(meas.range, meas.responderId);
+  }
   return;
 }
 

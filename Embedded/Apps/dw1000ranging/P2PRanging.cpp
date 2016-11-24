@@ -41,15 +41,16 @@ unsigned P2PRanging::_numMsgSent;
 unsigned P2PRanging::_numMsgSentInit;
 unsigned volatile P2PRanging::_numIRQReceived;
 unsigned volatile P2PRanging::_numIRQSent;
-unsigned P2PRanging::_numRangingTargets;
-unsigned P2PRanging::_currRangingTargetIdx;
-uint8_t P2PRanging::_rangingTargets[P2PRanging::MAX_NUM_RANGING_TARGETS];
+uint8_t P2PRanging::_newRangingRequestId;
 
+bool P2PRanging::_verbose;
 bool P2PRanging::_haveNewResult;
-uint8_t P2PRanging::_resultTargetId;
-float P2PRanging::_resultRange;
-float P2PRanging::_resultTargetPos[3];
-float P2PRanging::_resultTargetPosCov[6];
+ranging_report_s P2PRanging::_rangingRept;
+
+//uint8_t P2PRanging::_resultTargetId;
+//float P2PRanging::_resultRange;
+//float P2PRanging::_resultTargetPos[3];
+//float P2PRanging::_resultTargetPosCov[6];
 
 perf_counter_t pc_TxCount(perf_alloc(PC_COUNT, "dw1000_txCount"));
 perf_counter_t pc_RxCount(perf_alloc(PC_COUNT, "dw1000_rxCount"));
@@ -115,18 +116,13 @@ P2PRanging::P2PRanging() {
   _numIRQReceived = 0;
   _numIRQSent = 0;
 
-  _haveNewResult = false;
-  _resultTargetId = 0;
-  _resultRange = 0.f;
-  for(int i=0; i<3; i++){
-    _resultTargetPos[i] = 0;
-  }
-  for(int i=0; i<6; i++){
-    _resultTargetPosCov[i] = 0;
-  }
+  _verbose = false;
 
-  _numRangingTargets = 0;
-  _currRangingTargetIdx = 0;
+  _haveNewResult = false;
+  _rangingRept.range = 0;
+  _rangingRept.responderId = 0;
+
+  _newRangingRequestId = 0;
 }
 
 int P2PRanging::Initialize(uint8_t deviceId, uint16_t networkId) {
@@ -230,8 +226,8 @@ void P2PRanging::handleReceiveTimestampAvailable() {
 void P2PRanging::transmitRangingInit() {
   //automatically cycle through the ranging partners:
 
-  _currRangingTargetIdx = (_currRangingTargetIdx+1)%_numRangingTargets;
-  _commPartnerId = _rangingTargets[_currRangingTargetIdx];
+  _commPartnerId = _newRangingRequestId;
+  _newRangingRequestId = 0;
 
   DW1000.newTransmit();
   DW1000.setDefaults();
@@ -418,11 +414,13 @@ void P2PRanging::runLoop() {
 
     if (msgId != _expectedMsg && msgId != MSG_RANGING_INIT) {
       // unexpected message, start over again
-//			printf("Rx unexpected message! expected <");
-//			printMessageStr(_expectedMsg);
-//			printf(">, received <");
-//			printMessageStr(msgId);
-//			printf(">\n");
+      if (_verbose) {
+        printf("Rx unexpected message! expected <");
+        printMessageStr(_expectedMsg);
+        printf(">, received <");
+        printMessageStr(msgId);
+        printf(">\n");
+      }
       _expectedMsg = MSG_RANGING_INIT;
       perf_count(pc_count_unexpectedMsg);
       perf_end(pc_time_loopRxSec);
@@ -489,13 +487,15 @@ void P2PRanging::runLoop() {
                 / (curTime_ms - _rangingCountPeriod);
             _rangingCountPeriod = curTime_ms;
             _successRangingCount = 0;
-            printf("Range: %dmm\n", int(1000.f * distance + 0.5f));
-            printf("Avg. range: %dmm, over %d\n",
-                   int(1000.f * avgDistance + 0.5f) / avgDistanceCount,
-                   avgDistanceCount);
-            printf("\t RX power: %f dDm\n", double(DW1000.getReceivePower()));
-            printf("\t Sampling: %d.%03d Hz\n", int(0.5f + _samplingRate),
-                   int(0.5f + 1000 * _samplingRate) % 1000);
+            if (_verbose) {
+              printf("Range: %dmm\n", int(1000.f * distance + 0.5f));
+              printf("Avg. range: %dmm, over %d\n",
+                     int(1000.f * avgDistance + 0.5f) / avgDistanceCount,
+                     avgDistanceCount);
+              printf("\t RX power: %f dDm\n", double(DW1000.getReceivePower()));
+              printf("\t Sampling: %d.%03d Hz\n", int(0.5f + _samplingRate),
+                     int(0.5f + 1000 * _samplingRate) % 1000);
+            }
             avgDistance = 0;
             avgDistanceCount = 0;
           }
@@ -517,15 +517,17 @@ void P2PRanging::runLoop() {
         _expectedMsg = MSG_RANGING_INIT;
         uint32_t curRange_um;
         memcpy(&curRange_um, &_rxData[MSG_FIELD_DATA_START], 4);
-//			printf("Received MSG_RANGING_REPORT, dist = %dmm\n", int(curRange_um/1000));
-        printf("%d,", int(curRange_um / 1000));
+        if(_verbose){
+    			//printf("Received MSG_RANGING_REPORT, dist = %dmm\n", int(curRange_um/1000));
+          printf("%d,", int(curRange_um / 1000));
+        }
         //Register the result:
+        _rangingRept.range = curRange_um * 1e-6f;
+        _rangingRept.responderId = senderId;
         _haveNewResult = true;
-        _resultRange = curRange_um * 1e-6f;
-        _resultTargetId = senderId;
         //TODO: Implement target position & covariance!
 
-        if (_numRangingTargets) {
+        if (_newRangingRequestId) {
           transmitRangingInit();
         }
         noteActivity();
@@ -535,9 +537,11 @@ void P2PRanging::runLoop() {
         break;
       case MSG_RANGING_FAILED:
         perf_count(pc_count_RangingFailed);
-        printf("Ranging failed!\n");
+        if(_verbose){
+          printf("Ranging failed!\n");
+        }
         _expectedMsg = MSG_RANGING_INIT;
-        if (_numRangingTargets) {
+        if (_newRangingRequestId) {
           transmitRangingInit();
         }
         noteActivity();
@@ -554,7 +558,7 @@ void P2PRanging::runLoop() {
     perf_count(pc_timeout);
     resetInactive();
     _numTimeouts++;
-    if (_numRangingTargets) {
+    if (_newRangingRequestId) {
       transmitRangingInit();  //mwm todo: We should have a nicer way of deciding to initiate a conversation...
     }
     return;
@@ -606,8 +610,8 @@ void P2PRanging::computeRangeSymmetric() {
 
 void P2PRanging::printStatus() {
   printf("\n== P2PRanging status: ==\n");
-  printf("\tMy ID = %d, comm partner = %d, num ranging targets = %d\n", int(_myId),
-         int(_commPartnerId), int(_numRangingTargets));
+  printf("\tMy ID = %d, comm partner = %d, next ranging target = %d\n", int(_myId),
+         int(_commPartnerId), int(_newRangingRequestId));
   printf("\tLast Tx message type = ");
   printMessageStr(_lastTxMsg);
   printf("\n\tLast Rx message type = ");

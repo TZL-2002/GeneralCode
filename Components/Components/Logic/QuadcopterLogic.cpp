@@ -47,6 +47,13 @@ void QuadcopterLogic::Run() {
   _battMeas.isNew = false;
 
   //update the estimator
+  if(_uwbRangeMeas.isNew){
+    _uwbRangeMeas.isNew = false;
+    //USE THIS.
+
+    //set up next ranging:
+    _nextRangingTargetIdx = (_nextRangingTargetIdx+1)%_numRangingTargets;
+  }
   //TODO
 
   //Safety checks:

@@ -20,11 +20,12 @@
 #include <systemlib/err.h>
 
 #include <uORB/uORB.h>
-#include <uORB/topics/actuator_direct.h>
 #include <uORB/topics/battery_status.h>
 #include <uORB/topics/sensor_accel.h>
 #include <uORB/topics/sensor_gyro.h>
 #include <uORB/topics/ranging_report.h>
+#include <uORB/topics/actuator_direct.h>
+#include <uORB/topics/ranging_request.h>
 
 #include "Components/Logic/QuadcopterLogic.hpp"
 
@@ -56,7 +57,9 @@ static void usage() {
 
 //UORB STUFF
 struct actuator_direct_s actuatorCmds;
-orb_advert_t actuatorCmds_pub_fd = 0;
+orb_advert_t orb_pub_actuatorCmds = 0;
+struct ranging_request_s rangingRequest;
+orb_advert_t orb_pub_rangingRequest = 0;
 int orb_sub_battery = 0;
 int orb_sub_imuAccel = 0;
 int orb_sub_imuGyro = 0;
@@ -65,10 +68,16 @@ int orb_sub_rangingReport = 0;
 volatile unsigned numCmdsSent = 0;
 
 int logicThread(int argc, char *argv[]) {
-  if (!actuatorCmds_pub_fd) {
+  if (!orb_pub_actuatorCmds) {
     memset(&actuatorCmds, 0, sizeof(actuatorCmds));
-    actuatorCmds_pub_fd = orb_advertise(ORB_ID(actuator_direct), &actuatorCmds);
-    printf("Advertising uorb = %d\n", int(actuatorCmds_pub_fd));
+    orb_pub_actuatorCmds = orb_advertise(ORB_ID(actuator_direct),
+                                         &actuatorCmds);
+  }
+
+  if (!orb_pub_rangingRequest) {
+    memset(&rangingRequest, 0, sizeof(rangingRequest));
+    orb_pub_rangingRequest = orb_advertise(ORB_ID(ranging_request),
+                                           &rangingRequest);
   }
 
   if (!orb_sub_battery) {
@@ -134,28 +143,32 @@ int logicThread(int argc, char *argv[]) {
     orb_check(orb_sub_rangingReport, &updated);
     if (updated) {
       orb_copy(ORB_ID(ranging_report), orb_sub_rangingReport, &rangingReport);
-      logic.SetUWBRange(rangingReport.rangeTargetId,
-                        rangingReport.range,
-                        Vec3f(rangingReport.targetPos),
-                        rangingReport.targetCov);
+      logic.SetUWBMeasurement(rangingReport.range, rangingReport.responderId);
     }
 
     logic.Run();
 
+    //collect outputs:
     actuatorCmds.nvalues = 4;
     for (int i = 0; i < 4; i++) {
       actuatorCmds.values[i] = logic.GetMotorSpeedCmd(i);
-      int res = orb_publish(ORB_ID(actuator_direct), actuatorCmds_pub_fd,
-                            &actuatorCmds);
-      if (res < 0) {
-        thread_running = false;
-        printf("Error publishing to uorb = %d\n", res);
-        continue;
-      }
-      numCmdsSent++;
     }
 
-    //TODO outputs
+    rangingRequest.desiredResponderId = logic.GetNextUWBRangingTarget();
+
+    //do the uORB stuff
+    bool orbErr = false;
+    orbErr |= orb_publish(ORB_ID(actuator_direct), orb_pub_actuatorCmds,
+                          &actuatorCmds);
+    numCmdsSent++;
+
+    orbErr |= orb_publish(ORB_ID(ranging_request), orb_pub_rangingRequest,
+                       &rangingRequest);
+    if (orbErr) {
+      thread_running = false;
+      printf("Error publishing to uorb!\n");
+      continue;
+    }
 
     perf_end(perf_timer_obLogic);
   }

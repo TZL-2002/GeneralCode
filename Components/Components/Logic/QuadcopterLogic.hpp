@@ -28,6 +28,14 @@ class QuadcopterLogic {
     _imuAccelerometer.isNew = false;
     _imuAccelerometer.count = 0;
     _imuAccelerometer.meas = Vec3f(0, 0, 0);
+
+    _numRangingTargets = 0;
+    _nextRangingTargetIdx = 0;
+    _cycleCounter = 0;
+
+    //TODO: This should be done nicer, but for now:
+    _numRangingTargets = 1;
+    _rangingTargetIds[0] = 2;
   }
 
   void Initialise();
@@ -53,15 +61,11 @@ class QuadcopterLogic {
     _imuAccelerometer.meas = Vec3f(x, y, z);
   }
 
-  void SetUWBRange(uint8_t const targetId, float const range, Vec3f const targetPos, float const targetPosCov[6]) {
-    _rangeMeas.isNew = true;
-    _rangeMeas.targetId = targetId;
-    _rangeMeas.range = range;
-    _rangeMeas.count++;
-    _rangeMeas.targetPos = targetPos;
-    for(int i=0; i<6; i++){
-      _rangeMeas.targetPosCov[i] = targetPosCov[i];
-    }
+  void SetUWBMeasurement(float const range,
+                         uint8_t const responderId){
+    //TODO, nicer logic here
+    _uwbRangeMeas.isNew = true;
+    _uwbRangeMeas.targetId = responderId;
   }
 
   enum FlightState {
@@ -84,6 +88,22 @@ class QuadcopterLogic {
     return _desMotorSpeeds[i];
   }
 
+  void GetUWBRadioPositionEstimate(Vec3f pos, float posCov[6]) {
+    pos = _estPos;
+    //TODO:!
+    for(int i=0; i<6; i++){
+      posCov[i] = 0;
+    }
+  }
+
+  uint8_t GetNextUWBRangingTarget(void) const{
+    if(!_numRangingTargets){
+      return 0;
+    }
+    return _rangingTargetIds[_nextRangingTargetIdx];
+
+  }
+
   void PrintStatus() const  //for debugging purposes
   {
     printf("Quad logic debugging status, over %d cycles\n", _cycleCounter);
@@ -99,9 +119,8 @@ class QuadcopterLogic {
            _imuRateGyro.count, double(_imuRateGyro.meas.x),
            double(_imuRateGyro.meas.y), double(_imuRateGyro.meas.z));
     printf("\tUWB ranges:\n");
-    printf("\t\tnum meas = %d, last id = %d, range = %.3fm, target pos = (%.3f, %.3f, %.3f)m\n",
-           _rangeMeas.count, _rangeMeas.targetId, double(_rangeMeas.range),
-           double(_rangeMeas.targetPos.x), double(_rangeMeas.targetPos.y), double(_rangeMeas.targetPos.z));
+    printf("\t\tnum meas = %d, last id = %d, range = %.3fm\n",
+           _uwbRangeMeas.count, _uwbRangeMeas.targetId, double(_uwbRangeMeas.range));
     printf("\n\n\n");
   }
 
@@ -147,11 +166,16 @@ class QuadcopterLogic {
     unsigned count;
     uint8_t targetId;
     float range;
-    Vec3f targetPos;
-    float targetPosCov[6];
-  } _rangeMeas;
+  } _uwbRangeMeas;
 
   Timer _timer;
+
+  enum {
+    MAX_NUM_RANGING_TARGETS = 32,
+  };
+  uint8_t _rangingTargetIds[MAX_NUM_RANGING_TARGETS];
+  unsigned _numRangingTargets;
+  uint8_t _nextRangingTargetIdx;
 };
 
 }  // namespace Onboard

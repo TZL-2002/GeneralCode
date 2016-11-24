@@ -4,6 +4,8 @@
 #include "DW1000Constants.h"
 #include "DW1000.h"
 
+#include <uORB/topics/ranging_report.h>
+
 namespace DW1000NS {
 class P2PRanging {
  public:
@@ -33,40 +35,20 @@ class P2PRanging {
 
   static int Initialize(uint8_t deviceId, uint16_t networkId);
 
+  static void SetVerbose(bool v) { _verbose = v;};
+
   static void LoopFunction(void);
 
   static bool HaveNewResult(){
     return _haveNewResult;
   }
 
-  static void GetLatestResult(float &range, uint8_t &senderId, float senderPos[3], float senderPosCov[6]){
-    range = _resultRange;
-    senderId = _resultTargetId;
-    for(int i=0; i<3; i++){
-      senderPos[i] = _resultTargetPos[i];
-    }
-    for(int i=0; i<6; i++){
-      senderPosCov[i] = _resultTargetPosCov[i];
-    }
-
-    return;
+  static ranging_report_s GetLatestResult(){
+    return _rangingRept;
   }
 
-  static bool AddRangingTarget(uint8_t targetId){
-    if(!targetId){
-      //inadmissable!
-      return -1;
-    }
-
-    if(_numRangingTargets >= MAX_NUM_RANGING_TARGETS){
-      //can't add another target
-      return -2;
-    }
-
-    _rangingTargets[_numRangingTargets] = targetId;
-    _numRangingTargets++;
-
-    return 0;
+  static void SetNewRangingRequest(uint8_t targetId){
+    _newRangingRequestId = targetId;
   }
 
   void printStatus();
@@ -102,7 +84,7 @@ class P2PRanging {
 
   static void rangingReceiver();  //->setUpAsReceiver();
 
-  void printMessageStr(MessageTypes msg);
+  static void printMessageStr(MessageTypes msg);
 
   static volatile MessageTypes _expectedMsg;
   static volatile MessageTypes _lastTxMsg;
@@ -161,18 +143,17 @@ class P2PRanging {
   static unsigned volatile _numIRQReceived;
   static unsigned volatile _numIRQSent;
 
-  enum {
-    MAX_NUM_RANGING_TARGETS = 16
-  };
-  static unsigned _numRangingTargets;
-  static unsigned _currRangingTargetIdx;
-  static uint8_t _rangingTargets[MAX_NUM_RANGING_TARGETS];
+  static uint8_t _newRangingRequestId;
+
+  static bool _verbose;
 
   static bool _haveNewResult;
-  static uint8_t _resultTargetId;
-  static float _resultRange;
-  static float _resultTargetPos[3];
-  static float _resultTargetPosCov[6];
+  static ranging_report_s _rangingRept;
+//  static uint8_t _resultTargetId;
+//  static float _resultRange;
+//  static float _resultTargetPos[3];
+//  static float _resultTargetPosCov[6];
+
 };
 
 }  // namespace DW1000NS
