@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "UWBRadio.hpp"
+#include "Common/Time/Timer.hpp"
 
 //TODO: this needs some concept of noise
 
@@ -17,9 +18,10 @@ namespace Simulation {
 class UWBNetwork : public SimulationObject {
  public:
 
-  UWBNetwork(double communicationPeriod)
-      : _commPeriod(communicationPeriod),
-        _timeSinceLastRange(0),
+  UWBNetwork(BaseTimer* const masterTimer, double communicationPeriod)
+      : SimulationObject(masterTimer),
+        _commPeriod(communicationPeriod),
+        _timeSinceLastRange(masterTimer),
         _currentRangingRequester(0),
         _currentRangingResponder(0) {
   }
@@ -31,14 +33,13 @@ class UWBNetwork : public SimulationObject {
     _radios.push_back(r);
   }
 
-  virtual void Run(double dt) {
+  virtual void Run() {
     //Run individual radios:
     for(auto radio=_radios.begin(); radio!=_radios.end(); radio++){
-      (*radio)->Run(dt);
+      (*radio)->Run();
     }
 
-    _timeSinceLastRange += dt;
-    if (_timeSinceLastRange < _commPeriod) {
+    if (_timeSinceLastRange.GetSeconds<double>() < _commPeriod) {
       return;
     }
 
@@ -53,7 +54,7 @@ class UWBNetwork : public SimulationObject {
         }
       }
       //Generate a new measurement
-      _timeSinceLastRange = 0;
+      _timeSinceLastRange.Reset();
       return;
     }
 
@@ -97,7 +98,7 @@ class UWBNetwork : public SimulationObject {
  private:
   std::vector<std::shared_ptr<UWBRadio> > _radios;
   double _commPeriod;
-  double _timeSinceLastRange;
+  Timer _timeSinceLastRange;
 
   uint8_t _currentRangingRequester;
   uint8_t _currentRangingResponder;

@@ -4,10 +4,11 @@
 
 using namespace Simulation;
 
-Motor::Motor(Vec3d position, Vec3d rotAxis, double minSpeed, double maxSpeed,
-             double thrustFromSpeedSqr, double torqueFromSpeedSqr,
-             double timeConstant, double inertia)
-    : _minSpeed(minSpeed),
+Motor::Motor(BaseTimer* const timer, Vec3d position, Vec3d rotAxis,
+             double minSpeed, double maxSpeed, double thrustFromSpeedSqr,
+             double torqueFromSpeedSqr, double timeConstant, double inertia)
+    : SimulationObject(timer),
+      _minSpeed(minSpeed),
       _maxSpeed(maxSpeed),
       _thrustFromSpeedSqr(thrustFromSpeedSqr),
       _torqueFromSpeedSqr(torqueFromSpeedSqr),
@@ -34,7 +35,10 @@ Motor::Motor(Vec3d position, Vec3d rotAxis, double minSpeed, double maxSpeed,
   }
 }
 
-void Motor::Run(double dt) {
+void Motor::Run() {
+  const double dt = _integrationTimer.GetSeconds<double>();
+  _integrationTimer.Reset();
+
   double oldSpeed = _speed;
 
   if (_speedCmd < 0) {

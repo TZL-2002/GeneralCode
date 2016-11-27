@@ -12,7 +12,6 @@
 #include "Components/Simulation/UWBRadio.hpp"
 #include "Components/Logic/QuadcopterLogic.hpp"
 
-
 namespace Simulation {
 
 class Quadcopter : public SimulationObject {
@@ -24,7 +23,7 @@ class Quadcopter : public SimulationObject {
     MOTOR_RI = 3,  //right
   };
 
-  Quadcopter(BaseTimer* const maseterTimer, double mass,
+  Quadcopter(BaseTimer* const masterTimer, double mass,
              Eigen::Matrix<double, 3, 3> inertiaMatrix, double armLength,
              double motorMinSpeed, double motorMaxSpeed,
              double propThrustFromSpeedSqr, double propTorqueFromSpeedSqr,
@@ -33,7 +32,7 @@ class Quadcopter : public SimulationObject {
   virtual ~Quadcopter() {
   }
 
-  virtual void Run(double dt);
+  virtual void Run();
 
   Vec3d GetPosition() const {
     return _pos;
@@ -83,8 +82,9 @@ class Quadcopter : public SimulationObject {
                 double maxSpeed, double thrustFromSpeedSqr,
                 double torqueFromSpeedSqr, double timeConst, double inertia) {
     _motors.push_back(
-        Motor(position, spinDirection, minSpeed, maxSpeed, thrustFromSpeedSqr,
-              torqueFromSpeedSqr, timeConst, inertia));
+        Motor(_integrationTimer.GetMasterTimer(), position, spinDirection, minSpeed,
+              maxSpeed, thrustFromSpeedSqr, torqueFromSpeedSqr, timeConst,
+              inertia));
   }
 
   Eigen::Matrix<double, 3, 3> _inertiaMatrix;
@@ -94,7 +94,7 @@ class Quadcopter : public SimulationObject {
   //vehicle state:
   Vec3d _pos;
   Vec3d _vel;
-  Rotationd _att;//<vector in world frame> = _att*<vector in body frame>
+  Rotationd _att;  //<vector in world frame> = _att*<vector in body frame>
   Vec3d _angVel;
 
   std::vector<Motor> _motors;

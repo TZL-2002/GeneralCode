@@ -23,12 +23,6 @@ class __EXPORT Timer {
     Reset();
   }
 
-  //if you're slaving off of a Timer (rather than BaseTimer)
-  Timer(Timer* const masterTimer)
-      : _masterTimer(masterTimer->GetMasterTimer()){
-    Reset();
-  }
-
   template<typename Real>
   Real GetSeconds(void) const {
     return (Real) (GetMicroSeconds() * Real(1e-6));  //from microseconds, to seconds

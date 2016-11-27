@@ -11,14 +11,15 @@ namespace Simulation {
 //torque is about the vehicle's COM
 class Motor : SimulationObject {
  public:
-  Motor(Vec3d position, Vec3d rotAxis, double minSpeed, double maxSpeed,
-        double thrustFromSpeedSqr, double torqueFromSpeedSqr, double timeConst,
-        double inertia);
+  Motor(BaseTimer* const timer, Vec3d position, Vec3d rotAxis, double minSpeed,
+        double maxSpeed, double thrustFromSpeedSqr, double torqueFromSpeedSqr,
+        double timeConst, double inertia);
 
   void SetSpeedCommand(double cmd) {
     _speedCmd = cmd;
   }
-  virtual void Run(double dt);
+
+  virtual void Run();
 
   void SetSpeed(double in) {
     _speed = in;

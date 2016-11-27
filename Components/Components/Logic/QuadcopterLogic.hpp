@@ -10,34 +10,7 @@
 namespace Onboard {
 class QuadcopterLogic {
  public:
-  QuadcopterLogic(BaseTimer* const timer):
-  _timer(timer){
-    for (int i = 0; i < 4; i++) {
-      _desMotorSpeeds[i] = 0;
-    }
-    _state = FS_FULLY_AUTONOMOUS;
-    _mass = 0;
-
-    _battMeas.isNew = false;
-    _battMeas.count = 0;
-    _battMeas.voltage = 0;
-    _battMeas.current = 0;
-
-    _imuRateGyro.isNew = false;
-    _imuRateGyro.count = 0;
-    _imuRateGyro.meas = Vec3f(0, 0, 0);
-    _imuAccelerometer.isNew = false;
-    _imuAccelerometer.count = 0;
-    _imuAccelerometer.meas = Vec3f(0, 0, 0);
-
-    _numRangingTargets = 0;
-    _nextRangingTargetIdx = 0;
-    _cycleCounter = 0;
-
-    //TODO: This should be done nicer, but for now:
-    _numRangingTargets = 1;
-    _rangingTargetIds[0] = 2;
-  }
+  QuadcopterLogic(BaseTimer* const timer);
 
   void Initialise();
 
@@ -122,12 +95,14 @@ class QuadcopterLogic {
 
   FlightState _state;
 
+  Timer _timer;
+
   unsigned _cycleCounter;//how many times has Run() been called?
 
   //estimator
   Vec3f _estPos;
   Vec3f _estVel;
-  Rotationf _estAtt;//<vector in world frame> = _att*<vector in body frame>
+  Rotationf _estAtt;//<vector in world frame> = _estAtt*<vector in body frame>
   Vec3f _estAngVel;
   //TODO
 
@@ -161,8 +136,6 @@ class QuadcopterLogic {
     uint8_t targetId;
     float range;
   } _uwbRangeMeas;
-
-  Timer _timer;
 
   enum {
     MAX_NUM_RANGING_TARGETS = 32,

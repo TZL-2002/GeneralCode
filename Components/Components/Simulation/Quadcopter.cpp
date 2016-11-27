@@ -10,7 +10,7 @@ Quadcopter::Quadcopter(
     double propTorqueFromSpeedSqr, double motorTimeConst,
     double motorInertia,
     uint8_t id)
-:
+: SimulationObject(masterTimer),
 _inertiaMatrix(inertiaMatrix),
 _inertiaMatrixInv(inertiaMatrix.inverse()),
 _mass(mass),
@@ -41,12 +41,14 @@ _logic(masterTimer)
       motorInertia);
 
   //create the radio
-  _radio.reset(new UWBRadio(id));
+  _radio.reset(new UWBRadio(masterTimer, id));
 
   _logic.Initialise();
 }
 
-void Quadcopter::Run(double dt) {
+void Quadcopter::Run() {
+  const double dt = _integrationTimer.GetSeconds<double>();
+  _integrationTimer.Reset();
   //force & torque in body-fixed frame
   Vec3d totalForce_b(0, 0, 0);
   Vec3d totalTorque_b(0, 0, 0);
@@ -54,7 +56,7 @@ void Quadcopter::Run(double dt) {
   int i = 0;
   for (auto m = _motors.begin(); m != _motors.end(); m++) {
     m->SetSpeedCommand(double(_motorSpeedCommands[i]));
-    m->Run(dt);
+    m->Run();
     i++;
 
     totalForce_b += m->GetForce();

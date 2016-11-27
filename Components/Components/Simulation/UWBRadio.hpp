@@ -21,8 +21,9 @@ class UWBRadio : public SimulationObject {
     uint8_t responderId;
   };
 
-  UWBRadio(uint8_t myId)
-      : _myUWBId(myId),
+  UWBRadio(BaseTimer* const timer, uint8_t myId)
+      : SimulationObject(timer),
+        _myUWBId(myId),
         _nextUWBRangingTargetId(0),
         _uwbTruePosition() {
 
@@ -33,8 +34,7 @@ class UWBRadio : public SimulationObject {
     //nothing here
   }
 
-  virtual void Run(double dt) {
-    (void)dt;//suppress unused variable warning
+  virtual void Run() {
     //nothing here
   }
 

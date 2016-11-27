@@ -1,17 +1,21 @@
 #pragma once
 
 #include <Common/Math/Vec3.hpp>
+#include "Common/Time/Timer.hpp"
 
 namespace Simulation {
 
 //A class that all simulated objects *must* inherit, to make the simulator's life easier.
 class SimulationObject {
  public:
-  SimulationObject() {
+  SimulationObject(BaseTimer* const timer):_integrationTimer(timer){
   }
-  ~SimulationObject() {
+  virtual ~SimulationObject() {
   }
 
-  virtual void Run(double dt) = 0;
+  virtual void Run() = 0;
+
+ protected:
+  Timer _integrationTimer;//Use this to keep track of time since last integration
 };
 }

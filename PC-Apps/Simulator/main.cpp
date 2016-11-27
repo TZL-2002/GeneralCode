@@ -59,16 +59,16 @@ int main(void)
 	std::vector<std::shared_ptr<Simulation::UWBRadio> > staticRadios;
 
   std::shared_ptr<Simulation::UWBRadio> r2, r3, r4;
-  r2.reset(new Simulation::UWBRadio(2));
+  r2.reset(new Simulation::UWBRadio(&simTimer, 2));
   r2->SetUWBRadioPosition(Vec3d(2,0,0));
-  r3.reset(new Simulation::UWBRadio(3));
+  r3.reset(new Simulation::UWBRadio(&simTimer, 3));
   r3->SetUWBRadioPosition(Vec3d(0,2,0));
-  r4.reset(new Simulation::UWBRadio(4));
+  r4.reset(new Simulation::UWBRadio(&simTimer, 4));
   r4->SetUWBRadioPosition(Vec3d(2,2,0));
 
   //add all radios to the network
 	std::shared_ptr<Simulation::UWBNetwork> uwbNetwork;
-	uwbNetwork.reset(new Simulation::UWBNetwork(uwbNetworkRangingPeriod));
+	uwbNetwork.reset(new Simulation::UWBNetwork(&simTimer, uwbNetworkRangingPeriod));
 	uwbNetwork->AddRadio(r2);
 	uwbNetwork->AddRadio(r3);
 	uwbNetwork->AddRadio(r4);
@@ -79,22 +79,21 @@ int main(void)
 	logfile.open("Logs/Simulation.csv");
 
 	printf("Starting simulation\n");
-	double t = 0;
+	Timer t(&simTimer);
 	double nextPrintTime = 0;
-	while (t < endTime)
+	while (t.GetSeconds<double>() < endTime)
 	{
-		quad->Run(dt);
-		uwbNetwork->Run(dt);
+		quad->Run();
+		uwbNetwork->Run();
 		simTimer.AdvanceMicroSeconds(uint64_t(dt*1e6));
 
-		t += dt;
-		if (t > nextPrintTime)
+		if (t.GetSeconds<double>() > nextPrintTime)
 		{
 			nextPrintTime += 1;
-			printf("Current sim time = %fs\n", t);
+			printf("Current sim time = %fs\n", t.GetSeconds<double>());
 		}
 		//Write the simulation state to a file:
-		logfile << t << ",";
+		logfile << t.GetSeconds<double>() << ",";
 		logfile << toCSV(quad->GetPosition());
 		logfile << toCSV(quad->GetVelocity());
 		logfile << toCSV(quad->GetAttitude().ToEulerYPR());

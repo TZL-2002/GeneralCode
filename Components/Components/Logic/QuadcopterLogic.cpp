@@ -2,6 +2,35 @@
 
 using namespace Onboard;
 
+QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
+    : _timer(timer){
+  for (int i = 0; i < 4; i++) {
+    _desMotorSpeeds[i] = 0;
+  }
+  _state = FS_FULLY_AUTONOMOUS;
+  _mass = 0;
+
+  _battMeas.isNew = false;
+  _battMeas.count = 0;
+  _battMeas.voltage = 0;
+  _battMeas.current = 0;
+
+  _imuRateGyro.isNew = false;
+  _imuRateGyro.count = 0;
+  _imuRateGyro.meas = Vec3f(0, 0, 0);
+  _imuAccelerometer.isNew = false;
+  _imuAccelerometer.count = 0;
+  _imuAccelerometer.meas = Vec3f(0, 0, 0);
+
+  _numRangingTargets = 0;
+  _nextRangingTargetIdx = 0;
+  _cycleCounter = 0;
+
+  //TODO: This should be done nicer, but for now:
+  _numRangingTargets = 1;
+  _rangingTargetIds[0] = 2;
+}
+
 void QuadcopterLogic::Initialise() {
   //control (tuning) parameters:
   const float posControl_natFreq = 2.0f;
@@ -47,14 +76,14 @@ void QuadcopterLogic::Run() {
   _battMeas.isNew = false;
 
   //update the estimator
-  if(_uwbRangeMeas.isNew){
+  if (_uwbRangeMeas.isNew) {
     _uwbRangeMeas.isNew = false;
     //@Saman: you could now pass this range to a localizer, or estimator, for example.
 
     //printf("[cycle=%d] New radio measurement from %d, at range = %fm\n", _cycleCounter, _uwbRangeMeas.targetId, _uwbRangeMeas.range);
 
     //set up next ranging:
-    _nextRangingTargetIdx = (_nextRangingTargetIdx+1)%_numRangingTargets;
+    _nextRangingTargetIdx = (_nextRangingTargetIdx + 1) % _numRangingTargets;
   }
   //TODO
 
