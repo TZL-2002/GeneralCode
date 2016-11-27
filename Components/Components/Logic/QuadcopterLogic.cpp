@@ -101,7 +101,7 @@ void QuadcopterLogic::Run() {
   {
     Vec3f const e3(0, 0, 1);
     const float angle = acosf(desThrustDir.Dot(e3));  //magnitude of desired rotation
-    Vec3f rotAx = desThrustDir.Cross(e3);
+    Vec3f rotAx = e3.Cross(desThrustDir);
     const float n = rotAx.GetNorm2();
     if (n < 1e-6f) {
       desAtt = Rotationf::Identity();

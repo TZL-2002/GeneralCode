@@ -127,7 +127,7 @@ class QuadcopterLogic {
   //estimator
   Vec3f _estPos;
   Vec3f _estVel;
-  Rotationf _estAtt;
+  Rotationf _estAtt;//<vector in world frame> = _att*<vector in body frame>
   Vec3f _estAngVel;
   //TODO
 

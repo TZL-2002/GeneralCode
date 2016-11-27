@@ -94,7 +94,7 @@ class Quadcopter : public SimulationObject {
   //vehicle state:
   Vec3d _pos;
   Vec3d _vel;
-  Rotationd _att;
+  Rotationd _att;//<vector in world frame> = _att*<vector in body frame>
   Vec3d _angVel;
 
   std::vector<Motor> _motors;

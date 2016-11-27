@@ -89,7 +89,7 @@ void Quadcopter::Run(double dt) {
 
   //do the integration:
   Vec3d acc = Vec3d(0, 0, -9.81);  //gravity
-  acc += _att.Inverse() * totalForce_b / _mass;
+  acc += _att * totalForce_b / _mass;
 
   //temp variables
   Vec3d vel = _vel;
@@ -116,7 +116,7 @@ void Quadcopter::Run(double dt) {
   Vec3f rateGyroMeas(_angVel); // TODO + noise, scaling error, biases
   _logic.SetIMUMeasurementRateGyro(rateGyroMeas.x, rateGyroMeas.y, rateGyroMeas.z);
 
-  Vec3f accMeas = Vec3f(_att*(acc + Vec3d(0,0,9.81))); // TODO + noise, scaling error, biases
+  Vec3f accMeas = Vec3f(_att.Inverse()*(acc + Vec3d(0,0,9.81))); // TODO + noise, scaling error, biases
   _logic.SetIMUMeasurementAccelerometer(accMeas.x, accMeas.y, accMeas.z);
 
   //Run the logic TODO: This assumes that the simulation & logic run at the same frequency...
