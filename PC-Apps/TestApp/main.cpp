@@ -5,8 +5,12 @@
 #include <thread>
 #include <math.h>
 
+#include "Common/Time/HardwareTimer.hpp"
+
+HardwareTimer hwTimer;
+
 void TestTiming(void){
-	Timer t;
+	Timer t(&hwTimer);
 	int sleepTime = 1;
 	printf("Will sleep for %d seconds\n", sleepTime);
     std::this_thread::sleep_for (std::chrono::seconds(sleepTime));

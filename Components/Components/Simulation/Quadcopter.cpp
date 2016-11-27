@@ -2,7 +2,9 @@
 
 using namespace Simulation;
 
-Quadcopter::Quadcopter(double mass, Eigen::Matrix<double, 3, 3> inertiaMatrix,
+Quadcopter::Quadcopter(
+    BaseTimer* const masterTimer,
+    double mass, Eigen::Matrix<double, 3, 3> inertiaMatrix,
     double armLength, double motorMinSpeed,
     double motorMaxSpeed, double propThrustFromSpeedSqr,
     double propTorqueFromSpeedSqr, double motorTimeConst,
@@ -16,7 +18,7 @@ _pos(0, 0, 0),
 _vel(0, 0, 0),
 _att(Rotationd::Identity()),
 _angVel(0, 0, 0),
-_logic()
+_logic(masterTimer)
 {
   _motorSpeedCommands[0] = 0;
   _motorSpeedCommands[1] = 0;

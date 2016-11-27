@@ -23,6 +23,7 @@
 #include <math.h>
 #include <limits>
 
+//Real can be float or double (float for onboard, else double).
 template<typename Real>
 class Rotation {
   //we define some templated math functions, to ensure we don't accidentally use double versions in float, etc.

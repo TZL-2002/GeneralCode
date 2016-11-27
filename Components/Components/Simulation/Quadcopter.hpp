@@ -6,11 +6,12 @@
 
 #include "Common/Math/Vec3.hpp"
 #include "Common/Math/Rotation.hpp"
+#include "Common/Time/BaseTimer.hpp"
 
 #include "Components/Simulation/Motor.hpp"
 #include "Components/Simulation/UWBRadio.hpp"
-
 #include "Components/Logic/QuadcopterLogic.hpp"
+
 
 namespace Simulation {
 
@@ -23,8 +24,9 @@ class Quadcopter : public SimulationObject {
     MOTOR_RI = 3,  //right
   };
 
-  Quadcopter(double mass, Eigen::Matrix<double, 3, 3> inertiaMatrix,
-             double armLength, double motorMinSpeed, double motorMaxSpeed,
+  Quadcopter(BaseTimer* const maseterTimer, double mass,
+             Eigen::Matrix<double, 3, 3> inertiaMatrix, double armLength,
+             double motorMinSpeed, double motorMaxSpeed,
              double propThrustFromSpeedSqr, double propTorqueFromSpeedSqr,
              double motorTimeConst, double motorInertia, uint8_t id);
 
@@ -54,8 +56,8 @@ class Quadcopter : public SimulationObject {
     return _motors[i].GetForce().z;
   }
 
-  std::shared_ptr<UWBRadio> GetRadio(){
-      return _radio;
+  std::shared_ptr<UWBRadio> GetRadio() {
+    return _radio;
   }
 
   void SetPosition(Vec3d in) {

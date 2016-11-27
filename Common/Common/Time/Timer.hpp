@@ -10,16 +10,7 @@
 
 #pragma once
 
-#include <stdint.h>
-
-#ifdef _MICROCONTROLLER
-#include <drivers/drv_hrt.h>
-
-#else
-#include <chrono>
-#include <ctime>
-#include <ratio>
-#endif
+#include "BaseTimer.hpp"
 
 #ifndef __EXPORT
 #define __EXPORT
@@ -27,13 +18,14 @@
 
 class __EXPORT Timer {
  public:
-  Timer(void)
-#ifdef _MICROCONTROLLER
-        :_lastResetTime_usec(0)
-        {
-#else
-        {
-#endif
+  Timer(BaseTimer* const masterTimer)
+      : _masterTimer(masterTimer){
+    Reset();
+  }
+
+  //if you're slaving off of a Timer (rather than BaseTimer)
+  Timer(Timer* const masterTimer)
+      : _masterTimer(masterTimer->GetMasterTimer()){
     Reset();
   }
 
@@ -43,28 +35,18 @@ class __EXPORT Timer {
   }
 
   uint64_t GetMicroSeconds(void) const {
-#ifdef _MICROCONTROLLER
-    return (hrt_absolute_time() - _lastResetTime_usec);
-#else
-    return std::chrono::duration_cast < std::chrono::microseconds
-        > (std::chrono::steady_clock::now() - _lastResetTime).count();
-#endif
+    return _masterTimer->GetMicroSeconds() - _lastResetTime_usec;
   }
 
   void Reset(void) {
-#ifdef _MICROCONTROLLER
-    _lastResetTime_usec = hrt_absolute_time();
-#else
-    _lastResetTime = std::chrono::steady_clock::now();
-#endif
+    _lastResetTime_usec = _masterTimer->GetMicroSeconds();
+  }
+
+  BaseTimer* GetMasterTimer() const{
+    return _masterTimer;
   }
 
  private:
-
-#ifdef _MICROCONTROLLER
+  BaseTimer* const _masterTimer;//const, because we don't want to accidentally change someone else's time, who may share our master timer.
   uint64_t _lastResetTime_usec;
-#else
-  std::chrono::time_point<std::chrono::steady_clock> _lastResetTime;
-#endif
-
 };

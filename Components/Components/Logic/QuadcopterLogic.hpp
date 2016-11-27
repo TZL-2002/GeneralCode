@@ -10,7 +10,8 @@
 namespace Onboard {
 class QuadcopterLogic {
  public:
-  QuadcopterLogic() {
+  QuadcopterLogic(BaseTimer* const timer):
+  _timer(timer){
     for (int i = 0; i < 4; i++) {
       _desMotorSpeeds[i] = 0;
     }

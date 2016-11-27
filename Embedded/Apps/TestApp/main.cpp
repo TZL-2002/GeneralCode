@@ -1,6 +1,6 @@
 #include <Common/Math/Rotation.hpp>
 #include <Common/Time/Timer.hpp>
-//#include <iostream>
+#include <Common/Time/HardwareTimer.hpp>
 #include <math.h>
 #include <stdio.h>
 #include "Common/Math/OnboardMatrix.hpp"
@@ -11,8 +11,10 @@ void TestTiming(void);
 template<typename Real>
 void TestRotations(void);
 
+static HardwareTimer hwtimer;
+
 void TestTiming(void) {
-  Timer t;
+  Timer t(&hwtimer);
   int sleepTime = 1;
   printf("Will sleep for %d seconds\n", sleepTime);
   usleep(unsigned(1000000 * sleepTime));

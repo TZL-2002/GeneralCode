@@ -27,6 +27,7 @@
 #include <uORB/topics/actuator_direct.h>
 #include <uORB/topics/ranging_request.h>
 
+#include "Common/Time/HardwareTimer.hpp"
 #include "Components/Logic/QuadcopterLogic.hpp"
 
 static volatile bool thread_running = false; /**< Daemon status flag */
@@ -38,7 +39,9 @@ int logicThread(int argc, char *argv[]);
 
 const unsigned ONBOARD_FREQUENCY = 1000;  //Hz
 
-Onboard::QuadcopterLogic logic;
+static HardwareTimer hwtimer;
+
+Onboard::QuadcopterLogic logic(&hwtimer);
 
 void OnTimer(void* p) {
   sem_t* _sem = (sem_t*) p;

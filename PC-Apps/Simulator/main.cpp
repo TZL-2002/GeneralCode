@@ -5,6 +5,7 @@
 #include <memory>
 #include <Eigen/Dense>
 
+#include "Common/Time/ManualTimer.hpp"
 #include "Components/Simulation/Quadcopter.hpp"
 #include "Components/Simulation/UWBNetwork.hpp"
 
@@ -24,6 +25,7 @@ int main(void)
   //Basic timing:
 	const double dt = 0.001f; //run the simulation at 1kHz
 	const double endTime = 5.0f; //[s]
+	ManualTimer simTimer;
 
 	//Create the quadcopter:
 	double const mass = 0.028; //[kg]
@@ -44,7 +46,7 @@ int main(void)
 	inertiaMatrix << inertia_xx, 0, 0, 0, inertia_yy, 0, 0, 0, inertia_zz;
 
 	std::shared_ptr<Simulation::Quadcopter> quad;
-	quad.reset(new Simulation::Quadcopter(mass, inertiaMatrix, armLength, motorMinSpeed,
+	quad.reset(new Simulation::Quadcopter(&simTimer, mass, inertiaMatrix, armLength, motorMinSpeed,
 			motorMaxSpeed, propThrustFromSpeedSqr, propTorqueFromSpeedSqr,
 			motorTimeConst, motorInertia, quadId));
 
@@ -83,6 +85,7 @@ int main(void)
 	{
 		quad->Run(dt);
 		uwbNetwork->Run(dt);
+		simTimer.AdvanceMicroSeconds(uint64_t(dt*1e6));
 
 		t += dt;
 		if (t > nextPrintTime)

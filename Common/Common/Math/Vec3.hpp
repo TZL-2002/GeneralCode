@@ -19,6 +19,7 @@ inline Vec3<Real> operator*(const Vec3<Real> lhs, const Real rhs);
 //! 3D vector class
 /*!
  * A 3D vector class, to make passing arguments easier, and allow easy addition etc. of vectors.
+ * The template argument Real can be float or double (float for onboard, else double).
  */
 template<typename Real>
 class Vec3 {

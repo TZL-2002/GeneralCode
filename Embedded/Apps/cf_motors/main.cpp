@@ -27,6 +27,7 @@
 #include <uORB/uORB.h>
 #include <uORB/topics/actuator_direct.h>
 
+#include "Common/Time/HardwareTimer.hpp"
 #include "Common/Time/Timer.hpp"
 
 static volatile bool thread_running = false; /**< Daemon status flag */
@@ -43,6 +44,8 @@ volatile unsigned numTimeouts = 0;
 volatile unsigned numCmdsReceived = 0;
 
 int sub_fd_actuator_direct = 0;
+
+static HardwareTimer hwtimer;
 
 static void usage() {
   printf("usage:\n");
@@ -77,7 +80,7 @@ int testMotors(float desiredSpeed) {
 
   int pwm_value = pwm_value_from_speed(desiredSpeed);
 
-  Timer t;
+  Timer t(&hwtimer);
   const float RUN_TIME = 5.0f;
 
   while (t.GetSeconds<float>() < RUN_TIME) {
