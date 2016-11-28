@@ -46,10 +46,10 @@ class UWBNetwork : public SimulationObject {
     if(!_currentRangingRequester || !_currentRangingResponder) {
       //don't have two active parties, see if anyone wants to initiate range:
       for(auto radio=_radios.begin(); radio!=_radios.end(); radio++){
-        if((*radio)->GetUWBNextRangingTargetId()){
+        if((*radio)->GetNextRangingTargetId()){
           //start a new ranging:
-          _currentRangingRequester = (*radio)->GetUWBId();
-          _currentRangingResponder = (*radio)->GetUWBNextRangingTargetId();
+          _currentRangingRequester = (*radio)->GetId();
+          _currentRangingResponder = (*radio)->GetNextRangingTargetId();
           break;
         }
       }
@@ -66,25 +66,25 @@ class UWBNetwork : public SimulationObject {
     bool haveResponder = false;
     UWBRadio::RangingMeasurement meas;
     for(auto radio=_radios.begin(); radio!=_radios.end(); radio++){
-      if((*radio)->GetUWBId() == _currentRangingRequester) {
-        reqTruePos = (*radio)->GetUWBPosition();
+      if((*radio)->GetId() == _currentRangingRequester) {
+        reqTruePos = (*radio)->GetPosition();
         haveRequester = true;
       }
-      if((*radio)->GetUWBId() == _currentRangingResponder) {
-        resTruePos = (*radio)->GetUWBPosition();
+      if((*radio)->GetId() == _currentRangingResponder) {
+        resTruePos = (*radio)->GetPosition();
         haveResponder = true;
       }
     }
 
     if(haveRequester && haveResponder){
       double measNoise = 0; //TODO + noise
-      meas.range = (reqTruePos + resTruePos).GetNorm2() + measNoise;
+      meas.range = (reqTruePos - resTruePos).GetNorm2() + measNoise;
       meas.haveNew = true;
       meas.responderId = _currentRangingResponder;
 
       for(auto radio=_radios.begin(); radio!=_radios.end(); radio++){
         //everyone "hears" the measurement
-        (*radio)->SetUWBMeasurement(meas);
+        (*radio)->SetMeasurement(meas);
       }
     }
     else{

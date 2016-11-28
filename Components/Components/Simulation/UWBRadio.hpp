@@ -38,7 +38,7 @@ class UWBRadio : public SimulationObject {
     //nothing here
   }
 
-  void SetUWBRadioPosition(Vec3d const in) {
+  void SetPosition(Vec3d const in) {
     _uwbTruePosition = in;
   }
 
@@ -53,30 +53,30 @@ class UWBRadio : public SimulationObject {
     _nextUWBRangingTargetId = id;
   }
 
-  Vec3d GetUWBPosition() const {
+  Vec3d GetPosition() const {
     return _uwbTruePosition;
   }
 
-  void SetUWBMeasurement(RangingMeasurement meas) {
+  void SetMeasurement(RangingMeasurement meas) {
     _meas = meas;
     _meas.haveNew = true;
   }
 
-  bool GetUWBHaveNewMeasurement(void) {
+  bool GetHaveNewMeasurement(void) {
     return _meas.haveNew;
   }
 
-  RangingMeasurement GetUWBMeasurement(void) {
+  RangingMeasurement GetMeasurement(void) {
     RangingMeasurement outMeas = _meas;
     _meas.haveNew = false;
     return outMeas;
   }
 
-  uint8_t GetUWBId() const {
+  uint8_t GetId() const {
     return _myUWBId;
   }
 
-  uint8_t GetUWBNextRangingTargetId() const {
+  uint8_t GetNextRangingTargetId() const {
     return _nextUWBRangingTargetId;
   }
 

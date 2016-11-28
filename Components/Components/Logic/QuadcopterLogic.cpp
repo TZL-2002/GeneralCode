@@ -3,7 +3,8 @@
 using namespace Onboard;
 
 QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
-    : _timer(timer){
+    : _timer(timer),
+      _kf(timer) {
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = 0;
   }
@@ -26,9 +27,7 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
   _nextRangingTargetIdx = 0;
   _cycleCounter = 0;
 
-  //TODO: This should be done nicer, but for now:
-  _numRangingTargets = 1;
-  _rangingTargetIds[0] = 2;
+  _desPos = Vec3f(0,0,0);
 }
 
 void QuadcopterLogic::Initialise() {
@@ -65,33 +64,52 @@ void QuadcopterLogic::Initialise() {
   _state = FS_FULLY_AUTONOMOUS;
 
   _cycleCounter = 0;
+
+  _kf.Reset();
 }
 
 void QuadcopterLogic::Run() {
   _cycleCounter++;
   //Quadcopter main loop
 
+  //////////////////////////////////////////////////////////
   //use the battery measurement data, if relevant
   //TODO
   _battMeas.isNew = false;
 
+  //////////////////////////////////////////////////////////
   //update the estimator
+  if (_imuRateGyro.isNew && _imuAccelerometer.isNew) {
+    _kf.Predict(_imuRateGyro.meas, _imuAccelerometer.meas);
+    _imuRateGyro.isNew = false;
+    _imuAccelerometer.isNew = false;
+  }
+
   if (_uwbRangeMeas.isNew) {
     _uwbRangeMeas.isNew = false;
     //@Saman: you could now pass this range to a localizer, or estimator, for example.
 
-    //printf("[cycle=%d] New radio measurement from %d, at range = %fm\n", _cycleCounter, _uwbRangeMeas.targetId, _uwbRangeMeas.range);
-
     //set up next ranging:
     _nextRangingTargetIdx = (_nextRangingTargetIdx + 1) % _numRangingTargets;
+
+    Vec3f targetPos;
+    if (0 == GetRangingTargetPosition(_uwbRangeMeas.targetId, targetPos)) {
+      _kf.UpdateWithRangeMeasurement(targetPos, _uwbRangeMeas.range);
+    }
+
   }
-  //TODO
+
+  //temp variables for easier access:
+  Vec3f const estPos = _kf.GetPosition();
+  Vec3f const estVel = _kf.GetVelocity();
+  Rotationf const estAtt = _kf.GetAttitude();
+  Vec3f const estAngVel = _kf.GetAngularVelocity();
 
   //Safety checks:
   //TODO: check whether we're getting radio updates
 
   bool unsafeState = false;
-  if (_estPos.z < -1.0f) {
+  if (estPos.z < -1.0f) {
 //    	unsafeState = true;
   }
   //TODO: More state safety checks
@@ -116,9 +134,7 @@ void QuadcopterLogic::Run() {
   //TODO
 
   //Run the controller
-  Vec3f const desPos(0, 0, 1.5f);
-
-  Vec3f const desAcc = _posCtrl.GetDesAcceleration(_estPos, _estVel, desPos);
+  Vec3f const desAcc = _posCtrl.GetDesAcceleration(estPos, estVel, _desPos);
 
   Vec3f const desProperAcc = desAcc + Vec3f(0, 0, 9.81f);
   //Compute total thrust, thrust direction:
@@ -139,8 +155,8 @@ void QuadcopterLogic::Run() {
     }
   }
 
-  Vec3f const desAngVel = _attCtr.GetDesiredAngularVelocity(desAtt, _estAtt);
-  Vec3f const desTorque = _angVelCtrl.GetDesiredTorques(desAngVel, _estAngVel);
+  Vec3f const desAngVel = _attCtr.GetDesiredAngularVelocity(desAtt, estAtt);
+  Vec3f const desTorque = _angVelCtrl.GetDesiredTorques(desAngVel, estAngVel);
 
   float desMotorForces[4];
   _mixer.GetMotorForces(totalNormThrust * _mass, desTorque, desMotorForces);
@@ -152,7 +168,15 @@ void QuadcopterLogic::Run() {
   return;
 }
 
-//void QuadcopterLogic::GetMotorForces()
-//{
-//	//TODO: in simulation, do nothing, in reality, output over UORB
-//}
+int QuadcopterLogic::GetRangingTargetPosition(uint8_t const id, Vec3f &posOut) {
+  for (unsigned i = 0; i < _numRangingTargets; i++) {
+    if (id == _rangingTargetIds[i]) {
+      posOut = _rangingTargetPositions[i];
+      return 0;
+    }
+  }
+
+  //We don't know this ID!
+  return -1;
+}
+

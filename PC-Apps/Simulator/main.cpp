@@ -13,98 +13,130 @@
 
 using namespace std;
 
-string toCSV(const Vec3d v)
-{
-	stringstream ss;
-	ss << v.x << "," << v.y << "," << v.z << ",";
-	return ss.str();
+template<typename Real>
+string toCSV(const Vec3<Real> v) {
+  stringstream ss;
+  ss << v.x << "," << v.y << "," << v.z << ",";
+  return ss.str();
 }
 
-int main(void)
-{
+int main(void) {
   //Basic timing:
-	const double dt = 0.001f; //run the simulation at 1kHz
-	const double endTime = 5.0f; //[s]
-	ManualTimer simTimer;
+  const double dt = 0.001f;  //run the simulation at 1kHz
+  const double endTime = 100.0f;  //[s]
+  ManualTimer simTimer;
 
-	//Create the quadcopter:
-	double const mass = 0.028; //[kg]
-	double const inertia_xx = 16e-6; //[kg.m*2]
-	double const inertia_yy = inertia_xx; //[kg.m*2]
-	double const inertia_zz = 29e-6; //[kg.m*2]
-	double armLength = 46e-3; //[m]
-	double motorMinSpeed = 400; //rad/s
-	double motorMaxSpeed = 2700; //rad/s
-	double propThrustFromSpeedSqr = (6.8181e-8); //N/(rad/s)**2
-	double propTorqueFromSpeedSqr = propThrustFromSpeedSqr * 0.005964552;
-	double motorTimeConst = 0.005; //totally made up.
-	double motorInertia = 4.2e-8;
+  //Create the quadcopter:
+  double const mass = 0.028;  //[kg]
+  double const inertia_xx = 16e-6;  //[kg.m*2]
+  double const inertia_yy = inertia_xx;  //[kg.m*2]
+  double const inertia_zz = 29e-6;  //[kg.m*2]
+  double armLength = 46e-3;  //[m]
+  double motorMinSpeed = 400;  //rad/s
+  double motorMaxSpeed = 2700;  //rad/s
+  double propThrustFromSpeedSqr = (6.8181e-8);  //N/(rad/s)**2
+  double propTorqueFromSpeedSqr = propThrustFromSpeedSqr * 0.005964552;
+  double motorTimeConst = 0.005;  //totally made up.
+  double motorInertia = 4.2e-8;
 
-	uint8_t quadId = 1;//for the UWB network
+  uint8_t quadId = 1;  //for the UWB network
 
-	Eigen::Matrix<double, 3, 3> inertiaMatrix;
-	inertiaMatrix << inertia_xx, 0, 0, 0, inertia_yy, 0, 0, 0, inertia_zz;
+  Eigen::Matrix<double, 3, 3> inertiaMatrix;
+  inertiaMatrix << inertia_xx, 0, 0, 0, inertia_yy, 0, 0, 0, inertia_zz;
 
-	std::shared_ptr<Simulation::Quadcopter> quad;
-	quad.reset(new Simulation::Quadcopter(&simTimer, mass, inertiaMatrix, armLength, motorMinSpeed,
-			motorMaxSpeed, propThrustFromSpeedSqr, propTorqueFromSpeedSqr,
-			motorTimeConst, motorInertia, quadId));
+  std::shared_ptr<Simulation::Quadcopter> quad;
+  quad.reset(
+      new Simulation::Quadcopter(&simTimer, mass, inertiaMatrix, armLength,
+                                 motorMinSpeed, motorMaxSpeed,
+                                 propThrustFromSpeedSqr, propTorqueFromSpeedSqr,
+                                 motorTimeConst, motorInertia, quadId));
 
-	quad->SetPosition(Vec3d(1,0,0));
+  //create an initial error:
+  Vec3d const initErrPos = Vec3d(1, 0, 0);
+  Rotationd const initErrAtt = Rotationd::FromEulerYPR(20 * M_PI / 180.0,  0* M_PI / 180.0, 0);
+  quad->SetPosition(initErrPos);
+  quad->SetAttitude(initErrAtt);
 
-	//Create other UWB objects:
-	double const uwbNetworkRangingPeriod = 1.0/100; //[s], runs at approx. 100Hz.
+  //Create other UWB objects:
+  double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.
 
-	//Create some static UWB radios (Ids = 2,3,4)
-	std::vector<std::shared_ptr<Simulation::UWBRadio> > staticRadios;
+  //Create some static UWB radios (Ids = 2,3,4)
+  std::vector<std::shared_ptr<Simulation::UWBRadio> > staticRadios;
 
   std::shared_ptr<Simulation::UWBRadio> r2, r3, r4;
   r2.reset(new Simulation::UWBRadio(&simTimer, 2));
-  r2->SetUWBRadioPosition(Vec3d(2,0,0));
+  r2->SetPosition(Vec3d(10, 0, 0));
   r3.reset(new Simulation::UWBRadio(&simTimer, 3));
-  r3->SetUWBRadioPosition(Vec3d(0,2,0));
+  r3->SetPosition(Vec3d(0, 10, 0));
   r4.reset(new Simulation::UWBRadio(&simTimer, 4));
-  r4->SetUWBRadioPosition(Vec3d(2,2,0));
+  r4->SetPosition(Vec3d(0, 0, 10));
 
   //add all radios to the network
-	std::shared_ptr<Simulation::UWBNetwork> uwbNetwork;
-	uwbNetwork.reset(new Simulation::UWBNetwork(&simTimer, uwbNetworkRangingPeriod));
-	uwbNetwork->AddRadio(r2);
-	uwbNetwork->AddRadio(r3);
-	uwbNetwork->AddRadio(r4);
-	uwbNetwork->AddRadio(quad->GetRadio());
+  std::shared_ptr<Simulation::UWBNetwork> uwbNetwork;
+  uwbNetwork.reset(
+      new Simulation::UWBNetwork(&simTimer, uwbNetworkRangingPeriod));
+  uwbNetwork->AddRadio(r2);
+  uwbNetwork->AddRadio(r3);
+  uwbNetwork->AddRadio(r4);
+  uwbNetwork->AddRadio(quad->GetRadio());
 
-	//file for logging:
-	ofstream logfile;
-	logfile.open("Logs/Simulation.csv");
+  //Tell the quadcopter's firmware about the radios:
+  quad->AddUWBRadioTarget(r2->GetId(), r2->GetPosition());
+  quad->AddUWBRadioTarget(r3->GetId(), r3->GetPosition());
+  quad->AddUWBRadioTarget(r4->GetId(), r4->GetPosition());
 
-	printf("Starting simulation\n");
-	Timer t(&simTimer);
-	double nextPrintTime = 0;
-	while (t.GetSeconds<double>() < endTime)
-	{
-		quad->Run();
-		uwbNetwork->Run();
-		simTimer.AdvanceMicroSeconds(uint64_t(dt*1e6));
+  //where we want the quadcopter to fly to:
+  Vec3d desPos(0, 0, 1.5);
+  double posAmpl = 1.0;  //[m]
+  double posFreq = 1.0;  //[rad/s]
 
-		if (t.GetSeconds<double>() > nextPrintTime)
-		{
-			nextPrintTime += 1;
-			printf("Current sim time = %fs\n", t.GetSeconds<double>());
-		}
-		//Write the simulation state to a file:
-		logfile << t.GetSeconds<double>() << ",";
-		logfile << toCSV(quad->GetPosition());
-		logfile << toCSV(quad->GetVelocity());
-		logfile << toCSV(quad->GetAttitude().ToEulerYPR());
-		logfile << toCSV(quad->GetAngularVelocity());
-		logfile << quad->GetMotorForce(0) << ",";
-		logfile << quad->GetMotorForce(1) << ",";
-		logfile << quad->GetMotorForce(2) << ",";
-		logfile << quad->GetMotorForce(3) << ",";
-		logfile << "\n";
-	}
-	printf("Done.\n");
-	logfile.close();
+  //file for logging:
+  ofstream logfile;
+  logfile.open("Logs/Simulation.csv");
+
+  printf("Starting simulation\n");
+  Timer t(&simTimer);
+  double nextPrintTime = 0;
+  while (t.GetSeconds<double>() < endTime) {
+    //want to fly a sinusoid:
+    desPos.x = posAmpl * sin(posFreq * t.GetSeconds<double>());
+    quad->SetDesiredPosition(desPos);
+    quad->Run();
+    uwbNetwork->Run();
+    simTimer.AdvanceMicroSeconds(uint64_t(dt * 1e6));
+
+    if (t.GetSeconds<double>() > nextPrintTime) {
+      nextPrintTime += 1;
+      printf("Current sim time = %fs\n", t.GetSeconds<double>());
+    }
+    //Write the simulation state to a file:
+    logfile << t.GetSeconds<double>() << ",";
+    logfile << toCSV(quad->GetPosition());
+    logfile << toCSV(quad->GetVelocity());
+    logfile << toCSV(quad->GetAttitude().ToEulerYPR());
+    logfile << toCSV(quad->GetAngularVelocity());
+    logfile << quad->GetMotorForce(0) << ",";
+    logfile << quad->GetMotorForce(1) << ",";
+    logfile << quad->GetMotorForce(2) << ",";
+    logfile << quad->GetMotorForce(3) << ",";
+
+    //estimator state:
+    Vec3f pos;
+    Vec3f vel;
+    Rotationf att;
+    Vec3f angVel;
+    quad->GetEstimate(pos, vel, att, angVel);
+    logfile << toCSV(pos);
+    logfile << toCSV(vel);
+    logfile << toCSV(att.ToEulerYPR());
+    logfile << toCSV(angVel);
+
+    //desired position:
+    logfile << toCSV(desPos);
+
+    logfile << "\n";
+  }
+  printf("Done.\n");
+  logfile.close();
 }
 

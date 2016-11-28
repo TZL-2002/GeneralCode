@@ -166,7 +166,7 @@ class Rotation {
   //for debugging
   void PrintRotationMatrix(void) {
     Real R[9];
-    RotationMatrix(R);
+    GetRotationMatrix(R);
     for (int i = 0; i < 3; i++) {
       for (int j = 0; j < 3; j++) {
         printf("%.3f\t", (Real) R[i * 3 + j]);
@@ -182,31 +182,7 @@ class Rotation {
     return _v[i];
   }
 
- private:
-
-  Vec3<Real> Rotate(const Vec3<Real>& in) const {
-    Real R[9];
-    RotationMatrix(R);
-
-    Vec3<Real> ret(R[0] * in.x + R[1] * in.y + R[2] * in.z,
-                   R[3] * in.x + R[4] * in.y + R[5] * in.z,
-                   R[6] * in.x + R[7] * in.y + R[8] * in.z);
-
-    return ret;
-  }
-
-  Vec3<Real> RotateBackwards(const Vec3<Real>& in) const {
-    Real R[9];
-    Inverse().RotationMatrix(R);
-
-    Vec3<Real> ret(R[0] * in.x + R[1] * in.y + R[2] * in.z,
-                   R[3] * in.x + R[4] * in.y + R[5] * in.z,
-                   R[6] * in.x + R[7] * in.y + R[8] * in.z);
-
-    return ret;
-  }
-
-  void RotationMatrix(Real* R) const {
+  void GetRotationMatrix(Real R[9]) const {
     const Real r0 = _v[0] * _v[0];
     const Real r1 = _v[1] * _v[1];
     const Real r2 = _v[2] * _v[2];
@@ -223,6 +199,30 @@ class Rotation {
     R[6] = 2 * _v[1] * _v[3] - 2 * _v[0] * _v[2];
     R[7] = 2 * _v[2] * _v[3] + 2 * _v[0] * _v[1];
     R[8] = r0 - r1 - r2 + r3;
+  }
+
+ private:
+
+  Vec3<Real> Rotate(const Vec3<Real>& in) const {
+    Real R[9];
+    GetRotationMatrix(R);
+
+    Vec3<Real> ret(R[0] * in.x + R[1] * in.y + R[2] * in.z,
+                   R[3] * in.x + R[4] * in.y + R[5] * in.z,
+                   R[6] * in.x + R[7] * in.y + R[8] * in.z);
+
+    return ret;
+  }
+
+  Vec3<Real> RotateBackwards(const Vec3<Real>& in) const {
+    Real R[9];
+    Inverse().GetRotationMatrix(R);
+
+    Vec3<Real> ret(R[0] * in.x + R[1] * in.y + R[2] * in.z,
+                   R[3] * in.x + R[4] * in.y + R[5] * in.z,
+                   R[6] * in.x + R[7] * in.y + R[8] * in.z);
+
+    return ret;
   }
 
   Real _v[4];

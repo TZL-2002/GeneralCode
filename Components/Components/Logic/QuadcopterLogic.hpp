@@ -6,6 +6,7 @@
 #include "Components/Logic/QuadcopterAttitudeController.hpp"
 #include "Components/Logic/QuadcopterAngularVelocityController.hpp"
 #include "Components/Logic/QuadcopterMixer.hpp"
+#include "Components/Logic/KalmanFilter6DOF.hpp"
 
 namespace Onboard {
 class QuadcopterLogic {
@@ -49,13 +50,11 @@ class QuadcopterLogic {
     FS_PANIC,  //sink, motors always remain off
   };
 
-  void FakeEstimator(Vec3f estPos, Vec3f estVel, Rotationf estAtt,
-                     Vec3f estAngVel) {
-
-    _estPos = estPos;
-    _estVel = estVel;
-    _estAtt = estAtt;
-    _estAngVel = estAngVel;
+  void GetEstimate(Vec3f &pos, Vec3f &vel, Rotationf &att, Vec3f &angVel) const {
+    pos =  _kf.GetPosition();
+    vel =  _kf.GetVelocity();
+    att =  _kf.GetAttitude();
+    angVel =  _kf.GetAngularVelocity();
   }
 
   float GetMotorSpeedCmd(unsigned i) const {
@@ -91,7 +90,23 @@ class QuadcopterLogic {
     printf("\n\n\n");
   }
 
+  int AddRangingTargetId(uint8_t targetId, Vec3f targetPosition){
+    if(_numRangingTargets >= MAX_NUM_RANGING_TARGETS){
+      return -1;
+    }
+    _rangingTargetIds[_numRangingTargets] = targetId;
+    _rangingTargetPositions[_numRangingTargets] = targetPosition;
+    _numRangingTargets++;
+    return 0;
+  }
+
+  void SetDesiredPosition(Vec3f pos){
+    _desPos = pos;
+  }
+
  private:
+
+  int GetRangingTargetPosition(const uint8_t id, Vec3f &posOut);
 
   FlightState _state;
 
@@ -99,18 +114,17 @@ class QuadcopterLogic {
 
   unsigned _cycleCounter;//how many times has Run() been called?
 
-  //estimator
-  Vec3f _estPos;
-  Vec3f _estVel;
-  Rotationf _estAtt;//<vector in world frame> = _estAtt*<vector in body frame>
-  Vec3f _estAngVel;
-  //TODO
-
   //controllers
   QuadcopterPositionController _posCtrl;
   QuadcopterAttitudeController _attCtr;
   QuadcopterAngularVelocityController _angVelCtrl;
   QuadcopterMixer _mixer;
+
+  //state estimator
+  KalmanFilter6DOF _kf;
+
+  //desired position:
+  Vec3f _desPos;
 
   float _desMotorSpeeds[4];
   float _mass;  //[kg]
@@ -141,6 +155,7 @@ class QuadcopterLogic {
     MAX_NUM_RANGING_TARGETS = 32,
   };
   uint8_t _rangingTargetIds[MAX_NUM_RANGING_TARGETS];
+  Vec3f _rangingTargetPositions[MAX_NUM_RANGING_TARGETS];//TODO: This should become part of what the radios communicate, rather than stored by each individually
   unsigned _numRangingTargets;
   uint8_t _nextRangingTargetIdx;
 };

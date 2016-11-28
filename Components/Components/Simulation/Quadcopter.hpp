@@ -75,6 +75,18 @@ class Quadcopter : public SimulationObject {
     _angVel = in;
   }
 
+  void GetEstimate(Vec3f &pos, Vec3f &vel, Rotationf &att, Vec3f &angVel) const {
+    _logic.GetEstimate(pos, vel, att, angVel);
+  }
+
+  void AddUWBRadioTarget(uint8_t id, Vec3f pos){
+    _logic.AddRangingTargetId(id, pos);
+  }
+
+  void SetDesiredPosition(Vec3d pos){
+    _logic.SetDesiredPosition(Vec3f(pos));
+  }
+
  private:
 
   //NOTE! You must add them in the order of the enum, above (FR>LE>RE>RI)

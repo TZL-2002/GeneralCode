@@ -37,6 +37,9 @@ Motor::Motor(BaseTimer* const timer, Vec3d position, Vec3d rotAxis,
 
 void Motor::Run() {
   const double dt = _integrationTimer.GetSeconds<double>();
+  if(dt < 1e-6){
+    return;
+  }
   _integrationTimer.Reset();
 
   double oldSpeed = _speed;

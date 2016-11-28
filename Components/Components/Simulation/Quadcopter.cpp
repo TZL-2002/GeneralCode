@@ -48,6 +48,9 @@ _logic(masterTimer)
 
 void Quadcopter::Run() {
   const double dt = _integrationTimer.GetSeconds<double>();
+  if(dt < 1e-6){
+    return;
+  }
   _integrationTimer.Reset();
   //force & torque in body-fixed frame
   Vec3d totalForce_b(0, 0, 0);
@@ -105,8 +108,10 @@ void Quadcopter::Run() {
 
   //Run the onboard logic:
   //Fake the estimation:
+  /*
   _logic.FakeEstimator(Vec3f(_pos), Vec3f(_vel), Rotationf(_att),
                        Vec3f(_angVel));
+                       */
 
   //TODO: worry about timing for these sensors (should they really be updating every loop?)
 
@@ -130,10 +135,10 @@ void Quadcopter::Run() {
 
   if(_radio){
     //Talk to the UWB radio:
-    _radio->SetUWBRadioPosition(_pos);
+    _radio->SetPosition(_pos);
     _radio->SetNextRangingTarget(_logic.GetNextUWBRangingTarget());
-    if (_radio->GetUWBHaveNewMeasurement()) {
-      UWBRadio::RangingMeasurement meas = _radio->GetUWBMeasurement();
+    if (_radio->GetHaveNewMeasurement()) {
+      UWBRadio::RangingMeasurement meas = _radio->GetMeasurement();
       _logic.SetUWBMeasurement(meas.range, meas.responderId);
     }
   }
