@@ -49,16 +49,28 @@ static HardwareTimer hwtimer;
 
 static void usage() {
   printf("usage:\n");
-  printf("Normal operation: cf_motor {start|stop|status}\n");
+  printf("Normal operation: cf_motors {start|stop|status}\n");
   printf(
-      " Test operation (replace <N> with desired speed [rad/s]: cf_motor test N\n");
+      "Test operation (replace <N> with desired speed [rad/s]: cf_motors test N\n");
   printf("\n");
   return;
 }
 
 int pwm_value_from_speed(const float speed) {
   //TODO: @Loren, insert function here.
-  return int(speed);  //temp, just assume it's a feed-through
+  int out = int(speed);
+
+  //MWM: empirical, seems that you get an error for PWM values greater than 2100:
+  int const PWM_MAX = 2100;
+  int const PWM_MIN = 0;
+
+  if(out > PWM_MAX) {
+    return PWM_MAX;
+  }
+  if(out < PWM_MIN){
+    return PWM_MIN;
+  }
+  return out;  //temp, just assume it's a feed-through
 }
 
 int testMotors(float desiredSpeed) {
@@ -78,17 +90,17 @@ int testMotors(float desiredSpeed) {
   int ret2 = ioctl(fd, PWM_SERVO_ARM, 0);
   printf("Arming = %d, %d\n", ret1, ret2);
 
-  int pwm_value = pwm_value_from_speed(desiredSpeed);
+  int pwmVal = pwm_value_from_speed(desiredSpeed);
 
   Timer t(&hwtimer);
   const float RUN_TIME = 5.0f;
 
   while (t.GetSeconds<float>() < RUN_TIME) {
     for (int i = 0; i < 4; i++) {
-      int ret = ioctl(fd, PWM_SERVO_SET(i), pwm_value);
+      int ret = ioctl(fd, PWM_SERVO_SET(i), pwmVal);
 
       if (ret != OK) {
-        err(1, "PWM_SERVO_SET(%d)", i);
+        err(1, "PWM_SERVO_SET(%d) = %d (%.3f)", i, pwmVal, double(desiredSpeed));
       }
     }
 
@@ -183,11 +195,11 @@ int cf_motors_thread(int argc, char *argv[]) {
           motorsOff = false;
         }
 
-        int ret = ioctl(fd, PWM_SERVO_SET(i),
-                        pwm_value_from_speed(actuatorCmds.values[i]));
+        int const pwmVal = pwm_value_from_speed(actuatorCmds.values[i]);
+        int ret = ioctl(fd, PWM_SERVO_SET(i),pwmVal);
 
         if (ret != OK) {
-          err(1, "PWM_SERVO_SET(%d)", i);
+          err(1, "PWM_SERVO_SET(%d) = %d (%.3f)", i, pwmVal, double(actuatorCmds.values[i]));
         }
       }
     }
@@ -226,14 +238,14 @@ int cf_motors_main(int argc, char *argv[]) {
     float desSpeed;
     if (argc > 2) {
       desSpeed = atof(argv[2]);
-      printf("input = <%s> -> %f\n", argv[1], double(desSpeed));
+      printf("input = <%s> -> %.3f\n", argv[2], double(desSpeed));
     } else {
       desSpeed = 100;
     }
 
     testMotors(desSpeed);
 
-    usleep(100000);
+    usleep(100*1000);
 
     return 0;
   }
