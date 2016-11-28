@@ -29,7 +29,7 @@ You only need to flash the bootloader once, on a new crazyflie:
     * After a second, the blue LED should start blinking and after 5 seconds should start blinking faster
     * Release button
     * Flash bootloader using dfu-util: `sudo dfu-util -d 0483:df11 -a 0 -s 0x08000000 -D crazyflie_bl.bin` and unplug CF2 when done 
-      * If successful, then the yellow LED should blink when plugging in again
+      * If successful, then the green LED should blink when plugging in again
 
 ### Flashing the firmware
 You can now compile & upload the embedded code for the Crazyflie:
