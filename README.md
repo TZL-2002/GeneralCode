@@ -26,7 +26,12 @@ This is the main repository for the lab's code. Follow the below steps first:
 * In Eclipse, File > Import, choose "Existing Code as Makefile Project", and browse to the SOURCE folder.
 * Right-click on the newly created project in the "Project Explorer", select properties:
     * Under "C/C++ Build", for "Build location", under "Builder Settings", specify the Build folder (for me: ${workspace_loc:/GeneralCode}/Build )
-    * Under "C/C++ Build", for "Build location", under "Behaviour", enable parallel build.
+    * Under "C/C++ Build", for "Build location", under "Behaviour", enable parallel build. 
+* Create a make target as follows:
+  * Right click on a project and select Make Target -> Create.
+  * Enter the Target name and build options then click Create.
+  * The make target appears on the Project Explorer.
+  * Double-click on the make target will compile the project.
 * The code should now compile, but Eclipse's indexer won't recognize some symbols (making coding harder). To remedy this, do the following:
   * Go to Project properties -> C/C++ General -> Preprocessor Include Paths, Macros etc. -> tab Providers -> CDT GCC Built-in Compiler Settings
   * append -std=c++11 to Command to get compiler specs.
