@@ -16,7 +16,7 @@ The repository is organized into the following components:
 
 This is the main repository for the lab's code. Follow the below steps first:
 
-* Clone the main repo somewhere convenient: ''git clone git@github.com:muellerlab/GeneralCode.git''
+* Clone the main repo somewhere convenient: ''git clone https://github.com/muellerlab/GeneralCode.git''
 * Run the CMake Gui (to get it, run ''sudo apt install cmake-qt-gui'')
   * Specify the repo's location for the "source code", and specify a Build directory that's a subfolder to the repo location (e..g. GeneralCode/Build) for "Where to build the binaries"
   * Click Configure, then:
