@@ -475,6 +475,13 @@ void P2PRanging::runLoop() {
           float distance = _timeComputedRange.getAsMeters();
           uint32_t range_um = uint32_t(distance * 1000000 + 0.5f);
           transmitRangeReport(range_um);  //_timeComputedRange.getAsMicroSeconds());
+
+          static float lpfDistance = 0;
+          const float lpfConstant = 0.01f;
+          if((distance > 10e-3f) && (distance<5.0f)){//somewhat arbitrary limits for reasonableness...
+            lpfDistance =(1.0f-lpfConstant)*lpfDistance + (lpfConstant)*distance;
+          }
+
           static float avgDistance = 0;
           static int avgDistanceCount = 0;
           avgDistance += distance;
@@ -492,6 +499,7 @@ void P2PRanging::runLoop() {
               printf("Avg. range: %dmm, over %d\n",
                      int(1000.f * avgDistance + 0.5f) / avgDistanceCount,
                      avgDistanceCount);
+              printf("LPF distance: %.3fm\n", double(lpfDistance));
               printf("\t RX power: %f dDm\n", double(DW1000.getReceivePower()));
               printf("\t Sampling: %d.%03d Hz\n", int(0.5f + _samplingRate),
                      int(0.5f + 1000 * _samplingRate) % 1000);
