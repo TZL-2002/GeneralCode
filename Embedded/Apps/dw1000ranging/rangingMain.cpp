@@ -154,7 +154,7 @@ int ranging_thread_main(int argc, char *argv[]) {
   uint8_t myId = uint8_t(atoi(argv[1]));
 
   bool verbose = false;
-  if(argc == 2){
+  if(argc > 2){
     verbose = !strcmp(argv[2], "1");
   }
 
@@ -162,7 +162,7 @@ int ranging_thread_main(int argc, char *argv[]) {
     memset(&rangingReport, 0, sizeof(rangingReport));
     pub_fd_rangingReport = orb_advertise(ORB_ID(ranging_report),
                                          &rangingReport);
-    printf("Advertising uorb = %d\n", int(pub_fd_rangingReport));
+    //printf("Advertising uorb = %d\n", int(pub_fd_rangingReport));
   }
 
   if (!orb_sub_rangingRequest) {

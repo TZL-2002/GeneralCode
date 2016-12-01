@@ -27,7 +27,7 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
   _nextRangingTargetIdx = 0;
   _cycleCounter = 0;
 
-  _desPos = Vec3f(0,0,0);
+  _desPos = Vec3f(0, 0, 0);
 }
 
 void QuadcopterLogic::Initialise() {
@@ -180,3 +180,30 @@ int QuadcopterLogic::GetRangingTargetPosition(uint8_t const id, Vec3f &posOut) {
   return -1;
 }
 
+void QuadcopterLogic::PrintStatus() const  //for debugging purposes
+{
+  printf("Quad logic debugging status, over %d cycles\n", _cycleCounter);
+  printf("\tBattery:\n");
+  printf("\t\tnum meas = %d, last = [%.3fV, %.3fA]\n", _battMeas.count,
+         double(_battMeas.voltage), double(_battMeas.current));
+  printf("\tAccelerometer:\n");
+  printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)m/s**2\n",
+         _imuAccelerometer.count, double(_imuAccelerometer.meas.x),
+         double(_imuAccelerometer.meas.y), double(_imuAccelerometer.meas.z));
+  printf("\tRate gyro:\n");
+  printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)m/s**2\n",
+         _imuRateGyro.count, double(_imuRateGyro.meas.x),
+         double(_imuRateGyro.meas.y), double(_imuRateGyro.meas.z));
+  printf("\tUWB ranges:\n");
+  printf("\t\tnum meas = %d, last id = %d, range = %.3fm\n",
+         _uwbRangeMeas.count, _uwbRangeMeas.targetId,
+         double(_uwbRangeMeas.range));
+  printf("\t\tnext target = %d; all targets:\n", GetNextUWBRangingTarget());
+  for (unsigned i = 0; i < _numRangingTargets; i++) {
+    printf("\t\t\tID=%d, pos=<%.3f, %.3f, %.3f>m\n", _rangingTargetIds[i],
+           double(_rangingTargetPositions[i].x),
+           double(_rangingTargetPositions[i].y),
+           double(_rangingTargetPositions[i].z));
+  }
+  printf("\n\n\n");
+}

@@ -113,6 +113,10 @@ int logicThread(int argc, char *argv[]) {
   perf_counter_t perf_timer_obLogic;
   perf_timer_obLogic = perf_alloc(PC_ELAPSED, "quad_logic_run");
 
+  //TODO, FIXME: we hardcode the positions here!
+  logic.ClearRangingTargets();
+  logic.AddRangingTargetId(2, Vec3f(0,0,0));
+
   battery_status_s batt;
   sensor_accel_s acc;
   sensor_gyro_s gyro;
