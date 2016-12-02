@@ -136,6 +136,7 @@ class QuadcopterLogic {
     uint8_t targetId;
     float range;
   } _uwbRangeMeas;
+  Timer _timeSinceLastUwb;
 
   enum {
     MAX_NUM_RANGING_TARGETS = 32,

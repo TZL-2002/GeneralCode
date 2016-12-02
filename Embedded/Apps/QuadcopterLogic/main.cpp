@@ -118,7 +118,15 @@ int logicThread(int argc, char *argv[]) {
 
   //TODO, FIXME: we hardcode the positions here!
   logic.ClearRangingTargets();
+#if 1
   logic.AddRangingTargetId(2, Vec3f(0,0,0));
+#else
+  //mwm office:
+  logic.AddRangingTargetId(101, Vec3f(-1,+1,0));
+  logic.AddRangingTargetId(102, Vec3f(+1,+1,0));
+  logic.AddRangingTargetId(103, Vec3f(-1,-1,0));
+  logic.AddRangingTargetId(104, Vec3f(-1.190f,-0.630f,1.760f));
+#endif
 
   battery_status_s batt;
   sensor_accel_s acc;
@@ -155,7 +163,7 @@ int logicThread(int argc, char *argv[]) {
       orb_copy(ORB_ID(ranging_report), orb_sub_rangingReport, &rangingReport);
       logic.SetUWBMeasurement(rangingReport.range, rangingReport.responderId);
       if(verbose){
-        printf("%.4f,", double(rangingReport.range));
+        printf("%d,%.4f;", rangingReport.responderId, double(rangingReport.range));
       }
     }
 
