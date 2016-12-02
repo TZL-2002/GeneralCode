@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "Common/Math/Vec3.hpp"
+#include "Components/Simulation/SimulationObject.hpp"
 
 namespace Simulation {
 
