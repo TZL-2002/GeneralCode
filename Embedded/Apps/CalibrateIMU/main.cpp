@@ -80,9 +80,24 @@ void PrintMatrix(matrix::Matrix<float, M, N> m) {
 
 enum {
   NUM_ORIENTATIONS = 6,
-  NUM_POINTS_PER_ORIENTATION = 100,
+  NUM_POINTS_PER_ORIENTATION = 200,
   NUM_VARS = 6,
   MAX_NUM_ITERS = 5,
+};
+
+//horrible hack to place everything on the heap
+struct MyData {
+  Vec3f meas[NUM_ORIENTATIONS];
+  matrix::Matrix<float, NUM_ORIENTATIONS, NUM_VARS> A;
+  matrix::Matrix<float, NUM_VARS, NUM_ORIENTATIONS> AT;
+  matrix::Matrix<float, NUM_VARS, 1> x;  //bias, scale
+  matrix::Matrix<float, NUM_ORIENTATIONS, 1> e;  //errors
+
+  matrix::SquareMatrix<float, NUM_VARS> ATA;
+  matrix::SquareMatrix<float, NUM_VARS> ATAinv;
+  matrix::Matrix<float, NUM_VARS, 1> ATe;
+  matrix::Matrix<float, NUM_VARS, 1> dx;
+
 };
 
 int calibrateIMU_main(int argc, char *argv[]) {
@@ -95,98 +110,101 @@ int calibrateIMU_main(int argc, char *argv[]) {
       "Hold the vehicle in %d different orientations, and when told to do so, hold it steady.\n",
       int(NUM_ORIENTATIONS));
 
+  MyData* d = new MyData;
+
   //first we gather the measurements:
-  Vec3f meas[NUM_ORIENTATIONS];
   for (int measNo = 0; measNo < NUM_ORIENTATIONS; measNo++) {
     printf("Hit <enter> to continue. ");
     fflush(stdout);
     getchar();
 
     printf("Orientation #%d:\t", measNo);
-    if (0 != getAccMeasAvg(NUM_POINTS_PER_ORIENTATION, meas[measNo])) {
+    if (0 != getAccMeasAvg(NUM_POINTS_PER_ORIENTATION, d->meas[measNo])) {
       printf("FAILED");
+      delete d;
       return -1;
     }
-    printf("<%.6f,%.6f,%.6f>\n", double(meas[measNo].x), double(meas[measNo].y),
-           double(meas[measNo].z));
+    printf("<%.6f,%.6f,%.6f>\n", double(d->meas[measNo].x),
+           double(d->meas[measNo].y), double(d->meas[measNo].z));
   }
 
   //now we solve for the offsets:
   printf("Solving least squares:\n");
-  matrix::Matrix<float, NUM_ORIENTATIONS, NUM_VARS> A;
-  matrix::Matrix<float, NUM_VARS, 1> x;  //bias, scale
-  x(0, 0) = 0;
-  x(1, 0) = 0;
-  x(2, 0) = 0;
-  x(3, 0) = 1.0;
-  x(4, 0) = 1.0;
-  x(5, 0) = 1.0;
+  fflush(stdout);
 
-  matrix::Matrix<float, NUM_ORIENTATIONS, 1> e;  //errors
+  d->x(0, 0) = 0;
+  d->x(1, 0) = 0;
+  d->x(2, 0) = 0;
+  d->x(3, 0) = 1.0;
+  d->x(4, 0) = 1.0;
+  d->x(5, 0) = 1.0;
+
   for (int iter = 0; iter < MAX_NUM_ITERS; iter++) {
-    Vec3f b(x(0, 0), x(1, 0), x(2, 0));
-    Vec3f k(x(3, 0), x(4, 0), x(5, 0));
+    printf("Iteration #%d with ", iter);
+    Vec3f b(d->x(0, 0), d->x(1, 0), d->x(2, 0));
+    Vec3f k(d->x(3, 0), d->x(4, 0), d->x(5, 0));
 
     for (int orientation = 0; orientation < NUM_ORIENTATIONS; orientation++) {
       for (int ax = 0; ax < 3; ax++) {
-        A(orientation, 0 + ax) = 2 * (b[ax] - meas[orientation][ax])
+        d->A(orientation, 0 + ax) = 2 * (b[ax] - d->meas[orientation][ax])
             / (k[ax] * k[ax]);
-        A(orientation, 3 + ax) = -2 * (meas[orientation][ax] - b[ax])
-            * (meas[orientation][ax] - b[ax]) / (k[ax] * k[ax] * k[ax]);
+        d->A(orientation, 3 + ax) = -2 * (d->meas[orientation][ax] - b[ax])
+            * (d->meas[orientation][ax] - b[ax]) / (k[ax] * k[ax] * k[ax]);
       }
-      Vec3f corr = meas[orientation] - b;
+      Vec3f corr = d->meas[orientation] - b;
       for (int ax = 0; ax < 3; ax++) {
         corr[ax] /= k[ax];
       }
-      e(orientation, 0) = float(9.81 * 9.81) - corr.GetNorm2Squared();
+      d->e(orientation, 0) = float(9.81 * 9.81) - corr.GetNorm2Squared();
     }
-    matrix::SquareMatrix<float, NUM_VARS> ATA = (A.transpose() * A);
-    matrix::SquareMatrix<float, NUM_VARS> ATAinv = ATA.I();
-    matrix::Matrix<float, NUM_VARS, 1> ATe = (A.transpose() * e);
-    matrix::Matrix<float, NUM_VARS, 1> dx = ATAinv * ATe;
+
+    d->AT = d->A.transpose();
+    d->ATA = (d->AT * d->A);
+    d->ATAinv = d->ATA.I();
+    d->ATe = (d->A.transpose() * d->e);
+    d->dx = d->ATAinv * d->ATe;
 
     float totErr = 0;
     for (int orientation = 0; orientation < NUM_ORIENTATIONS; orientation++) {
-      totErr += e(orientation, 0);
+      totErr += d->e(orientation, 0)*d->e(orientation, 0);
     }
 
-    x += dx;
-    printf("Iteration #%d with ", iter);
-    printf("||e|| = %.3f, ", double(totErr));
+    d->x += d->dx;
+    printf("||d->e|| = %.3f, ", double(totErr));
     printf("bias = <%.3f, %.3f, %.3f>, scale =<%.3f, %.3f, %.3f>",
-           double(x(0, 0)), double(x(1, 0)), double(x(2, 0)), double(x(3, 0)),
-           double(x(4, 0)), double(x(5, 0)));
+           double(d->x(0, 0)), double(d->x(1, 0)), double(d->x(2, 0)),
+           double(d->x(3, 0)), double(d->x(4, 0)), double(d->x(5, 0)));
     printf("\n");
   }
 
   bool success = true;
 
-  if (param_set(param_find("CALIBACC_BX"), &x(0, 0))) {
+  if (param_set(param_find("CALIBACC_BX"), &d->x(0, 0))) {
     printf("Failed to set <CALIBACC_BX>\n");
     success = false;
   }
 
-  if (param_set(param_find("CALIBACC_BY"), &x(1, 0))) {
+  if (param_set(param_find("CALIBACC_BY"), &d->x(1, 0))) {
     printf("Failed to set <CALIBACC_BY>\n");
     success = false;
   }
 
-  if (param_set(param_find("CALIBACC_BZ"), &x(2, 0))) {
+  if (param_set(param_find("CALIBACC_BZ"), &d->x(2, 0))) {
     printf("Failed to set <CALIBACC_BZ>\n");
     success = false;
   }
 
-  if (param_set(param_find("CALIBACC_KX"), &x(3, 0))) {
+  if (param_set(param_find("CALIBACC_KX"), &d->x(3, 0))) {
     printf("Failed to set <CALIBACC_KX>\n");
     success = false;
   }
 
-  if (param_set(param_find("CALIBACC_KY"), &x(4, 0))) {
+  if (param_set(param_find("CALIBACC_KY"), &d->x(4, 0))) {
     printf("Failed to set <CALIBACC_KY>\n");
     success = false;
   }
 
-  if (param_set(param_find("CALIBACC_KZ"), &x(5, 0))) {
+  if (param_set(param_find("CALIBACC_KZ"), &d->x(5, 0))) {
     printf("Failed to set <CALIBACC_KZ>\n");
     success = false;
   }
@@ -195,8 +213,10 @@ int calibrateIMU_main(int argc, char *argv[]) {
     printf("Now you *MUST* run `param save` to store the params\n");
   } else {
     printf("Failed to write parameters!\n");
+    delete d;
     return -1;
   }
 
+  delete d;
   return 0;
 }
