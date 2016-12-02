@@ -44,6 +44,26 @@ class QuadcopterLogic {
     _uwbRangeMeas.range = range;
   }
 
+  void SetGyroCalibration(bool flag){
+    if(_gyroCalibrationEnabled && !flag){
+      //we disable the calibration:
+      if(_gyroCalibrationNumSamples){
+        _gyroCalibrationBias = _gyroCalibrationAccumulated/float(_gyroCalibrationNumSamples);
+      }
+      else{
+        _gyroCalibrationBias = Vec3f(0,0,0);
+      }
+    }
+    _gyroCalibrationEnabled = flag;
+  }
+
+  void ResetGyroCalibration(){
+    _gyroCalibrationEnabled = false;
+    _gyroCalibrationNumSamples = 0;
+    _gyroCalibrationAccumulated = Vec3f(0,0,0);
+    _gyroCalibrationBias = Vec3f(0,0,0);
+  }
+
   enum FlightState {
     //TODO: add an initial state to enable...
     FS_FULLY_AUTONOMOUS,
@@ -145,6 +165,11 @@ class QuadcopterLogic {
   Vec3f _rangingTargetPositions[MAX_NUM_RANGING_TARGETS];//TODO: This should become part of what the radios communicate, rather than stored by each individually
   unsigned _numRangingTargets;
   uint8_t _nextRangingTargetIdx;
+
+  bool _gyroCalibrationEnabled;
+  unsigned _gyroCalibrationNumSamples;
+  Vec3f _gyroCalibrationAccumulated;
+  Vec3f _gyroCalibrationBias;
 };
 
 }  // namespace Onboard

@@ -29,6 +29,8 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
   _cycleCounter = 0;
 
   _desPos = Vec3f(0, 0, 0);
+
+  ResetGyroCalibration();
 }
 
 void QuadcopterLogic::Initialise() {
@@ -81,7 +83,14 @@ void QuadcopterLogic::Run() {
   //////////////////////////////////////////////////////////
   //update the estimator
   if (_imuRateGyro.isNew && _imuAccelerometer.isNew) {
-    _kf.Predict(_imuRateGyro.meas, _imuAccelerometer.meas);
+    Vec3f const gyroCorr = _imuRateGyro.meas - _gyroCalibrationBias;
+    _kf.Predict(gyroCorr, _imuAccelerometer.meas);
+
+    if(_gyroCalibrationEnabled){
+      _gyroCalibrationAccumulated += _imuRateGyro.meas;
+      _gyroCalibrationNumSamples++;
+    }
+
     _imuRateGyro.isNew = false;
     _imuAccelerometer.isNew = false;
   }

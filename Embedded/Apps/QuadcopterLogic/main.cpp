@@ -171,6 +171,9 @@ int logicThread(int argc, char *argv[]) {
   ranging_report_s rangingReport;
   bool updated;
 
+  const unsigned GYRO_CALIB_TIME_us = 1*1000*1000; //[us]
+  Timer gyroCalibTimer(&hwtimer);
+
   thread_running = true;
   while (thread_running) {
     sem_wait(&_sem);
@@ -208,6 +211,8 @@ int logicThread(int argc, char *argv[]) {
                double(rangingReport.range));
       }
     }
+
+    logic.SetGyroCalibration(gyroCalibTimer.GetMicroSeconds() < GYRO_CALIB_TIME_us);
 
     logic.Run();
 
