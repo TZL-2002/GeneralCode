@@ -39,6 +39,8 @@ int logicThread(int argc, char *argv[]);
 
 const unsigned ONBOARD_FREQUENCY = 1000;  //Hz
 
+static bool verbose = false;
+
 static HardwareTimer hwtimer;
 
 Onboard::QuadcopterLogic logic(&hwtimer);
@@ -54,6 +56,7 @@ void OnTimer(void* p) {
 static void usage() {
   printf("usage:\n");
   printf("Normal operation: quad {start|stop|status}\n");
+  printf("To print ranging results, use `quad start v`\n");
   printf("\n");
   return;
 }
@@ -151,6 +154,9 @@ int logicThread(int argc, char *argv[]) {
     if (updated) {
       orb_copy(ORB_ID(ranging_report), orb_sub_rangingReport, &rangingReport);
       logic.SetUWBMeasurement(rangingReport.range, rangingReport.responderId);
+      if(verbose){
+        printf("%.4f,", double(rangingReport.range));
+      }
     }
 
     logic.Run();
@@ -203,6 +209,13 @@ int quad_main(int argc, char *argv[]) {
     }
 
     thread_running = true;
+
+    if(argc > 2){
+      if(!strcmp(argv[2], "v")){
+        verbose = true;
+        printf("Setting to verbose mode\n");
+      }
+    }
 
     daemon_task = px4_task_spawn_cmd("logic_quad", SCHED_DEFAULT,
     SCHED_PRIORITY_DEFAULT,
