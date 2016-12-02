@@ -41,6 +41,11 @@ int main(void) {
 
   uint8_t quadId = 1;  //for the UWB network
 
+  //noise in the UWB system:
+  double uwbNoiseStdDev = 50e-3;  //[m]
+  double uwbOutlierProb = 0.01;
+  double uwbOutlierStdDev = 10;  //[m]
+
   Eigen::Matrix<double, 3, 3> inertiaMatrix;
   inertiaMatrix << inertia_xx, 0, 0, 0, inertia_yy, 0, 0, 0, inertia_zz;
 
@@ -53,7 +58,8 @@ int main(void) {
 
   //create an initial error:
   Vec3d const initErrPos = Vec3d(1, 0, 0);
-  Rotationd const initErrAtt = Rotationd::FromEulerYPR(20 * M_PI / 180.0,  0* M_PI / 180.0, 0);
+  Rotationd const initErrAtt = Rotationd::FromEulerYPR(20 * M_PI / 180.0,
+                                                       0 * M_PI / 180.0, 0);
   quad->SetPosition(initErrPos);
   quad->SetAttitude(initErrAtt);
 
@@ -75,6 +81,8 @@ int main(void) {
   std::shared_ptr<Simulation::UWBNetwork> uwbNetwork;
   uwbNetwork.reset(
       new Simulation::UWBNetwork(&simTimer, uwbNetworkRangingPeriod));
+  uwbNetwork->SetNoiseProperties(uwbNoiseStdDev, uwbOutlierProb,
+                                 uwbOutlierStdDev);
   uwbNetwork->AddRadio(r2);
   uwbNetwork->AddRadio(r3);
   uwbNetwork->AddRadio(r4);

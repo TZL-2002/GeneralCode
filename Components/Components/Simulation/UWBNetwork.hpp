@@ -2,11 +2,9 @@
 #include <memory>
 #include <vector>
 
-#include "UWBRadio.hpp"
 #include "Common/Time/Timer.hpp"
-
-//TODO: this needs some concept of noise
-
+#include "UWBRadio.hpp"
+#include "Components/Simulation/SimulationObject.hpp"
 
 namespace Simulation {
 
@@ -18,82 +16,23 @@ namespace Simulation {
 class UWBNetwork : public SimulationObject {
  public:
 
-  UWBNetwork(BaseTimer* const masterTimer, double communicationPeriod)
-      : SimulationObject(masterTimer),
-        _commPeriod(communicationPeriod),
-        _timeSinceLastRange(masterTimer),
-        _currentRangingRequester(0),
-        _currentRangingResponder(0) {
-  }
+  UWBNetwork(BaseTimer* const masterTimer, double communicationPeriod);
 
   virtual ~UWBNetwork() {
   }
 
-  void AddRadio(std::shared_ptr<UWBRadio> r){
+  void AddRadio(std::shared_ptr<UWBRadio> r) {
     _radios.push_back(r);
   }
 
-  virtual void Run() {
-    //Run individual radios:
-    for(auto radio=_radios.begin(); radio!=_radios.end(); radio++){
-      (*radio)->Run();
-    }
-
-    if (_timeSinceLastRange.GetSeconds<double>() < _commPeriod) {
-      return;
-    }
-
-    if(!_currentRangingRequester || !_currentRangingResponder) {
-      //don't have two active parties, see if anyone wants to initiate range:
-      for(auto radio=_radios.begin(); radio!=_radios.end(); radio++){
-        if((*radio)->GetNextRangingTargetId()){
-          //start a new ranging:
-          _currentRangingRequester = (*radio)->GetId();
-          _currentRangingResponder = (*radio)->GetNextRangingTargetId();
-          break;
-        }
-      }
-      //Generate a new measurement
-      _timeSinceLastRange.Reset();
-      return;
-    }
-
-    //We have a ranging transaction that should be completed:
-
-    //ugly way of finding the two involved radios...
-    Vec3d reqTruePos, resTruePos;//true position  of the two radios
-    bool haveRequester = false;
-    bool haveResponder = false;
-    UWBRadio::RangingMeasurement meas;
-    for(auto radio=_radios.begin(); radio!=_radios.end(); radio++){
-      if((*radio)->GetId() == _currentRangingRequester) {
-        reqTruePos = (*radio)->GetPosition();
-        haveRequester = true;
-      }
-      if((*radio)->GetId() == _currentRangingResponder) {
-        resTruePos = (*radio)->GetPosition();
-        haveResponder = true;
-      }
-    }
-
-    if(haveRequester && haveResponder){
-      double measNoise = 0; //TODO + noise
-      meas.range = (reqTruePos - resTruePos).GetNorm2() + measNoise;
-      meas.haveNew = true;
-      meas.responderId = _currentRangingResponder;
-
-      for(auto radio=_radios.begin(); radio!=_radios.end(); radio++){
-        //everyone "hears" the measurement
-        (*radio)->SetMeasurement(meas);
-      }
-    }
-    else{
-      assert(0);
-    }
-
-    _currentRangingRequester = 0;
-    _currentRangingResponder = 0;
+  void SetNoiseProperties(double noiseStdDev, double outlierProbability,
+                          double outlierStdDev) {
+    _addNoiseStdDev = noiseStdDev;
+    _outlierProbability = outlierProbability;
+    _outlierStdDev = outlierStdDev;
   }
+
+  virtual void Run();
 
  private:
   std::vector<std::shared_ptr<UWBRadio> > _radios;
@@ -103,8 +42,9 @@ class UWBNetwork : public SimulationObject {
   uint8_t _currentRangingRequester;
   uint8_t _currentRangingResponder;
 
-  //TODO double _rangingNoiseStdDev;
-
+  double _addNoiseStdDev;  //[m]
+  double _outlierProbability;  //[1]
+  double _outlierStdDev;  //[m]
 };
 
 }  //namespace Simulation
