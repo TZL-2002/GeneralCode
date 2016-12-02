@@ -62,16 +62,16 @@ static void usage() {
 }
 
 //UORB STUFF
-struct actuator_direct_s actuatorCmds;
-orb_advert_t orb_pub_actuatorCmds = 0;
-struct ranging_request_s rangingRequest;
-orb_advert_t orb_pub_rangingRequest = 0;
-int orb_sub_battery = 0;
-int orb_sub_imuAccel = 0;
-int orb_sub_imuGyro = 0;
-int orb_sub_rangingReport = 0;
+static struct actuator_direct_s actuatorCmds;
+static orb_advert_t orb_pub_actuatorCmds = 0;
+static struct ranging_request_s rangingRequest;
+static orb_advert_t orb_pub_rangingRequest = 0;
+static int orb_sub_battery = 0;
+static int orb_sub_imuAccel = 0;
+static int orb_sub_imuGyro = 0;
+static int orb_sub_rangingReport = 0;
 
-volatile unsigned numCmdsSent = 0;
+static volatile unsigned numCmdsSent = 0;
 
 int logicThread(int argc, char *argv[]) {
   if (!orb_pub_actuatorCmds) {
