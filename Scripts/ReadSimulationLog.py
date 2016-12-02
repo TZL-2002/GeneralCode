@@ -34,8 +34,8 @@ dim = 'xyz'
 angle = 'YPR'
 for i in range(3):  # over each spatial axis:
     fig.axes[0].plot(t, pos[:, i], colours[i], label=dim[i])
-    fig.axes[0].plot(t, estPos[:, i], ':' + colours[i], label='est_'+dim[i])
-    fig.axes[0].plot(t, cmdPos[:, i], '--' + colours[i], label='cmd_'+dim[i])
+    fig.axes[0].plot(t, estPos[:, i], ':' + colours[i], label='est_' + dim[i])
+    fig.axes[0].plot(t, cmdPos[:, i], '--' + colours[i], label='cmd_' + dim[i])
     fig.axes[1].plot(t, vel[:, i], colours[i], label=dim[i])
     fig.axes[1].plot(t, estVel[:, i], ':' + colours[i])
     fig.axes[2].plot(t, attYPR[:, i] / np.pi * 180, colours[i], label=angle[i])  # convert to degrees
