@@ -20,13 +20,12 @@ class QuadcopterMixer {
 
   void SetParameters(float armLength, float propellerThrustFromSpeedSqr,
                      float propellerTorqueFromThrust, int prop0SpinDir) {
-    _d = armLength/sqrtf(2.0f);
-    _kt = (-prop0SpinDir) * propellerTorqueFromThrust;
+    _d = armLength / sqrtf(2.0f);
+    _kt = prop0SpinDir * propellerTorqueFromThrust;
     _kf = propellerThrustFromSpeedSqr;
   }
 
-  void GetMotorForces(const float totF, const Vec3f t,
-                      float f[4]) {
+  void GetMotorForces(const float totF, const Vec3f t, float f[4]) {
 
     f[0] = (-t.x / _d - t.y / _d - t.z / _kt + totF) / 4.0f;
     f[1] = (-t.x / _d + t.y / _d + t.z / _kt + totF) / 4.0f;
