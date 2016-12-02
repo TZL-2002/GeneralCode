@@ -53,10 +53,9 @@
 
 extern "C" __EXPORT int ranging_main(int argc, char *argv[]);
 
-static bool thread_should_exit = false;
-static bool thread_running = false;
-static bool thread_should_print_status = false;
-static int daemon_task;
+static bool volatile thread_should_exit = false;
+static bool volatile thread_running = false;
+static int volatile daemon_task;
 
 //UORB STUFF
 struct ranging_report_s rangingReport;
@@ -68,6 +67,8 @@ int ranging_thread_main(int argc, char *argv[]);
 void usage();
 
 int getParameters(int32_t &id, float &posx, float &posy, float &posz);
+
+static DW1000NS::P2PRanging p2pRanging;
 
 void usage() {
   printf("UWB Ranging app, USAGE: range {start|stop|status|set|get}\n");
@@ -118,7 +119,7 @@ int ranging_main(int argc, char *argv[]) {
 
   if (!strcmp(argv[1], "status")) {
     if (thread_running) {
-      thread_should_print_status = true;
+      p2pRanging.printStatus();
     } else {
       warnx("\tnot started\n");
     }
@@ -250,8 +251,6 @@ int ranging_thread_main(int argc, char *argv[]) {
     printf("My ID = %d, pos = <%.3f, %.3f, %.3f>m\n", int(myId), double(posx), double(posy), double(posz));
   }
 
-  static DW1000NS::P2PRanging p2pRanging;
-
   p2pRanging.SetVerbose(verbose);
 
   if (p2pRanging.Initialize(myId, 10)) {
@@ -288,10 +287,6 @@ int ranging_thread_main(int argc, char *argv[]) {
     usleep(100);
     if (thread_should_exit) {
       break;
-    }
-    if (thread_should_print_status) {
-      thread_should_print_status = false;
-      p2pRanging.printStatus();
     }
   }
   thread_running = false;

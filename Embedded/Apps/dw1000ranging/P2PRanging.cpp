@@ -341,8 +341,6 @@ void P2PRanging::printMessageStr(P2PRanging::MessageTypes msg) {
 }
 
 void P2PRanging::runLoop() {
-  _haveNewResult = false;
-
   if (_haveUnhandledSentMsg) {
     _numMsgSent++;
     perf_begin(pc_time_loopTxSec);
