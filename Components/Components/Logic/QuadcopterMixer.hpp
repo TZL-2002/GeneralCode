@@ -2,12 +2,17 @@
 
 namespace Onboard {
 
-//Takes desired total angular velocity,
+//Computes the forces necessary to achieve a given total force & torques.
+// Note: The motors are assumed to NOT lie on the axes, and specifically
+//  motor 1 is at (x,y) = l*(+sqrt(2), -sqrt(2))
+//  motor 2 is at (x,y) = l*(-sqrt(2), -sqrt(2))
+//  motor 3 is at (x,y) = l*(-sqrt(2), +sqrt(2))
+//  motor 4 is at (x,y) = l*(+sqrt(2), +sqrt(2))
 class QuadcopterMixer {
  public:
   //prop0SpinDir is +1 if the prop FR spins upwards
   QuadcopterMixer()
-      : _l(0),
+      : _d(0),
         _kt(0),
         _kf(0) {
     //nothing here
@@ -15,21 +20,19 @@ class QuadcopterMixer {
 
   void SetParameters(float armLength, float propellerThrustFromSpeedSqr,
                      float propellerTorqueFromThrust, int prop0SpinDir) {
-    _l = armLength;
+    _d = armLength/sqrtf(2.0f);
     _kt = (-prop0SpinDir) * propellerTorqueFromThrust;
     _kf = propellerThrustFromSpeedSqr;
   }
 
-  void GetMotorForces(const float desTotalForce, const Vec3f desTorque,
-                      float desMotorForcesOut[4]) {
-    desMotorForcesOut[0] = -desTorque.y / (2 * _l) + desTorque.z / (4 * _kt)
-        + desTotalForce / 4;
-    desMotorForcesOut[1] = desTorque.x / (2 * _l) - desTorque.z / (4 * _kt)
-        + desTotalForce / 4;
-    desMotorForcesOut[2] = desTorque.y / (2 * _l) + desTorque.z / (4 * _kt)
-        + desTotalForce / 4;
-    desMotorForcesOut[3] = -desTorque.x / (2 * _l) - desTorque.z / (4 * _kt)
-        + desTotalForce / 4;
+  void GetMotorForces(const float totF, const Vec3f t,
+                      float f[4]) {
+
+    f[0] = (-t.x / _d - t.y / _d - t.z / _kt + totF) / 4.0f;
+    f[1] = (-t.x / _d + t.y / _d + t.z / _kt + totF) / 4.0f;
+    f[2] = (+t.x / _d + t.y / _d - t.z / _kt + totF) / 4.0f;
+    f[3] = (+t.x / _d - t.y / _d + t.z / _kt + totF) / 4.0f;
+
     //todo: smart saturation?
     return;
   }
@@ -39,7 +42,7 @@ class QuadcopterMixer {
   }
 
  private:
-  float _l;  //distance from COM to propeller centre
+  float _d;  //distance from COM to propeller centre, in each component (=armlength/sqrt(2))
   float _kt;  //prop torque constant, [N.m/N]
   float _kf;  //prop force constant, [N/(rad/s)**2]
 };

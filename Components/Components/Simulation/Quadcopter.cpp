@@ -2,24 +2,21 @@
 
 using namespace Simulation;
 
-Quadcopter::Quadcopter(
-    BaseTimer* const masterTimer,
-    double mass, Eigen::Matrix<double, 3, 3> inertiaMatrix,
-    double armLength, double motorMinSpeed,
-    double motorMaxSpeed, double propThrustFromSpeedSqr,
-    double propTorqueFromSpeedSqr, double motorTimeConst,
-    double motorInertia,
-    uint8_t id)
-: SimulationObject(masterTimer),
-_inertiaMatrix(inertiaMatrix),
-_inertiaMatrixInv(inertiaMatrix.inverse()),
-_mass(mass),
-_pos(0, 0, 0),
-_vel(0, 0, 0),
-_att(Rotationd::Identity()),
-_angVel(0, 0, 0),
-_logic(masterTimer)
-{
+Quadcopter::Quadcopter(BaseTimer* const masterTimer, double mass,
+                       Eigen::Matrix<double, 3, 3> inertiaMatrix,
+                       double armLength, double motorMinSpeed,
+                       double motorMaxSpeed, double propThrustFromSpeedSqr,
+                       double propTorqueFromSpeedSqr, double motorTimeConst,
+                       double motorInertia, uint8_t id)
+    : SimulationObject(masterTimer),
+      _inertiaMatrix(inertiaMatrix),
+      _inertiaMatrixInv(inertiaMatrix.inverse()),
+      _mass(mass),
+      _pos(0, 0, 0),
+      _vel(0, 0, 0),
+      _att(Rotationd::Identity()),
+      _angVel(0, 0, 0),
+      _logic(masterTimer) {
   _motorSpeedCommands[0] = 0;
   _motorSpeedCommands[1] = 0;
   _motorSpeedCommands[2] = 0;
@@ -27,18 +24,18 @@ _logic(masterTimer)
 
   //motor constants:
   Vec3d const spinDir(0, 0, 1);
-  AddMotor(Vec3d(+armLength, 0, 0), +spinDir, motorMinSpeed, motorMaxSpeed,
-      propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
-      motorInertia);
-  AddMotor(Vec3d(0, +armLength, 0), -spinDir, motorMinSpeed, motorMaxSpeed,
-      propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
-      motorInertia);
-  AddMotor(Vec3d(-armLength, 0, 0), +spinDir, motorMinSpeed, motorMaxSpeed,
-      propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
-      motorInertia);
-  AddMotor(Vec3d(0, -armLength, 0), -spinDir, motorMinSpeed, motorMaxSpeed,
-      propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
-      motorInertia);
+  AddMotor(armLength / sqrt(2) * Vec3d(+1, -1, 0), +spinDir, motorMinSpeed,
+           motorMaxSpeed, propThrustFromSpeedSqr, propTorqueFromSpeedSqr,
+           motorTimeConst, motorInertia);
+  AddMotor(armLength / sqrt(2) * Vec3d(-1, -1, 0), -spinDir, motorMinSpeed,
+           motorMaxSpeed, propThrustFromSpeedSqr, propTorqueFromSpeedSqr,
+           motorTimeConst, motorInertia);
+  AddMotor(armLength / sqrt(2) * Vec3d(-1, +1, 0), +spinDir, motorMinSpeed,
+           motorMaxSpeed, propThrustFromSpeedSqr, propTorqueFromSpeedSqr,
+           motorTimeConst, motorInertia);
+  AddMotor(armLength / sqrt(2) * Vec3d(+1, +1, 0), -spinDir, motorMinSpeed,
+           motorMaxSpeed, propThrustFromSpeedSqr, propTorqueFromSpeedSqr,
+           motorTimeConst, motorInertia);
 
   //create the radio
   _radio.reset(new UWBRadio(masterTimer, id));
@@ -48,7 +45,7 @@ _logic(masterTimer)
 
 void Quadcopter::Run() {
   const double dt = _integrationTimer.GetSeconds<double>();
-  if(dt < 1e-6){
+  if (dt < 1e-6) {
     return;
   }
   _integrationTimer.Reset();
@@ -109,21 +106,21 @@ void Quadcopter::Run() {
   //Run the onboard logic:
   //Fake the estimation:
   /*
-  _logic.FakeEstimator(Vec3f(_pos), Vec3f(_vel), Rotationf(_att),
-                       Vec3f(_angVel));
-                       */
+   _logic.FakeEstimator(Vec3f(_pos), Vec3f(_vel), Rotationf(_att),
+   Vec3f(_angVel));
+   */
 
   //TODO: worry about timing for these sensors (should they really be updating every loop?)
-
   //TODO: Battery simulation to be done.
   const float battVoltage = 3.7f;
   const float battCurrent = -1.0f;
   _logic.SetBatteryMeasurement(battVoltage, battCurrent);
 
-  Vec3f rateGyroMeas(_angVel); // TODO + noise, scaling error, biases
-  _logic.SetIMUMeasurementRateGyro(rateGyroMeas.x, rateGyroMeas.y, rateGyroMeas.z);
+  Vec3f rateGyroMeas(_angVel);  // TODO + noise, scaling error, biases
+  _logic.SetIMUMeasurementRateGyro(rateGyroMeas.x, rateGyroMeas.y,
+                                   rateGyroMeas.z);
 
-  Vec3f accMeas = Vec3f(_att.Inverse()*(acc + Vec3d(0,0,9.81))); // TODO + noise, scaling error, biases
+  Vec3f accMeas = Vec3f(_att.Inverse() * (acc + Vec3d(0, 0, 9.81)));  // TODO + noise, scaling error, biases
   _logic.SetIMUMeasurementAccelerometer(accMeas.x, accMeas.y, accMeas.z);
 
   //Run the logic TODO: This assumes that the simulation & logic run at the same frequency...
@@ -133,7 +130,7 @@ void Quadcopter::Run() {
     _motorSpeedCommands[i] = _logic.GetMotorSpeedCmd(i);
   }
 
-  if(_radio){
+  if (_radio) {
     //Talk to the UWB radio:
     _radio->SetPosition(_pos);
     _radio->SetNextRangingTarget(_logic.GetNextUWBRangingTarget());

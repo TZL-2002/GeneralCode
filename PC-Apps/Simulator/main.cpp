@@ -23,7 +23,7 @@ string toCSV(const Vec3<Real> v) {
 int main(void) {
   //Basic timing:
   const double dt = 0.001f;  //run the simulation at 1kHz
-  const double endTime = 100.0f;  //[s]
+  const double endTime = 10.0f;  //[s]
   ManualTimer simTimer;
 
   //Create the quadcopter:

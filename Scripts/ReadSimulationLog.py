@@ -45,7 +45,7 @@ for i in range(3):  # over each spatial axis:
     
 fig.axes[4].plot(t, motForces)
 
-for a in fig.axes[0:3]:
+for a in fig.axes[0:4]:
     a.legend()
     
 fig.axes[-1].set_xlabel('Time [s]')
