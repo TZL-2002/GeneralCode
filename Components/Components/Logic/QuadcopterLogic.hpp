@@ -66,6 +66,7 @@ class QuadcopterLogic {
 
   enum FlightState {
     //TODO: add an initial state to enable...
+    FS_IDLE,
     FS_FULLY_AUTONOMOUS,
     FS_PANIC,  //sink, motors always remain off
   };

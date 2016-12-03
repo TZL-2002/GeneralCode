@@ -9,7 +9,7 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = 0;
   }
-  _state = FS_FULLY_AUTONOMOUS;
+  _state = FS_IDLE;
   _mass = 0;
 
   _battMeas.isNew = false;
@@ -64,7 +64,7 @@ void QuadcopterLogic::Initialise() {
 
   _timer.Reset();
 
-  _state = FS_FULLY_AUTONOMOUS;
+  _state = FS_IDLE;
 
   _cycleCounter = 0;
 
@@ -86,7 +86,7 @@ void QuadcopterLogic::Run() {
     Vec3f const gyroCorr = _imuRateGyro.meas - _gyroCalibrationBias;
     _kf.Predict(gyroCorr, _imuAccelerometer.meas);
 
-    if(_gyroCalibrationEnabled){
+    if (_gyroCalibrationEnabled) {
       _gyroCalibrationAccumulated += _imuRateGyro.meas;
       _gyroCalibrationNumSamples++;
     }
@@ -128,25 +128,24 @@ void QuadcopterLogic::Run() {
 
   bool unsafeState = false;
   if (estPos.z < -2.0f) {
-    	unsafeState = true;
+    unsafeState = true;
   }
 
-  const unsigned NO_UWB_PANIC_TIMEOUT_us = 100*1000;//100ms = 0.1s
-  if(_timeSinceLastUwb.GetMicroSeconds() > NO_UWB_PANIC_TIMEOUT_us){
-    _state = FS_PANIC;
+  const unsigned NO_UWB_PANIC_TIMEOUT_us = 100 * 1000;  //100ms = 0.1s
+  if (_timeSinceLastUwb.GetMicroSeconds() > NO_UWB_PANIC_TIMEOUT_us) {
+    unsafeState = true;
   }
 
-  if((estAtt*Vec3f(0,0,1)).z < 0){
+  if ((estAtt * Vec3f(0, 0, 1)).z < 0) {
     //pointing downwards //TODO: FIXME: should test for whether motors are on or not.
-    _state = FS_PANIC;
+    unsafeState = true;
   }
   //TODO: More state safety checks
 
-  if (unsafeState) {
+  if (unsafeState && (_state != FS_IDLE)) {
     if (_state != FS_PANIC) {
       printf("Panic!\n");
     }
-
     _state = FS_PANIC;
   }
 
@@ -209,9 +208,12 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
 {
   printf("Quad logic debugging status, over %d cycles\n", _cycleCounter);
   printf("\tState = ");
-  switch(_state){
+  switch (_state) {
     case FS_FULLY_AUTONOMOUS:
       printf("FS_FULLY_AUTONOMOUS");
+      break;
+    case FS_IDLE:
+      printf("FS_IDLE");
       break;
     case FS_PANIC:
       printf("FS_PANIC");
@@ -244,13 +246,18 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
            double(_rangingTargetPositions[i].z));
   }
   printf("\tEstimator:\n");
-  float y,p,r;
-  _kf.GetAttitude().ToEulerYPR(y,p,r);
+  float y, p, r;
+  _kf.GetAttitude().ToEulerYPR(y, p, r);
 
-  printf("\t\tpos    = (%.3f, %.3f, %.3f)m\n",   double(_kf.GetPosition().x), double(_kf.GetPosition().y), double(_kf.GetPosition().z));
-  printf("\t\tvel    = (%.3f, %.3f, %.3f)m/s\n",   double(_kf.GetVelocity().x), double(_kf.GetVelocity().y), double(_kf.GetVelocity().z));
-  printf("\t\tatt    = (%.3f, %.3f, %.3f)rad\n",   double(y), double(p), double(r));
-  printf("\t\tangVel = (%.3f, %.3f, %.3f)rad/s\n", double(_kf.GetAngularVelocity().x), double(_kf.GetAngularVelocity().y), double(_kf.GetAngularVelocity().z));
+  printf("\t\tpos    = (%.3f, %.3f, %.3f)m\n", double(_kf.GetPosition().x),
+         double(_kf.GetPosition().y), double(_kf.GetPosition().z));
+  printf("\t\tvel    = (%.3f, %.3f, %.3f)m/s\n", double(_kf.GetVelocity().x),
+         double(_kf.GetVelocity().y), double(_kf.GetVelocity().z));
+  printf("\t\tatt    = (%.3f, %.3f, %.3f)rad\n", double(y), double(p),
+         double(r));
+  printf("\t\tangVel = (%.3f, %.3f, %.3f)rad/s\n",
+         double(_kf.GetAngularVelocity().x), double(_kf.GetAngularVelocity().y),
+         double(_kf.GetAngularVelocity().z));
 
   printf("\n\n\n");
 }
