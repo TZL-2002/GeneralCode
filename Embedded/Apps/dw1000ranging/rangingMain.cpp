@@ -53,12 +53,9 @@
 
 extern "C" __EXPORT int ranging_main(int argc, char *argv[]);
 
-static bool thread_should_exit = false;
-static bool thread_running = false;
-static bool thread_should_print_status = false;
-static int daemon_task;
-
-static uint8_t targetId = 0;
+static bool volatile thread_should_exit = false;
+static bool volatile thread_running = false;
+static int volatile daemon_task;
 
 //UORB STUFF
 struct ranging_report_s rangingReport;
@@ -69,14 +66,44 @@ int ranging_thread_main(int argc, char *argv[]);
 
 void usage();
 
+int getParameters(int32_t &id, float &posx, float &posy, float &posz);
+
+static DW1000NS::P2PRanging p2pRanging;
+
 void usage() {
-  printf("UWB Ranging app, USAGE: range {start|stop|status}\n");
-  printf("\t You need to start the app as follows:\n");
-  printf("\t nsh> ranging start MY_ID [VERBOSE]\n");
-  printf("where:\n");
-  printf("\t\tMY_ID is a positive integer, defining this unit's (unique) ID\n");
-  printf("\t\tVERBOSE is optional, either 0 or 1, defining whether to print the ranges to the screen\n");
-  printf("\n\nExample, for ID=1, not printing diagnostics:\n\tnsh> ranging start 1 0\n");
+  printf("UWB Ranging app, USAGE: range {start|stop|status|set|get}\n");
+  printf("\t Start the app as follows, where [VERBOSE] is an optional argument (0/1) to set whether to print info to the screen");
+  printf("\t nsh> ranging start [VERBOSE]\n");
+  printf("Type `ranging set` to see info for setting params.\n");
+}
+
+int getParameters(int32_t &id, float &posx, float &posy, float &posz) {
+  bool success = true;
+  if (param_get(param_find("RANGRAD_ID"), &id)) {
+    printf("Failed to get <RANGRAD_ID>\n");
+    success = false;
+  }
+
+  if (param_get(param_find("RANGRAD_POS_X"), &posx)) {
+    printf("Failed to get <RANGRAD_POS_X>\n");
+    success = false;
+  }
+
+  if (param_get(param_find("RANGRAD_POS_Y"), &posy)) {
+    printf("Failed to get <RANGRAD_POS_Y>\n");
+    success = false;
+  }
+
+  if (param_get(param_find("RANGRAD_POS_Z"), &posz)) {
+    printf("Failed to get <RANGRAD_POS_Z>\n");
+    success = false;
+  }
+
+  if (!success) {
+    return -1;
+  }
+
+  return 0;
 }
 
 int ranging_main(int argc, char *argv[]) {
@@ -92,7 +119,7 @@ int ranging_main(int argc, char *argv[]) {
 
   if (!strcmp(argv[1], "status")) {
     if (thread_running) {
-      thread_should_print_status = true;
+      p2pRanging.printStatus();
     } else {
       warnx("\tnot started\n");
     }
@@ -100,22 +127,69 @@ int ranging_main(int argc, char *argv[]) {
     return 0;
   }
 
-  if (!strcmp(argv[1], "targetOff")) {
-    if (thread_running) {
-      targetId = 0;
+  if (!strcmp(argv[1], "set")) {
+    //we're defining parameters:
+    if (argc < 6) {
+      printf("Insufficient # arguments:\n", argc);
+      printf("Use as \n\tnsh> ranging set ID posx posy posz");
+      printf(
+          "\twhere ID is the id, and posx,posy,posz are the position of the radio [m]\n\n");
+      return -1;
+    }
+
+    int32_t newId = atoi(argv[2]);
+    float posx = atof(argv[3]);
+    float posy = atof(argv[4]);
+    float posz = atof(argv[5]);
+
+    bool success = true;
+
+    if (param_set(param_find("RANGRAD_ID"), &newId)) {
+      printf("Failed to set <RANGRAD_ID>\n");
+      success = false;
+    }
+
+    if (param_set(param_find("RANGRAD_POS_X"), &posx)) {
+      printf("Failed to set <RANGRAD_POS_X>\n");
+      success = false;
+    }
+
+    if (param_set(param_find("RANGRAD_POS_Y"), &posy)) {
+      printf("Failed to set <RANGRAD_POS_Y>\n");
+      success = false;
+    }
+
+    if (param_set(param_find("RANGRAD_POS_Z"), &posz)) {
+      printf("Failed to set <RANGRAD_POS_Z>\n");
+      success = false;
+    }
+
+    if (success) {
+      printf("Set ID = %d, pos = <%.3f, %.3f, %.3f>m\n", newId, double(posx),
+             double(posy), double(posz));
+
+      printf("Now you *MUST* run `param save` to store the params\n");
     } else {
-      warnx("\tnot started\n");
+      printf("Failed to set params\n");
     }
 
     return 0;
   }
 
-  if (!strcmp(argv[1], "targetOn")) {
-    if (thread_running) {
-      targetId = 2;
-    } else {
-      warnx("\tnot started\n");
+  if (!strcmp(argv[1], "get")) {
+    //we're defining parameters:
+
+    int32_t id;
+    float posx;
+    float posy;
+    float posz;
+    if (getParameters(id, posx, posy, posz)) {
+      printf("Failed to get params\n");
+      return -1;
     }
+
+    printf("Loaded: ID = %d, pos = <%.3f, %.3f, %.3f>m\n", id, double(posx),
+           double(posy), double(posz));
 
     return 0;
   }
@@ -144,17 +218,19 @@ int ranging_main(int argc, char *argv[]) {
 int ranging_thread_main(int argc, char *argv[]) {
   //make sure the passed arguments make sense:
   //nsh> ranging start MY_ID VERBOSE
-  if(argc<2)
-  {
-    printf("Insufficient argument count = %d\n", argc);
-    usage();
+
+  int32_t id;
+  float posx;
+  float posy;
+  float posz;
+  if (getParameters(id, posx, posy, posz)) {
+    printf("Failed to get params\n");
     return -1;
   }
-
-  uint8_t myId = uint8_t(atoi(argv[1]));
+  uint8_t myId = uint8_t(id);
 
   bool verbose = false;
-  if(argc > 2){
+  if (argc > 2) {
     verbose = !strcmp(argv[2], "1");
   }
 
@@ -169,14 +245,11 @@ int ranging_thread_main(int argc, char *argv[]) {
     orb_sub_rangingRequest = orb_subscribe(ORB_ID(ranging_request));
   }
 
-
   printf("### P2P-ranging ###\n");
-  if(verbose){
+  if (verbose) {
     printf("Verbose = true\n");
-    printf("My ID = %d\n", int(myId));
+    printf("My ID = %d, pos = <%.3f, %.3f, %.3f>m\n", int(myId), double(posx), double(posy), double(posz));
   }
-
-  static DW1000NS::P2PRanging p2pRanging;
 
   p2pRanging.SetVerbose(verbose);
 
@@ -193,7 +266,8 @@ int ranging_thread_main(int argc, char *argv[]) {
     updated = false;
     orb_check(orb_sub_rangingRequest, &updated);
     if (updated) {
-      orb_copy(ORB_ID(ranging_request), orb_sub_rangingRequest, &rangingRequest);
+      orb_copy(ORB_ID(ranging_request), orb_sub_rangingRequest,
+               &rangingRequest);
       p2pRanging.SetNewRangingRequest(rangingRequest.desiredResponderId);
     }
 
@@ -213,10 +287,6 @@ int ranging_thread_main(int argc, char *argv[]) {
     usleep(100);
     if (thread_should_exit) {
       break;
-    }
-    if (thread_should_print_status) {
-      thread_should_print_status = false;
-      p2pRanging.printStatus();
     }
   }
   thread_running = false;

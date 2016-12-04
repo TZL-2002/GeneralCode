@@ -4,11 +4,12 @@ using namespace Onboard;
 
 QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
     : _timer(timer),
-      _kf(timer) {
+      _kf(timer),
+      _timeSinceLastUwb(timer) {
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = 0;
   }
-  _state = FS_FULLY_AUTONOMOUS;
+  _state = FS_IDLE;
   _mass = 0;
 
   _battMeas.isNew = false;
@@ -28,6 +29,8 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
   _cycleCounter = 0;
 
   _desPos = Vec3f(0, 0, 0);
+
+  ResetGyroCalibration();
 }
 
 void QuadcopterLogic::Initialise() {
@@ -61,7 +64,7 @@ void QuadcopterLogic::Initialise() {
 
   _timer.Reset();
 
-  _state = FS_FULLY_AUTONOMOUS;
+  _state = FS_IDLE;
 
   _cycleCounter = 0;
 
@@ -80,13 +83,22 @@ void QuadcopterLogic::Run() {
   //////////////////////////////////////////////////////////
   //update the estimator
   if (_imuRateGyro.isNew && _imuAccelerometer.isNew) {
-    _kf.Predict(_imuRateGyro.meas, _imuAccelerometer.meas);
+    Vec3f const gyroCorr = _imuRateGyro.meas - _gyroCalibrationBias;
+    _kf.Predict(gyroCorr, _imuAccelerometer.meas);
+
+    if (_gyroCalibrationEnabled) {
+      _gyroCalibrationAccumulated += _imuRateGyro.meas;
+      _gyroCalibrationNumSamples++;
+    }
+
     _imuRateGyro.isNew = false;
     _imuAccelerometer.isNew = false;
   }
 
   if (_uwbRangeMeas.isNew) {
     _uwbRangeMeas.isNew = false;
+    _uwbRangeMeas.count++;
+    _timeSinceLastUwb.Reset();
     //@Saman: you could now pass this range to a localizer, or estimator, for example.
 
     //set up next ranging:
@@ -99,6 +111,12 @@ void QuadcopterLogic::Run() {
 
   }
 
+  //////////////////////////////////////////////////////////
+  //parse incoming communications
+  //TODO
+
+  //////////////////////////////////////////////////////////
+  //Run the control
   //temp variables for easier access:
   Vec3f const estPos = _kf.GetPosition();
   Vec3f const estVel = _kf.GetVelocity();
@@ -109,16 +127,25 @@ void QuadcopterLogic::Run() {
   //TODO: check whether we're getting radio updates
 
   bool unsafeState = false;
-  if (estPos.z < -1.0f) {
-//    	unsafeState = true;
+  if (estPos.z < -2.0f) {
+    unsafeState = true;
+  }
+
+  const unsigned NO_UWB_PANIC_TIMEOUT_us = 100 * 1000;  //100ms = 0.1s
+  if (_timeSinceLastUwb.GetMicroSeconds() > NO_UWB_PANIC_TIMEOUT_us) {
+    unsafeState = true;
+  }
+
+  if ((estAtt * Vec3f(0, 0, 1)).z < 0) {
+    //pointing downwards //TODO: FIXME: should test for whether motors are on or not.
+    unsafeState = true;
   }
   //TODO: More state safety checks
 
-  if (unsafeState) {
+  if (unsafeState && (_state != FS_IDLE)) {
     if (_state != FS_PANIC) {
       printf("Panic!\n");
     }
-
     _state = FS_PANIC;
   }
 
@@ -129,9 +156,6 @@ void QuadcopterLogic::Run() {
     }
     return;
   }
-
-  //parse incoming communications, update state
-  //TODO
 
   //Run the controller
   Vec3f const desAcc = _posCtrl.GetDesAcceleration(estPos, estVel, _desPos);
@@ -183,6 +207,22 @@ int QuadcopterLogic::GetRangingTargetPosition(uint8_t const id, Vec3f &posOut) {
 void QuadcopterLogic::PrintStatus() const  //for debugging purposes
 {
   printf("Quad logic debugging status, over %d cycles\n", _cycleCounter);
+  printf("\tState = ");
+  switch (_state) {
+    case FS_FULLY_AUTONOMOUS:
+      printf("FS_FULLY_AUTONOMOUS");
+      break;
+    case FS_IDLE:
+      printf("FS_IDLE");
+      break;
+    case FS_PANIC:
+      printf("FS_PANIC");
+      break;
+    default:
+      printf("<<UNKNOWN>>");
+  }
+  printf("\n");
+
   printf("\tBattery:\n");
   printf("\t\tnum meas = %d, last = [%.3fV, %.3fA]\n", _battMeas.count,
          double(_battMeas.voltage), double(_battMeas.current));
@@ -191,7 +231,7 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
          _imuAccelerometer.count, double(_imuAccelerometer.meas.x),
          double(_imuAccelerometer.meas.y), double(_imuAccelerometer.meas.z));
   printf("\tRate gyro:\n");
-  printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)m/s**2\n",
+  printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)rad/s\n",
          _imuRateGyro.count, double(_imuRateGyro.meas.x),
          double(_imuRateGyro.meas.y), double(_imuRateGyro.meas.z));
   printf("\tUWB ranges:\n");
@@ -205,5 +245,19 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
            double(_rangingTargetPositions[i].y),
            double(_rangingTargetPositions[i].z));
   }
+  printf("\tEstimator:\n");
+  float y, p, r;
+  _kf.GetAttitude().ToEulerYPR(y, p, r);
+
+  printf("\t\tpos    = (%.3f, %.3f, %.3f)m\n", double(_kf.GetPosition().x),
+         double(_kf.GetPosition().y), double(_kf.GetPosition().z));
+  printf("\t\tvel    = (%.3f, %.3f, %.3f)m/s\n", double(_kf.GetVelocity().x),
+         double(_kf.GetVelocity().y), double(_kf.GetVelocity().z));
+  printf("\t\tatt    = (%.3f, %.3f, %.3f)rad\n", double(y), double(p),
+         double(r));
+  printf("\t\tangVel = (%.3f, %.3f, %.3f)rad/s\n",
+         double(_kf.GetAngularVelocity().x), double(_kf.GetAngularVelocity().y),
+         double(_kf.GetAngularVelocity().z));
+
   printf("\n\n\n");
 }

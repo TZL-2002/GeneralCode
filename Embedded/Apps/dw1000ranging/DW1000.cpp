@@ -1040,14 +1040,12 @@ void DW1000Class::commitConfiguration() {
 	tune();
 	// TODO clean up code + antenna delay/calibration API
 	// TODO setter + check not larger two bytes integer
-#if 0
-	uint8_t antennaDelayBytes[LEN_STAMP];
-	writeValueToBytes(antennaDelayBytes, 16384, LEN_STAMP);//magic number?
-	_antennaDelay.setTimestamp(antennaDelayBytes);
-#endif
 
 	uint8_t antennaDelayBytes[LEN_STAMP];
-	_antennaDelay.setTimestampFromDistance(154.445f/2.0f);
+
+	static const float ANTENNA_DELAY_DIST_CORR = 26e-3f;//offset in measurements [m]
+
+	_antennaDelay.setTimestampFromDistance((154.445f-ANTENNA_DELAY_DIST_CORR)/2.0f);
 	_antennaDelay.getTimestamp(antennaDelayBytes);
 	writeBytes(TX_ANTD, NO_SUB, antennaDelayBytes, LEN_TX_ANTD);
 	writeBytes(LDE_IF, LDE_RXANTD_SUB, antennaDelayBytes, LEN_LDE_RXANTD);

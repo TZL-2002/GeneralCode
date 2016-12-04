@@ -44,6 +44,7 @@ class P2PRanging {
   }
 
   static ranging_report_s GetLatestResult(){
+    _haveNewResult = false;
     return _rangingRept;
   }
 

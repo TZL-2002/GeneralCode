@@ -39,6 +39,8 @@ int logicThread(int argc, char *argv[]);
 
 const unsigned ONBOARD_FREQUENCY = 1000;  //Hz
 
+static bool verbose = false;
+
 static HardwareTimer hwtimer;
 
 Onboard::QuadcopterLogic logic(&hwtimer);
@@ -54,21 +56,22 @@ void OnTimer(void* p) {
 static void usage() {
   printf("usage:\n");
   printf("Normal operation: quad {start|stop|status}\n");
+  printf("To print ranging results, use `quad start v`\n");
   printf("\n");
   return;
 }
 
 //UORB STUFF
-struct actuator_direct_s actuatorCmds;
-orb_advert_t orb_pub_actuatorCmds = 0;
-struct ranging_request_s rangingRequest;
-orb_advert_t orb_pub_rangingRequest = 0;
-int orb_sub_battery = 0;
-int orb_sub_imuAccel = 0;
-int orb_sub_imuGyro = 0;
-int orb_sub_rangingReport = 0;
+static struct actuator_direct_s actuatorCmds;
+static orb_advert_t orb_pub_actuatorCmds = 0;
+static struct ranging_request_s rangingRequest;
+static orb_advert_t orb_pub_rangingRequest = 0;
+static int orb_sub_battery = 0;
+static int orb_sub_imuAccel = 0;
+static int orb_sub_imuGyro = 0;
+static int orb_sub_rangingReport = 0;
 
-volatile unsigned numCmdsSent = 0;
+static volatile unsigned numCmdsSent = 0;
 
 int logicThread(int argc, char *argv[]) {
   if (!orb_pub_actuatorCmds) {
@@ -113,15 +116,65 @@ int logicThread(int argc, char *argv[]) {
   perf_counter_t perf_timer_obLogic;
   perf_timer_obLogic = perf_alloc(PC_ELAPSED, "quad_logic_run");
 
+  //Load the accelerometer corrections:
+  struct {
+    Vec3f b;
+    Vec3f k;
+  } accCorr;
+
+  bool loadSuccess = true;
+  if (0 != param_get(param_find("CALIBACC_BX"), &accCorr.b.x)) {
+    loadSuccess = false;
+    printf("Failed to get param <CALIBACC_BX>\n");
+  }
+  if (0 != param_get(param_find("CALIBACC_BY"), &accCorr.b.y)) {
+    loadSuccess = false;
+    printf("Failed to get param <CALIBACC_BY>\n");
+  }
+  if (0 != param_get(param_find("CALIBACC_BZ"), &accCorr.b.z)) {
+    loadSuccess = false;
+    printf("Failed to get param <CALIBACC_BZ>\n");
+  }
+  if (0 != param_get(param_find("CALIBACC_KX"), &accCorr.k.x)) {
+    loadSuccess = false;
+    printf("Failed to get param <CALIBACC_KX>\n");
+  }
+  if (0 != param_get(param_find("CALIBACC_KY"), &accCorr.k.y)) {
+    loadSuccess = false;
+    printf("Failed to get param <CALIBACC_KY>\n");
+  }
+  if (0 != param_get(param_find("CALIBACC_KZ"), &accCorr.k.z)) {
+    loadSuccess = false;
+    printf("Failed to get param <CALIBACC_KZ>\n");
+  }
+
+  if (!loadSuccess) {
+    printf("Failed to load params!\n");
+    return -1;
+  }
+
   //TODO, FIXME: we hardcode the positions here!
   logic.ClearRangingTargets();
-  logic.AddRangingTargetId(2, Vec3f(0,0,0));
+#if 0
+  logic.AddRangingTargetId(105, Vec3f(0,0,0));
+#else
+  //mwm office:
+  logic.AddRangingTargetId(101, Vec3f(-1,+1,0));
+  logic.AddRangingTargetId(102, Vec3f(+1,+1,0));
+  logic.AddRangingTargetId(103, Vec3f(-1,-1,0));
+  logic.AddRangingTargetId(104, Vec3f(-1.190f,-0.630f,1.760f));
+#endif
 
   battery_status_s batt;
   sensor_accel_s acc;
   sensor_gyro_s gyro;
   ranging_report_s rangingReport;
   bool updated;
+
+  const unsigned GYRO_CALIB_TIME_us = 1*1000*1000; //[us]
+  Timer gyroCalibTimer(&hwtimer);
+
+  thread_running = true;
   while (thread_running) {
     sem_wait(&_sem);
     perf_begin(perf_timer_obLogic);
@@ -138,7 +191,9 @@ int logicThread(int argc, char *argv[]) {
     orb_check(orb_sub_imuAccel, &updated);
     if (updated) {
       orb_copy(ORB_ID(sensor_accel), orb_sub_imuAccel, &acc);
-      logic.SetIMUMeasurementAccelerometer(acc.x, acc.y, acc.z);
+      logic.SetIMUMeasurementAccelerometer((1/accCorr.k.x) * (acc.x - accCorr.b.x),
+                                           (1/accCorr.k.y) * (acc.y - accCorr.b.y),
+                                           (1/accCorr.k.z) * (acc.z - accCorr.b.z));
     }
     updated = false;
     orb_check(orb_sub_imuGyro, &updated);
@@ -151,7 +206,13 @@ int logicThread(int argc, char *argv[]) {
     if (updated) {
       orb_copy(ORB_ID(ranging_report), orb_sub_rangingReport, &rangingReport);
       logic.SetUWBMeasurement(rangingReport.range, rangingReport.responderId);
+      if (verbose) {
+        printf("%d,%.4f, ", rangingReport.responderId,
+               double(rangingReport.range));
+      }
     }
+
+    logic.SetGyroCalibration(gyroCalibTimer.GetMicroSeconds() < GYRO_CALIB_TIME_us);
 
     logic.Run();
 
@@ -170,7 +231,7 @@ int logicThread(int argc, char *argv[]) {
     numCmdsSent++;
 
     orbErr |= orb_publish(ORB_ID(ranging_request), orb_pub_rangingRequest,
-                       &rangingRequest);
+                          &rangingRequest);
     if (orbErr) {
       thread_running = false;
       printf("Error publishing to uorb!\n");
@@ -202,7 +263,12 @@ int quad_main(int argc, char *argv[]) {
       return 0;
     }
 
-    thread_running = true;
+    if (argc > 2) {
+      if (!strcmp(argv[2], "v")) {
+        verbose = true;
+        printf("Setting to verbose mode\n");
+      }
+    }
 
     daemon_task = px4_task_spawn_cmd("logic_quad", SCHED_DEFAULT,
     SCHED_PRIORITY_DEFAULT,

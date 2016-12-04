@@ -9,6 +9,8 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/build_crazyflie_default/mwmCMakeHack")
         Apps/QuadcopterLogic
         Apps/TestApp
         Apps/cf_motors
+        Apps/CalibrateIMU
+
         lib/Common
         lib/Components
         )

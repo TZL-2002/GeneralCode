@@ -111,7 +111,7 @@ class Vec3 {
   }
 
   //!Get the unit vector pointing along the same direction as this vector. Will fail for zero vectors.
-  Vec3 GetUnitVector(void) const {
+  inline Vec3 GetUnitVector(void) const {
     return (*this) / this->GetNorm2();
   }
 

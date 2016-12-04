@@ -150,14 +150,14 @@ class Rotation {
   }
 
   void ToEulerYPR(Real &y, Real &p, Real &r) const {
-    y = tatan2(Real(2.0) * _v[1] * _v[2] + 2.0 * _v[0] * _v[3],
+    y = tatan2(Real(2.0) * _v[1] * _v[2] + Real(2.0) * _v[0] * _v[3],
                _v[1] * _v[1] + _v[0] * _v[0] - _v[3] * _v[3] - _v[2] * _v[2]);
-    p = -tasin(Real(2.0) * _v[1] * _v[3] - 2.0 * _v[0] * _v[2]);
-    r = tatan2(Real(2.0) * _v[2] * _v[3] + 2.0 * _v[0] * _v[1],
+    p = -tasin(Real(2.0) * _v[1] * _v[3] - Real(2.0) * _v[0] * _v[2]);
+    r = tatan2(Real(2.0) * _v[2] * _v[3] + Real(2.0) * _v[0] * _v[1],
                _v[3] * _v[3] - _v[2] * _v[2] - _v[1] * _v[1] + _v[0] * _v[0]);
   }
 
-  inline Vec3<Real> ToEulerYPR(void) const {
+  Vec3<Real> ToEulerYPR(void) const {
     Vec3<Real> out;
     ToEulerYPR(out.x, out.y, out.z);
     return out;
