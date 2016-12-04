@@ -57,20 +57,29 @@ static void usage() {
 }
 
 int pwm_value_from_speed(const float speed) {
-  //TODO: @Loren, insert function here.
-  int out = int(speed);
+  float a = 0.0000308308f;
+  float b = 0.0294691f;
+  float c = 0.1328989f;
+  float d = -84.1167988f;
+
+  int outpwm;
+  if(speed < 1385.39f){ //rad/s
+    outpwm = int(a*speed*speed + b*speed);
+  } else {
+    outpwm = int(c*speed + d);
+  }
 
   //MWM: empirical, seems that you get an error for PWM values greater than 2100:
   int const PWM_MAX = 2100;
   int const PWM_MIN = 0;
 
-  if(out > PWM_MAX) {
+  if(outpwm > PWM_MAX) {
     return PWM_MAX;
   }
-  if(out < PWM_MIN){
+  if(outpwm < PWM_MIN){
     return PWM_MIN;
   }
-  return out;  //temp, just assume it's a feed-through
+  return outpwm;
 }
 
 int testMotors(float desiredSpeed) {
