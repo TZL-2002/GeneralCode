@@ -37,6 +37,9 @@ class QuadcopterMixer {
   }
 
   float PropellerSpeedFromThrust(float thrust) const {
+    if(thrust <= 0){
+      return 0;
+    }
     return sqrtf(thrust / _kf);
   }
 

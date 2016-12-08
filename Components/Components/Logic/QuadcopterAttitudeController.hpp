@@ -25,7 +25,7 @@ class QuadcopterAttitudeController {
     Vec3f desAngVel;
     desAngVel.x = desRotVec.x / _timeConst_xy;
     desAngVel.y = desRotVec.y / _timeConst_xy;
-    desAngVel.z = desRotVec.z / _timeConst_xy;
+    desAngVel.z = desRotVec.z / _timeConst_z;
 
     return desAngVel;
   }
