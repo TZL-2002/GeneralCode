@@ -57,15 +57,9 @@ void QuadcopterLogic::Initialise() {
   const float angVelControl_inertia_zz = 29e-6f;  //CF
 
   const float quadArmLength = 46e-3f;  //CF [m]
-  const float propellerThrustFromSpeedSqr = float(2.42e-8);  //6.8181e-8f;  //[N/(rad/s)**2]
+  const float propellerThrustFromSpeedSqr = float(2.42e-8);//6.8181e-8f;  //[N/(rad/s)**2]
   const float propellerTorqueFromThrust = 0.005964f;  //[N.m/N]
   const int prop0SpinDir = 1;  //prop zero spins upwards
-
-  //assign the crazyflie motors (map from PWM ID to the motor location)
-  uint8_t motorID_FrRi = 0;
-  uint8_t motorID_FrLe = 2;
-  uint8_t motorID_ReRi = 3;
-  uint8_t motorID_ReLe = 1;
 
   _posCtrl.SetParameters(posControl_natFreq, posControl_damping);
   _attCtr.SetParameters(attControl_timeConst_xy, attControl_timeConst_z);
@@ -73,8 +67,7 @@ void QuadcopterLogic::Initialise() {
                             angVelControl_timeConst_z, angVelControl_inertia_xx,
                             angVelControl_inertia_zz);
   _mixer.SetParameters(quadArmLength, propellerThrustFromSpeedSqr,
-                       propellerTorqueFromThrust, prop0SpinDir, motorID_FrRi,
-                       motorID_ReRi, motorID_ReLe, motorID_FrLe);
+                       propellerTorqueFromThrust, prop0SpinDir);
 
   _timer.Reset();
 
@@ -209,11 +202,9 @@ void QuadcopterLogic::Run() {
   //If we're running a motor test:
   if (_testMotorsOn) {
     float desMotorForces[4];
-    Vec3f const desTorque2 = _angVelCtrl.GetDesiredTorques(Vec3f(0, 0, 0),
-                                                           estAngVel);
-    _mixer.GetMotorForces(_testMotorsThrustFrac * 9.81f * _mass, desTorque2,
+    _mixer.GetMotorForces(_testMotorsThrustFrac * 9.81f * _mass, Vec3f(0, 0, 0),
                           desMotorForces);
-    //convert forces to speeds
+    //convert forces to spees
     for (int i = 0; i < 4; i++) {
       _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(desMotorForces[i]);
     }
@@ -230,7 +221,7 @@ void QuadcopterLogic::Run() {
 
   float desMotorForces[4];
   _mixer.GetMotorForces(totalNormThrust * _mass, desTorque, desMotorForces);
-  //convert forces to speeds
+  //convert forces to spees
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(desMotorForces[i]);
   }
