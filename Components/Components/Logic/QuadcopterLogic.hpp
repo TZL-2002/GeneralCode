@@ -56,6 +56,12 @@ class QuadcopterLogic {
     _gyroCalibrationEnabled = flag;
   }
 
+  void SetGoAutonomous(){
+    if(_state == FS_IDLE){
+      _state = FS_FULLY_AUTONOMOUS;
+    }
+  }
+
   void ResetGyroCalibration() {
     _gyroCalibrationEnabled = false;
     _gyroCalibrationNumSamples = 0;
@@ -184,6 +190,8 @@ class QuadcopterLogic {
     NUM_DEBUG_VARS = 6,
   };
   float _debug[NUM_DEBUG_VARS];
+
+  int _panicReason;
 };
 
 }  // namespace Onboard

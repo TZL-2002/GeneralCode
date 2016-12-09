@@ -35,6 +35,10 @@ class KalmanFilter6DOF {
     return _angVel;
   }
 
+  unsigned GetMeasurementRejectionCount() const{
+    return _numMeasRejected;
+  }
+
   void SetPosition(Vec3f in) {
     _pos = in;
   }
