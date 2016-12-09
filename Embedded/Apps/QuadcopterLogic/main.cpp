@@ -167,7 +167,7 @@ int logicThread(int argc, char *argv[]) {
 //Lab set-up
   logic.AddRangingTargetId(101, Vec3f(3.398f, 0, 0.157f));
   logic.AddRangingTargetId(102, Vec3f(-2.538f, 0, 0.157f));
-  logic.AddRangingTargetId(103, Vec3f(0, -1.737f, 0.157f));
+  logic.AddRangingTargetId(103, Vec3f(0, 2.378, 0.157f));
   logic.AddRangingTargetId(104, Vec3f(-2.538f, 0.15f, 2.076f));
 #endif
 
@@ -285,23 +285,6 @@ int quad_main(int argc, char *argv[]) {
                                      4096, logicThread, (char * const *) NULL);
 
     printf("Started\n");
-    return 0;
-  }
-
-  if (!strcmp(argv[1], "go")) {
-    if (!thread_running) {
-      printf("Thread not running\n");
-      return 0;
-    }
-
-    const int TAKEOFF_DELAY = 3;
-    printf("Will take off in %d seconds:\n", TAKEOFF_DELAY);
-    for(int i = 0; i<TAKEOFF_DELAY; i++){
-      printf("%d\n", int(TAKEOFF_DELAY-i));
-      usleep(1000*1000);
-    }
-    printf("Decolage!\n");
-    logic.SetGoAutonomous();
     return 0;
   }
   if (!strcmp(argv[1], "stop")) {
