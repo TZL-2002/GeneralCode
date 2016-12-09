@@ -36,47 +36,46 @@ class QuadcopterLogic {
     _imuAccelerometer.meas = Vec3f(x, y, z);
   }
 
-  void SetUWBMeasurement(float const range, uint8_t const responderId) {
+  void SetUWBMeasurement(float const range,
+                         uint8_t const responderId){
     //TODO, nicer logic here
     _uwbRangeMeas.isNew = true;
     _uwbRangeMeas.targetId = responderId;
     _uwbRangeMeas.range = range;
   }
 
-  void SetGyroCalibration(bool flag) {
-    if (_gyroCalibrationEnabled && !flag) {
+  void SetGyroCalibration(bool flag){
+    if(_gyroCalibrationEnabled && !flag){
       //we disable the calibration:
-      if (_gyroCalibrationNumSamples) {
-        _gyroCalibrationBias = _gyroCalibrationAccumulated
-            / float(_gyroCalibrationNumSamples);
-      } else {
-        _gyroCalibrationBias = Vec3f(0, 0, 0);
+      if(_gyroCalibrationNumSamples){
+        _gyroCalibrationBias = _gyroCalibrationAccumulated/float(_gyroCalibrationNumSamples);
+      }
+      else{
+        _gyroCalibrationBias = Vec3f(0,0,0);
       }
     }
     _gyroCalibrationEnabled = flag;
   }
 
-  void ResetGyroCalibration() {
+  void ResetGyroCalibration(){
     _gyroCalibrationEnabled = false;
     _gyroCalibrationNumSamples = 0;
-    _gyroCalibrationAccumulated = Vec3f(0, 0, 0);
-    _gyroCalibrationBias = Vec3f(0, 0, 0);
+    _gyroCalibrationAccumulated = Vec3f(0,0,0);
+    _gyroCalibrationBias = Vec3f(0,0,0);
   }
 
   enum FlightState {
     //TODO: add an initial state to enable...
-    FS_UNINITIALIZED,
     FS_IDLE,
     FS_FULLY_AUTONOMOUS,
     FS_PANIC,  //sink, motors always remain off
   };
 
-  void GetEstimate(Vec3f &pos, Vec3f &vel, Rotationf &att,
-                   Vec3f &angVel) const {
-    pos = _kf.GetPosition();
-    vel = _kf.GetVelocity();
-    att = _kf.GetAttitude();
-    angVel = _kf.GetAngularVelocity();
+  void GetEstimate(Vec3f &pos, Vec3f &vel, Rotationf &att, Vec3f &angVel) const {
+    pos =  _kf.GetPosition();
+    vel =  _kf.GetVelocity();
+    att =  _kf.GetAttitude();
+    angVel =  _kf.GetAngularVelocity();
   }
 
   float GetMotorSpeedCmd(unsigned i) const {
@@ -84,8 +83,8 @@ class QuadcopterLogic {
     return _desMotorSpeeds[i];
   }
 
-  uint8_t GetNextUWBRangingTarget(void) const {
-    if (!_numRangingTargets) {
+  uint8_t GetNextUWBRangingTarget(void) const{
+    if(!_numRangingTargets){
       return 0;
     }
     return _rangingTargetIds[_nextRangingTargetIdx];
@@ -94,12 +93,12 @@ class QuadcopterLogic {
 
   void PrintStatus() const;
 
-  void ClearRangingTargets() {
+  void ClearRangingTargets(){
     _numRangingTargets = 0;
   }
 
-  int AddRangingTargetId(uint8_t targetId, Vec3f targetPosition) {
-    if (_numRangingTargets >= MAX_NUM_RANGING_TARGETS) {
+  int AddRangingTargetId(uint8_t targetId, Vec3f targetPosition){
+    if(_numRangingTargets >= MAX_NUM_RANGING_TARGETS){
       return -1;
     }
     _rangingTargetIds[_numRangingTargets] = targetId;
@@ -108,13 +107,8 @@ class QuadcopterLogic {
     return 0;
   }
 
-  void SetDesiredPosition(Vec3f pos) {
+  void SetDesiredPosition(Vec3f pos){
     _desPos = pos;
-  }
-
-  void TestMotors(bool in, float thrustFrac){
-    _testMotorsOn = in;
-    _testMotorsThrustFrac = thrustFrac;
   }
 
  private:
@@ -125,7 +119,7 @@ class QuadcopterLogic {
 
   Timer _timer;
 
-  unsigned _cycleCounter;  //how many times has Run() been called?
+  unsigned _cycleCounter;//how many times has Run() been called?
 
   //controllers
   QuadcopterPositionController _posCtrl;
@@ -169,7 +163,7 @@ class QuadcopterLogic {
     MAX_NUM_RANGING_TARGETS = 32,
   };
   uint8_t _rangingTargetIds[MAX_NUM_RANGING_TARGETS];
-  Vec3f _rangingTargetPositions[MAX_NUM_RANGING_TARGETS];  //TODO: This should become part of what the radios communicate, rather than stored by each individually
+  Vec3f _rangingTargetPositions[MAX_NUM_RANGING_TARGETS];//TODO: This should become part of what the radios communicate, rather than stored by each individually
   unsigned _numRangingTargets;
   uint8_t _nextRangingTargetIdx;
 
@@ -177,13 +171,6 @@ class QuadcopterLogic {
   unsigned _gyroCalibrationNumSamples;
   Vec3f _gyroCalibrationAccumulated;
   Vec3f _gyroCalibrationBias;
-  bool _testMotorsOn;
-  float _testMotorsThrustFrac;
-
-  enum{
-    NUM_DEBUG_VARS = 6,
-  };
-  float _debug[NUM_DEBUG_VARS];
 };
 
 }  // namespace Onboard

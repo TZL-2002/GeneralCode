@@ -9,7 +9,7 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = 0;
   }
-  _state = FS_UNINITIALIZED;
+  _state = FS_IDLE;
   _mass = 0;
 
   _battMeas.isNew = false;
@@ -30,13 +30,6 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
 
   _desPos = Vec3f(0, 0, 0);
 
-  _testMotorsOn = false;
-  _testMotorsThrustFrac = 0;
-
-  for (int i = 0; i < NUM_DEBUG_VARS; i++) {
-    _debug[i] = 0;
-  }
-
   ResetGyroCalibration();
 }
 
@@ -52,12 +45,12 @@ void QuadcopterLogic::Initialise() {
   const float angVelControl_timeConst_z = 0.5f;  //TODO??
 
   //physical constants:
-  _mass = 0.032f;  //CF
+  _mass = 0.028f;  //CF
   const float angVelControl_inertia_xx = 16e-6f;  //CF
   const float angVelControl_inertia_zz = 29e-6f;  //CF
 
   const float quadArmLength = 46e-3f;  //CF [m]
-  const float propellerThrustFromSpeedSqr = float(2.42e-8);//6.8181e-8f;  //[N/(rad/s)**2]
+  const float propellerThrustFromSpeedSqr = 6.8181e-8f;  //[N/(rad/s)**2]
   const float propellerTorqueFromThrust = 0.005964f;  //[N.m/N]
   const int prop0SpinDir = 1;  //prop zero spins upwards
 
@@ -79,9 +72,6 @@ void QuadcopterLogic::Initialise() {
 }
 
 void QuadcopterLogic::Run() {
-  if (_state == FS_UNINITIALIZED) {
-    return;
-  }
   _cycleCounter++;
   //Quadcopter main loop
 
@@ -177,47 +167,20 @@ void QuadcopterLogic::Run() {
 
   //Construct the attitude that would match this desired thrust direction
   Rotationf desAtt;
-
-  Vec3f const e3(0, 0, 1);
-  const float cosAngle = desThrustDir.Dot(e3);
-  float angle;
-  if (cosAngle > 0.9999f) {
-    angle = 0;
-  } else if (cosAngle < -0.9999f) {
-    angle = float(M_PI);
-  } else {
-    angle = acosf(cosAngle);  //magnitude of desired rotation
-  }
-  Vec3f rotAx = e3.Cross(desThrustDir);
-  const float n = rotAx.GetNorm2();
-  if (n < 1e-6f) {
-    desAtt = Rotationf::Identity();
-  } else {
-    desAtt = Rotationf::FromRotationVector(rotAx * (angle / n));
+  {
+    Vec3f const e3(0, 0, 1);
+    const float angle = acosf(desThrustDir.Dot(e3));  //magnitude of desired rotation
+    Vec3f rotAx = e3.Cross(desThrustDir);
+    const float n = rotAx.GetNorm2();
+    if (n < 1e-6f) {
+      desAtt = Rotationf::Identity();
+    } else {
+      desAtt = Rotationf::FromRotationVector(rotAx * (angle / n));
+    }
   }
 
   Vec3f const desAngVel = _attCtr.GetDesiredAngularVelocity(desAtt, estAtt);
   Vec3f const desTorque = _angVelCtrl.GetDesiredTorques(desAngVel, estAngVel);
-
-  //If we're running a motor test:
-  if (_testMotorsOn) {
-    float desMotorForces[4];
-    _mixer.GetMotorForces(_testMotorsThrustFrac * 9.81f * _mass, Vec3f(0, 0, 0),
-                          desMotorForces);
-    //convert forces to spees
-    for (int i = 0; i < 4; i++) {
-      _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(desMotorForces[i]);
-    }
-    return;
-  }
-
-  if (_state == FS_IDLE) {
-    //turn off motors
-    for (int i = 0; i < 4; i++) {
-      _desMotorSpeeds[i] = 0;
-    }
-    return;
-  }
 
   float desMotorForces[4];
   _mixer.GetMotorForces(totalNormThrust * _mass, desTorque, desMotorForces);
@@ -295,18 +258,6 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   printf("\t\tangVel = (%.3f, %.3f, %.3f)rad/s\n",
          double(_kf.GetAngularVelocity().x), double(_kf.GetAngularVelocity().y),
          double(_kf.GetAngularVelocity().z));
-
-  printf("\tDesired motor speeds:\n");
-  printf("\t\t[%.3f, %.3f, %.3f, %.3f]\n", double(_desMotorSpeeds[0]),
-         double(_desMotorSpeeds[1]), double(_desMotorSpeeds[2]),
-         double(_desMotorSpeeds[3]));
-
-  printf("\tDebug variables:\n");
-  printf("\t\t[");
-  for (int i = 0; i < NUM_DEBUG_VARS; i++) {
-    printf("%.3f, ", double(_debug[i]));
-  }
-  printf("]\n");
 
   printf("\n\n\n");
 }
