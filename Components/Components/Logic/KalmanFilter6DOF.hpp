@@ -8,12 +8,25 @@
 
 namespace Onboard {
 
+/**! A kalman filter that tracks a 6DOF object, using IMU and UWB ranges.
+ * No assumptions on the dynamics are made.
+ *
+ * The 6DOF are three in position, three in orientation.
+ *
+ * We use the parametrization & tools as described in
+ * "Covariance correction step for Kalman filtering with an attitude",
+ *  available here: http://muellerlab.berkeley.edu/wp-content/uploads/2016/11/P_2016_CovarianceCorrectionStepForKalmanFilteringWithAnAttitude.pdf
+ *
+ * The filter takes as input the accelerometer & rate gyroscope (used to do the
+ * filter prediction step), and UWB ranges (used for the measurement update).
+ * The rate gyro is directly used as the estimate of the angular velocity.
+ */
 class KalmanFilter6DOF {
   enum {
-    I_POS = 0,
-    I_VEL = 3,
-    I_ATT = 6,
-    NUM_STATES = 9,  //
+    I_POS = 0,  // where in the state vector is the position
+    I_VEL = 3,  // where in the state vector is the velocity
+    I_ATT = 6,  // where in the state vector is the attitude components
+    NUM_STATES = 9,  // size of state vector
   };
 
  public:
@@ -55,18 +68,18 @@ class KalmanFilter6DOF {
     _angVel = in;
   }
 
-  void Predict(Vec3f const gyro, Vec3f const acc);
+  void Predict(Vec3f const gyro, Vec3f const acc);//Kalman filter prediction step.
   void UpdateWithRangeMeasurement(Vec3f const targetPosition,
-                                  float const range);
+                                  float const range);//Kalman measurement update, using range measurement from anchor at targetPosition.
 
   uint64_t GetTimeSinceLastGoodMeasurement_us() const {
     return _lastGoodMeasUpdate.GetMicroSeconds();
   }
 
-  void Reset();
+  void Reset();//Hard reset of all internal states
 
  private:
-  void MakeCovarianceSymmetric();
+  void MakeCovarianceSymmetric();//need to call every once in a while to ensure the covariance matrix remains symmetric.
 
   Timer _estimateTimer;  //when our estimate is valid.
   Timer _lastGoodMeasUpdate;
@@ -89,7 +102,7 @@ class KalmanFilter6DOF {
   float _measNoiseStdDevAccelerometer;  //[rad/s]
   float _measNoiseStdDevRangeMeasurements;  //[m]
 
-  float _outlierDetectionStatisticalDist;//Mahalanobis distance to reject measurements [1]
+  float _outlierDetectionStatisticalDist;  //Mahalanobis distance to reject measurements [1]
   unsigned _numMeasRejected;
 
 };

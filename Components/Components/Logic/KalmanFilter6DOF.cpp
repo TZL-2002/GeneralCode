@@ -11,13 +11,13 @@ KalmanFilter6DOF::KalmanFilter6DOF(BaseTimer* const masterTimer)
   _initStdDevPos = 3.0f;  //[m]
   _initStdDevVel = 3.0f;  //[m/s]
   _initStdDevAtt_perpToGravity = 10.0f * float(M_PI) / 180.0f;  //[rad]
-  _initStdDevAtt_aboutGravity = 30.0f * float(M_PI) / 180.0f;  //[rad]
+  _initStdDevAtt_aboutGravity = 60.0f * float(M_PI) / 180.0f;  //[rad]
 
   _measNoiseStdDevAccelerometer = 3;//[m/s**2]
   _measNoiseStdDevRateGyro = 0.1f;//[rad/s]
   _measNoiseStdDevRangeMeasurements = 0.5f;//[m]
 
-  _outlierDetectionStatisticalDist = 6.0f;
+  _outlierDetectionStatisticalDist = 3.0f;
   _numMeasRejected = 0;
 }
 
@@ -61,6 +61,7 @@ void KalmanFilter6DOF::Predict(Vec3f const measGyro, Vec3f const measAcc) {
   if (!_initialized) {
     Reset();
     _angVel = measGyro;
+    //TODO: Construct attitude commensurate with measuring acceleration of gravity.
     return;
   }
 

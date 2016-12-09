@@ -5,14 +5,15 @@
 using namespace Simulation;
 
 Motor::Motor(BaseTimer* const timer, Vec3d position, Vec3d rotAxis,
-             double minSpeed, double maxSpeed, double thrustFromSpeedSqr,
-             double torqueFromSpeedSqr, double timeConstant, double inertia)
+             PropellerHandedness handedness, double minSpeed, double maxSpeed,
+             double thrustFromSpeedSqr, double torqueFromSpeedSqr,
+             double timeConst, double inertia)
     : SimulationObject(timer),
       _minSpeed(minSpeed),
       _maxSpeed(maxSpeed),
       _thrustFromSpeedSqr(thrustFromSpeedSqr),
       _torqueFromSpeedSqr(torqueFromSpeedSqr),
-      _timeConstant(timeConstant),
+      _timeConstant(timeConst),
       _inertia(inertia),
       _speed(0),
       _position(position),
@@ -28,16 +29,16 @@ Motor::Motor(BaseTimer* const timer, Vec3d position, Vec3d rotAxis,
   assert(maxSpeed > minSpeed);
   assert(fabs(rotAxis.GetNorm2() - 1) < 1e-6);  //expect a unit vector.
 
-  _thrustAxis = _rotAxis;
-  //we assume that the thrust always points up in body frame (positive z-axis)
-  if (_thrustAxis.z < 0) {
-    _thrustAxis *= -1;
+  if (handedness == PROP_CLOCKWISE) {
+    _thrustAxis = _rotAxis;
+  } else {
+    _thrustAxis = -_rotAxis;
   }
 }
 
 void Motor::Run() {
   const double dt = _integrationTimer.GetSeconds<double>();
-  if(dt < 1e-6){
+  if (dt < 1e-6) {
     return;
   }
   _integrationTimer.Reset();

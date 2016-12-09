@@ -57,6 +57,8 @@ Quadcopter::Quadcopter(BaseTimer* const masterTimer, double mass,
   _radio.reset(new UWBRadio(masterTimer, id));
 
   _logic.Initialise();
+
+  _logic.SetGoAutonomous();
 }
 
 void Quadcopter::Run() {
