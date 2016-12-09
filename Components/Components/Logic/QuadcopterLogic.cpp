@@ -28,7 +28,7 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
   _nextRangingTargetIdx = 0;
   _cycleCounter = 0;
 
-  _desPos = Vec3f(0, 0, 0);
+  _desPos = Vec3f(0, 0, 0.5);
 
   _testMotorsOn = false;
   _testMotorsThrustFrac = 0;
@@ -36,6 +36,8 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
   for (int i = 0; i < NUM_DEBUG_VARS; i++) {
     _debug[i] = 0;
   }
+
+ _panicReason = 0;
 
   ResetGyroCalibration();
 }
@@ -45,10 +47,10 @@ void QuadcopterLogic::Initialise() {
   const float posControl_natFreq = 2.0f;
   const float posControl_damping = 0.7f;
 
-  const float attControl_timeConst_xy = 0.1f;  //TODO??
+  const float attControl_timeConst_xy = 0.2f;  //TODO??
   const float attControl_timeConst_z = 1.0f;  //TODO??
 
-  const float angVelControl_timeConst_xy = 0.03f;  //TODO??
+  const float angVelControl_timeConst_xy = 0.07f;  //TODO??
   const float angVelControl_timeConst_z = 0.5f;  //TODO??
 
   //physical constants:
@@ -146,23 +148,29 @@ void QuadcopterLogic::Run() {
   bool unsafeState = false;
   if (estPos.z < -2.0f) {
     unsafeState = true;
+    if((_state == FS_FULLY_AUTONOMOUS) && !_panicReason){
+     _panicReason = 1;
+    }
   }
 
-  const unsigned NO_UWB_PANIC_TIMEOUT_us = 100 * 1000;  //100ms = 0.1s
+  const unsigned NO_UWB_PANIC_TIMEOUT_us = 500 * 1000;
   if (_timeSinceLastUwb.GetMicroSeconds() > NO_UWB_PANIC_TIMEOUT_us) {
     unsafeState = true;
+    if((_state == FS_FULLY_AUTONOMOUS) && !_panicReason){
+     _panicReason = 2;
+    }
   }
 
   if ((estAtt * Vec3f(0, 0, 1)).z < 0) {
     //pointing downwards //TODO: FIXME: should test for whether motors are on or not.
     unsafeState = true;
+    if((_state == FS_FULLY_AUTONOMOUS) && !_panicReason){
+     _panicReason = 3;
+    }
   }
   //TODO: More state safety checks
 
   if (unsafeState && (_state != FS_IDLE)) {
-    if (_state != FS_PANIC) {
-      printf("Panic!\n");
-    }
     _state = FS_PANIC;
   }
 
@@ -304,6 +312,7 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   printf("\t\tangVel = (%.3f, %.3f, %.3f)rad/s\n",
          double(_kf.GetAngularVelocity().x), double(_kf.GetAngularVelocity().y),
          double(_kf.GetAngularVelocity().z));
+  printf("\t\tnum rejected meas = %d\n", _kf.GetMeasurementRejectionCount());
 
   printf("\tDesired motor speeds:\n");
   printf("\t\t[%.3f, %.3f, %.3f, %.3f]\n", double(_desMotorSpeeds[0]),
@@ -316,6 +325,8 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
     printf("%.3f, ", double(_debug[i]));
   }
   printf("]\n");
+
+  printf("\tpanic reason = %d\n", _panicReason);
 
   printf("\n\n\n");
 }
