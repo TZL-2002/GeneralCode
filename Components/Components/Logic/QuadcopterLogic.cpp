@@ -47,16 +47,16 @@ void QuadcopterLogic::Initialise() {
   const float posControl_natFreq = 2.0f;
   const float posControl_damping = 0.7f;
 
-  const float attControl_timeConst_xy = 0.2f;  //TODO??
+  const float attControl_timeConst_xy = 0.3f;  //TODO??
   const float attControl_timeConst_z = 1.0f;  //TODO??
 
-  const float angVelControl_timeConst_xy = 0.07f;  //TODO??
+  const float angVelControl_timeConst_xy = 0.10f;  //TODO??
   const float angVelControl_timeConst_z = 0.5f;  //TODO??
 
   //physical constants:
   _mass = 0.032f;  //CF
-  const float angVelControl_inertia_xx = 16e-6f;  //CF
-  const float angVelControl_inertia_zz = 29e-6f;  //CF
+  const float angVelControl_inertia_xx = 29e-6f;  //CF
+  const float angVelControl_inertia_zz = 58e-6f;  //CF
 
   const float quadArmLength = 46e-3f;  //CF [m]
   const float propellerThrustFromSpeedSqr = float(2.42e-8);  //6.8181e-8f;  //[N/(rad/s)**2]
