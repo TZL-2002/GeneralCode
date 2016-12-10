@@ -1,0 +1,19 @@
+#!/bin/bash
+# Main steps for sending data over radio:
+# 1) Start UDP Server (cfbridge) running in the background
+# 2) Send (UDP?) packets to 127.0.0.1:14555
+
+
+working_dir=$PWD
+
+# Start cfbridge running
+cd ${working_dir}/cfbridge
+make run &
+cd ${working_dir}
+
+# Pipe stdin input to radio's listening port
+while true
+do
+    read val
+    printf $val | nc -u -w1 127.0.0.1 14555
+done
