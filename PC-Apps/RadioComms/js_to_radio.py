@@ -3,6 +3,7 @@
 from __future__ import print_function, division
 import pygame #for the joystick
 import time
+import os, subprocess #for running the bridge in the background
 
 import socket 
 UDP_IP = "127.0.0.1"
@@ -31,9 +32,19 @@ def js_to_radio():
         time.sleep(3)
 
 if __name__ == '__main__':
+    pwd = os.getcwd()
+    cfbridge_dir = pwd + "/cfbridge"
+    if not os.path.isdir(cfbridge_dir):
+        print("Error: Can't find cfbridge")
+        exit(1)
+
+    # Start cfbridge running
+    os.chdir(cfbridge_dir)
+    subprocess.Popen(["./build/bridge"])
+
+    # Start joystick to radio
+    os.chdir(pwd)
     pygame.init()
     pygame.joystick.init()
-
     js_to_radio()
-
     pygame.quit()
