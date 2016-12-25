@@ -1,0 +1,3 @@
+[submodule "PC-Apps/RadioComms/cfbridge"]
+	path = PC-Apps/RadioComms/cfbridge
+	url = https://github.com/dennisss/cfbridge
