@@ -28,7 +28,6 @@ def js_to_radio():
 
         sock.sendto(str(v).encode('UTF-8'), (UDP_IP, UDP_PORT))
         sock.sendto(str(r).encode('UTF-8'), (UDP_IP, UDP_PORT))
-
         time.sleep(3)
 
 if __name__ == '__main__':

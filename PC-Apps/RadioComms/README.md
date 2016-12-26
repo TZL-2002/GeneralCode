@@ -44,7 +44,7 @@ sudo apt-get install python-pygame
 #### OS X
 Follow the directions here: http://pygame.org/wiki/macintosh
 
-
+<br>
 ## Usage
 To use the app, follow the below steps:
 
