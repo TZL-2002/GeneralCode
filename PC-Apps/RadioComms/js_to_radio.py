@@ -26,8 +26,8 @@ def js_to_radio():
         print("r = {0}".format(r))
         print()
 
-        sock.sendto(bytes(str(v),'UTF-8'), (UDP_IP, UDP_PORT))
-        sock.sendto(bytes(str(r),'UTF-8'), (UDP_IP, UDP_PORT))
+        sock.sendto(str(v).encode('UTF-8'), (UDP_IP, UDP_PORT))
+        sock.sendto(str(r).encode('UTF-8'), (UDP_IP, UDP_PORT))
 
         time.sleep(3)
 
@@ -38,13 +38,20 @@ if __name__ == '__main__':
         print("Error: Can't find cfbridge")
         exit(1)
 
-    # Start cfbridge running
-    os.chdir(cfbridge_dir)
-    subprocess.Popen(["./build/bridge"])
+    try:
+        # Start cfbridge running
+        os.chdir(cfbridge_dir)
+        cmd = ["./build/bridge"]
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, shell=True)
 
-    # Start joystick to radio
-    os.chdir(pwd)
-    pygame.init()
-    pygame.joystick.init()
-    js_to_radio()
-    pygame.quit()
+        # Start joystick to radio
+        os.chdir(pwd)
+        pygame.init()
+        pygame.joystick.init()
+        js_to_radio()
+
+    except KeyboardInterrupt:
+        p.kill()
+        pygame.quit()
+
+
