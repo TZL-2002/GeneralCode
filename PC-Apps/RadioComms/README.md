@@ -1,11 +1,55 @@
 # RadioComms
+This is the PC application used for communicating with the Crazyflie via the Crazyradio PA.
 
-## Getting started
+## Setup
+### Cloning
+Clone the code
 
-This is the PC application used for communicating with the Crazyflie via the Crazyradio PA. Follow the below steps:
+```bash
+git clone https://github.com/muellerlab/GeneralCode.git
+```
+and then checkout the Gene_comms branch.
+
+Then use the following command
+
+```bash
+git submodule update --init
+```
+once in GeneralCode and once in GeneralCode/PC-Apps/RadioComms/cfbridge to sync submodule dependencies.
+
+* Note: if you're working on the lab's virtual machine, SmartGit may hang when updating the lib/Firmware submodule, in which case you'll need to quit SmartGit and update the submodules manually using the above steps.
+
+<br>
+### Install libusb-1.0
+#### Linux
+
+```bash
+sudo apt-get install libusb-1.0-0-dev
+```
+
+#### OS X
+Using Homebrew,
+
+```bash
+brew install libusb
+```
+<br>
+### Install Pygame
+#### Linux
+
+```bash
+sudo apt-get install python-pygame
+```
+
+#### OS X
+Follow the directions here: http://pygame.org/wiki/macintosh
+
+
+## Usage
+To use the app, follow the below steps:
 
 * Connect a joystick or controller to your PC.
-* Starting from the RadioComms directory, run the following commands to build the cfbridge binary:
+* If the cfbridge binary has not yet been built, run the following commands starting from the RadioComms directory:
 
 ```bash
 cd cfbridge
