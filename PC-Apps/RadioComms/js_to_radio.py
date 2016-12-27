@@ -24,6 +24,11 @@ JS_AX_YAW_SIGN    =  1
 JS_AX_PITCH_SIGN  = -1
 JS_AX_ROLL_SIGN   =  1
 
+
+#TODO FIXME: we're hard-coding target ID, and type here.
+TARGET_ID = 1
+MSG_TYPE_REMOTE_CTRL_ATT  = 2  # should correspond to joystick type in RadioTypes.hpp
+
 def encode_js_to_char(val):
     '''Returns a value between 0 and 255, mapping
        input values betweeen -1.0 and 1.0
@@ -56,8 +61,14 @@ def js_to_radio():
         print("y = {0}".format(y))
         print("p = {0}".format(p))
         print("r = {0}".format(r))
+        
+        flags = 0
 
-        packet = encode_js_to_char(t) + encode_js_to_char(y) + encode_js_to_char(p) + encode_js_to_char(r)
+        packet = ''
+        packet += chr(MSG_TYPE_REMOTE_CTRL_ATT)
+        packet += chr(TARGET_ID)
+        packet += chr(flags)
+        packet += encode_js_to_char(t) + encode_js_to_char(y) + encode_js_to_char(p) + encode_js_to_char(r)
 
         print('Packet = <'+packet+'>')
         sock.sendto(packet, (UDP_IP, UDP_PORT))

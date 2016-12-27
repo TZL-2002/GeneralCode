@@ -235,7 +235,7 @@ int logicThread(int argc, char *argv[]) {
       memset(&raw, 0, sizeof(raw));
       orb_copy(ORB_ID(raw_radio), orb_sub_rawRadio, &raw);
 
-      logic.SetRadioMessage(raw.data);
+      logic.SetRadioMessage(RadioTypes::RadioMessageDecoded(raw.data));
     }
 
     logic.SetGyroCalibration(

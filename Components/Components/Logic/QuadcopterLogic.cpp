@@ -324,12 +324,14 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
          double(_desMotorSpeeds[1]), double(_desMotorSpeeds[2]),
          double(_desMotorSpeeds[3]));
 
-  printf("\tRadio: count = %d\n\t\t", _radioMessage.count);
-  for(int i=0; i<RadioTypes::NUM_RADIO_FIELDS; i++){
-    printf("%.3f, ", double(_radioMessage.field[i]) );
+  printf("\tRadio:\n");
+  printf("\t\tcount = %d, type = %d, target = %d, flags = %d\n\t\t",
+         _radioMessage.count, _radioMessage.msg.type,
+         _radioMessage.msg.targetId, _radioMessage.msg.flags);
+  for (int i = 0; i < RadioTypes::NUM_RADIO_DATA_FIELDS; i++) {
+    printf("%.3f, ", double(_radioMessage.msg.floats[i]));
   }
   printf("\n");
-
 
   printf("\tDebug variables:\n");
   printf("\t\t[");

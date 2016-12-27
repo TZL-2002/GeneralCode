@@ -45,12 +45,10 @@ class QuadcopterLogic {
     _uwbRangeMeas.range = range;
   }
 
-  void SetRadioMessage(uint8_t const rawMsg[RadioTypes::NUM_RADIO_FIELDS]) {
+  void SetRadioMessage(RadioTypes::RadioMessageDecoded const msg){
     _radioMessage.isNew = true;
     _radioMessage.count++;
-    for(int i=0; i<RadioTypes::NUM_RADIO_FIELDS; i++){
-      _radioMessage.field[i] = RadioTypes::convertRadioFieldToFloat(rawMsg[i]);
-    }
+    _radioMessage.msg = msg;
   }
 
   void SetGyroCalibration(bool flag) {
@@ -184,7 +182,7 @@ class QuadcopterLogic {
   struct {
     bool isNew;
     unsigned count;
-    float field[RadioTypes::NUM_RADIO_FIELDS];
+    RadioTypes::RadioMessageDecoded msg;
   } _radioMessage;
   Timer _timeSinceLastRadioMessage;
 
