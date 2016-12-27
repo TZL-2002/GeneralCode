@@ -26,6 +26,7 @@
 #include <uORB/topics/ranging_report.h>
 #include <uORB/topics/actuator_direct.h>
 #include <uORB/topics/ranging_request.h>
+#include <uORB/topics/raw_radio.h>
 
 #include "Common/Time/HardwareTimer.hpp"
 #include "Components/Logic/QuadcopterLogic.hpp"
@@ -70,6 +71,7 @@ static int orb_sub_battery = 0;
 static int orb_sub_imuAccel = 0;
 static int orb_sub_imuGyro = 0;
 static int orb_sub_rangingReport = 0;
+static int orb_sub_rawRadio = 0;
 
 static volatile unsigned numCmdsSent = 0;
 
@@ -100,6 +102,10 @@ int logicThread(int argc, char *argv[]) {
 
   if (!orb_sub_rangingReport) {
     orb_sub_rangingReport = orb_subscribe(ORB_ID(ranging_report));
+  }
+
+  if (!orb_sub_rawRadio) {
+    orb_sub_rawRadio = orb_subscribe(ORB_ID(raw_radio));
   }
 
   static struct hrt_call ol_tick_call;
@@ -193,6 +199,7 @@ int logicThread(int argc, char *argv[]) {
       orb_copy(ORB_ID(battery_status), orb_sub_battery, &batt);
       logic.SetBatteryMeasurement(batt.voltage_v, batt.current_a);
     }
+
     updated = false;
     orb_check(orb_sub_imuAccel, &updated);
     if (updated) {
@@ -202,12 +209,14 @@ int logicThread(int argc, char *argv[]) {
           (1 / accCorr.k.y) * (acc.y - accCorr.b.y),
           (1 / accCorr.k.z) * (acc.z - accCorr.b.z));
     }
+
     updated = false;
     orb_check(orb_sub_imuGyro, &updated);
     if (updated) {
       orb_copy(ORB_ID(sensor_gyro), orb_sub_imuGyro, &gyro);
       logic.SetIMUMeasurementRateGyro(gyro.x, gyro.y, gyro.z);
     }
+
     updated = false;
     orb_check(orb_sub_rangingReport, &updated);
     if (updated) {
@@ -217,6 +226,16 @@ int logicThread(int argc, char *argv[]) {
         printf("%d,%.4f, ", rangingReport.responderId,
                double(rangingReport.range));
       }
+    }
+
+    updated = false;
+    orb_check(orb_sub_rawRadio, &updated);
+    if (updated) {
+      struct raw_radio_s raw;
+      memset(&raw, 0, sizeof(raw));
+      orb_copy(ORB_ID(raw_radio), orb_sub_rawRadio, &raw);
+
+      logic.SetRadioMessage(raw.data);
     }
 
     logic.SetGyroCalibration(
@@ -281,8 +300,8 @@ int quad_main(int argc, char *argv[]) {
     logic.Initialise();
 
     daemon_task = px4_task_spawn_cmd("logic_quad", SCHED_DEFAULT,
-    SCHED_PRIORITY_DEFAULT,
-                                     4096, logicThread, (char * const *) NULL);
+                                     SCHED_PRIORITY_DEFAULT, 4096, logicThread,
+                                     (char * const *) NULL);
 
     printf("Started\n");
     return 0;
@@ -296,9 +315,9 @@ int quad_main(int argc, char *argv[]) {
 
     const int TAKEOFF_DELAY = 3;
     printf("Will take off in %d seconds:\n", TAKEOFF_DELAY);
-    for(int i = 0; i<TAKEOFF_DELAY; i++){
-      printf("%d\n", int(TAKEOFF_DELAY-i));
-      usleep(1000*1000);
+    for (int i = 0; i < TAKEOFF_DELAY; i++) {
+      printf("%d\n", int(TAKEOFF_DELAY - i));
+      usleep(1000 * 1000);
     }
     printf("Decolage!\n");
     logic.SetGoAutonomous();
@@ -332,12 +351,13 @@ int quad_main(int argc, char *argv[]) {
       printf("argc=%d\n", int(argc));
       const unsigned TEST_TIME = 5;
       float thrustFrac = atof(argv[3]);
-      printf("Running thrust test for %ds, @ %.3f*weight\n", TEST_TIME, double(thrustFrac));
+      printf("Running thrust test for %ds, @ %.3f*weight\n", TEST_TIME,
+             double(thrustFrac));
       //TODO: test modes
       logic.TestMotors(true, thrustFrac);
       usleep(1 * 1000 * 1000);
       logic.PrintStatus();
-      usleep((TEST_TIME-1) * 1000 * 1000);
+      usleep((TEST_TIME - 1) * 1000 * 1000);
       logic.TestMotors(false, 0);
     }
   }

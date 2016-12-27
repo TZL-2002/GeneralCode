@@ -8,6 +8,8 @@
 #include "Components/Logic/QuadcopterMixer.hpp"
 #include "Components/Logic/KalmanFilter6DOF.hpp"
 
+#include "RadioTypes.hpp"
+
 namespace Onboard {
 class QuadcopterLogic {
  public:
@@ -41,6 +43,14 @@ class QuadcopterLogic {
     _uwbRangeMeas.isNew = true;
     _uwbRangeMeas.targetId = responderId;
     _uwbRangeMeas.range = range;
+  }
+
+  void SetRadioMessage(uint8_t const rawMsg[RadioTypes::NUM_RADIO_FIELDS]) {
+    _radioMessage.isNew = true;
+    _radioMessage.count++;
+    for(int i=0; i<RadioTypes::NUM_RADIO_FIELDS; i++){
+      _radioMessage.field[i] = RadioTypes::convertRadioFieldToFloat(rawMsg[i]);
+    }
   }
 
   void SetGyroCalibration(bool flag) {
@@ -170,6 +180,13 @@ class QuadcopterLogic {
     float range;
   } _uwbRangeMeas;
   Timer _timeSinceLastUwb;
+
+  struct {
+    bool isNew;
+    unsigned count;
+    float field[RadioTypes::NUM_RADIO_FIELDS];
+  } _radioMessage;
+  Timer _timeSinceLastRadioMessage;
 
   enum {
     MAX_NUM_RANGING_TARGETS = 32,

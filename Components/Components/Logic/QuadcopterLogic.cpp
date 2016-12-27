@@ -5,7 +5,8 @@ using namespace Onboard;
 QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
     : _timer(timer),
       _kf(timer),
-      _timeSinceLastUwb(timer) {
+      _timeSinceLastUwb(timer),
+      _timeSinceLastRadioMessage(timer) {
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = 0;
   }
@@ -24,6 +25,10 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
   _imuAccelerometer.count = 0;
   _imuAccelerometer.meas = Vec3f(0, 0, 0);
 
+  _radioMessage.isNew = false;
+  _radioMessage.count = 0;
+  _uwbRangeMeas.isNew = false;
+
   _numRangingTargets = 0;
   _nextRangingTargetIdx = 0;
   _cycleCounter = 0;
@@ -37,7 +42,7 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
     _debug[i] = 0;
   }
 
- _panicReason = 0;
+  _panicReason = 0;
 
   ResetGyroCalibration();
 }
@@ -148,24 +153,24 @@ void QuadcopterLogic::Run() {
   bool unsafeState = false;
   if (estPos.z < -2.0f) {
     unsafeState = true;
-    if((_state == FS_FULLY_AUTONOMOUS) && !_panicReason){
-     _panicReason = 1;
+    if ((_state == FS_FULLY_AUTONOMOUS) && !_panicReason) {
+      _panicReason = 1;
     }
   }
 
   const unsigned NO_UWB_PANIC_TIMEOUT_us = 500 * 1000;
   if (_timeSinceLastUwb.GetMicroSeconds() > NO_UWB_PANIC_TIMEOUT_us) {
     unsafeState = true;
-    if((_state == FS_FULLY_AUTONOMOUS) && !_panicReason){
-     _panicReason = 2;
+    if ((_state == FS_FULLY_AUTONOMOUS) && !_panicReason) {
+      _panicReason = 2;
     }
   }
 
   if ((estAtt * Vec3f(0, 0, 1)).z < 0) {
     //pointing downwards //TODO: FIXME: should test for whether motors are on or not.
     unsafeState = true;
-    if((_state == FS_FULLY_AUTONOMOUS) && !_panicReason){
-     _panicReason = 3;
+    if ((_state == FS_FULLY_AUTONOMOUS) && !_panicReason) {
+      _panicReason = 3;
     }
   }
   //TODO: More state safety checks
@@ -318,6 +323,13 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   printf("\t\t[%.3f, %.3f, %.3f, %.3f]\n", double(_desMotorSpeeds[0]),
          double(_desMotorSpeeds[1]), double(_desMotorSpeeds[2]),
          double(_desMotorSpeeds[3]));
+
+  printf("\tRadio: count = %d\n\t\t", _radioMessage.count);
+  for(int i=0; i<RadioTypes::NUM_RADIO_FIELDS; i++){
+    printf("%.3f, ", double(_radioMessage.field[i]) );
+  }
+  printf("\n");
+
 
   printf("\tDebug variables:\n");
   printf("\t\t[");
