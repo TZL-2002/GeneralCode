@@ -42,7 +42,9 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
     _debug[i] = 0;
   }
 
-  _panicReason = 0;
+  _firstPanicReason = 0;
+
+  _myId = 1;  //TODO, FIXME: for now, all vehicles share a number
 
   ResetGyroCalibration();
 }
@@ -52,11 +54,11 @@ void QuadcopterLogic::Initialise() {
   const float posControl_natFreq = 2.0f;
   const float posControl_damping = 0.7f;
 
-  const float attControl_timeConst_xy = 0.3f;  //TODO??
-  const float attControl_timeConst_z = 1.0f;  //TODO??
+  const float angVelControl_timeConst_xy = 0.150f;  //60ms,80ms -> oscillates & unstable; 120ms -> oscillates, but stable; 150ms works well
+  const float angVelControl_timeConst_z = 0.300f;  //TODO??
 
-  const float angVelControl_timeConst_xy = 0.10f;  //TODO??
-  const float angVelControl_timeConst_z = 0.5f;  //TODO??
+  const float attControl_timeConst_xy = 2 * angVelControl_timeConst_xy;
+  const float attControl_timeConst_z = 2 * angVelControl_timeConst_z;
 
   //physical constants:
   _mass = 0.032f;  //CF
@@ -65,7 +67,7 @@ void QuadcopterLogic::Initialise() {
 
   const float quadArmLength = 46e-3f;  //CF [m]
   const float propellerThrustFromSpeedSqr = float(2.42e-8);  //6.8181e-8f;  //[N/(rad/s)**2]
-  const float propellerTorqueFromThrust = 0.005964f;  //[N.m/N]
+  const float propellerTorqueFromThrust = 0.006;  //0.005964f;  //[N.m/N]
   const int prop0SpinDir = 1;  //prop zero spins upwards
 
   //assign the crazyflie motors (map from PWM ID to the motor location)
@@ -129,6 +131,7 @@ void QuadcopterLogic::Run() {
     _nextRangingTargetIdx = (_nextRangingTargetIdx + 1) % _numRangingTargets;
 
     Vec3f targetPos;
+    //make sure we know where this anchor is located:
     if (0 == GetRangingTargetPosition(_uwbRangeMeas.targetId, targetPos)) {
       _kf.UpdateWithRangeMeasurement(targetPos, _uwbRangeMeas.range);
     }
@@ -137,55 +140,108 @@ void QuadcopterLogic::Run() {
 
   //////////////////////////////////////////////////////////
   //parse incoming communications
-  //TODO
+  _radioMessage.isNew = false;
+
+  if (_radioMessage.msg.type == RadioTypes::emergencyKillAll) {
+    //always obey this command
+    _state = FS_PANIC;
+  } else if (_radioMessage.msg.targetId == _myId) {
+    //message is for us
+    if (_state != FS_PANIC) {
+      //we're allowed to listen.
+      switch (_radioMessage.msg.type) {
+        case RadioTypes::remoteControlAttitude:
+          _state = FS_JOYSTICK_ATT_CONTROL;
+          break;
+      }
+    }
+  }
 
   //////////////////////////////////////////////////////////
   //Run the control
   //temp variables for easier access:
   Vec3f const estPos = _kf.GetPosition();
-  Vec3f const estVel = _kf.GetVelocity();
   Rotationf const estAtt = _kf.GetAttitude();
   Vec3f const estAngVel = _kf.GetAngularVelocity();
 
   //Safety checks:
   //TODO: check whether we're getting radio updates
 
-  bool unsafeState = false;
+  int unsafeReason = 0;
   if (estPos.z < -2.0f) {
-    unsafeState = true;
-    if ((_state == FS_FULLY_AUTONOMOUS) && !_panicReason) {
-      _panicReason = 1;
-    }
+    unsafeReason = 1;
   }
 
   const unsigned NO_UWB_PANIC_TIMEOUT_us = 500 * 1000;
-  if (_timeSinceLastUwb.GetMicroSeconds() > NO_UWB_PANIC_TIMEOUT_us) {
-    unsafeState = true;
-    if ((_state == FS_FULLY_AUTONOMOUS) && !_panicReason) {
-      _panicReason = 2;
+  if ((_timeSinceLastUwb.GetMicroSeconds() > NO_UWB_PANIC_TIMEOUT_us)
+      && (FS_FULLY_AUTONOMOUS == _state)) {
+    unsafeReason = 2;
+  }
+
+  bool motorsAreRunning = false;
+  for (int i = 0; i < 4; i++) {
+    if (_desMotorSpeeds[i] > 0) {
+      motorsAreRunning = true;
     }
   }
 
-  if ((estAtt * Vec3f(0, 0, 1)).z < 0) {
-    //pointing downwards //TODO: FIXME: should test for whether motors are on or not.
-    unsafeState = true;
-    if ((_state == FS_FULLY_AUTONOMOUS) && !_panicReason) {
-      _panicReason = 3;
+  if (motorsAreRunning) {
+    if ((estAtt * Vec3f(0, 0, 1)).z < 0) {
+      //pointing downwards
+      unsafeReason = 3;
     }
   }
   //TODO: More state safety checks
 
-  if (unsafeState && (_state != FS_IDLE)) {
-    _state = FS_PANIC;
+  if (unsafeReason && AreInSafetyCriticalFlightState()) {
+    if (_state != FS_PANIC) {
+      _state = FS_PANIC;
+      _firstPanicReason = unsafeReason;
+    }
   }
 
-  //Run the controller
-  if (FS_PANIC == _state) {
+  //If we're running a motor test:
+  if (_testMotorsOn) {
+    float desMotorForces[4];
+    Vec3f const desTorque2 = _angVelCtrl.GetDesiredTorques(Vec3f(0, 0, 0),
+                                                           estAngVel);
+    _mixer.GetMotorForces(_testMotorsThrustFrac * 9.81f * _mass, desTorque2,
+                          desMotorForces);
+
+    //convert forces to speeds
     for (int i = 0; i < 4; i++) {
-      _desMotorSpeeds[i] = 0;
+      _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(desMotorForces[i]);
     }
     return;
   }
+
+  //Run the controller
+  switch (_state) {
+    case FS_FULLY_AUTONOMOUS:
+      RunControllerFullyAutonomous();
+      return;
+
+    case FS_JOYSTICK_ATT_CONTROL:
+      RunControllerJoystickAttitudeControl();
+      return;
+
+    default:
+    case FS_PANIC:
+      break;
+
+  }
+
+  for (int i = 0; i < 4; i++) {
+    _desMotorSpeeds[i] = 0;
+  }
+  return;
+}
+
+void QuadcopterLogic::RunControllerFullyAutonomous() {
+  Vec3f const estPos = _kf.GetPosition();
+  Vec3f const estVel = _kf.GetVelocity();
+  Rotationf const estAtt = _kf.GetAttitude();
+  Vec3f const estAngVel = _kf.GetAngularVelocity();
 
   //Run the controller
   Vec3f const desAcc = _posCtrl.GetDesAcceleration(estPos, estVel, _desPos);
@@ -219,33 +275,76 @@ void QuadcopterLogic::Run() {
   Vec3f const desAngVel = _attCtr.GetDesiredAngularVelocity(desAtt, estAtt);
   Vec3f const desTorque = _angVelCtrl.GetDesiredTorques(desAngVel, estAngVel);
 
-  //If we're running a motor test:
-  if (_testMotorsOn) {
-    float desMotorForces[4];
-    Vec3f const desTorque2 = _angVelCtrl.GetDesiredTorques(Vec3f(0, 0, 0),
-                                                           estAngVel);
-    _mixer.GetMotorForces(_testMotorsThrustFrac * 9.81f * _mass, desTorque2,
-                          desMotorForces);
-    //convert forces to speeds
-    for (int i = 0; i < 4; i++) {
-      _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(desMotorForces[i]);
-    }
-    return;
+  float desMotorForces[4];
+  _mixer.GetMotorForces(totalNormThrust * _mass, desTorque, desMotorForces);
+  //convert forces to speeds
+  for (int i = 0; i < 4; i++) {
+    _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(desMotorForces[i]);
   }
 
-  if (_state == FS_IDLE) {
-    //turn off motors
+  return;
+}
+
+void QuadcopterLogic::RunControllerJoystickAttitudeControl() {
+  Rotationf const estAtt = _kf.GetAttitude();
+  Vec3f const estAngVel = _kf.GetAngularVelocity();
+
+  float const JS_THRUST_SCALE = 1.5f * 9.81f;
+  float const JS_LATERAL_ACC_SCALE = 0.5f;
+
+  float const jsThrustCmd = _radioMessage.msg.floats[0];
+  if (jsThrustCmd < 0) {
     for (int i = 0; i < 4; i++) {
       _desMotorSpeeds[i] = 0;
     }
     return;
   }
 
+  //Run the controller
+  Vec3f const desProperAcc = Vec3f(
+      +_radioMessage.msg.floats[2] * fabsf(_radioMessage.msg.floats[2])
+          * JS_LATERAL_ACC_SCALE,
+      -_radioMessage.msg.floats[3] * fabsf(_radioMessage.msg.floats[3])
+          * JS_LATERAL_ACC_SCALE,
+      +1) * (_radioMessage.msg.floats[0] * JS_THRUST_SCALE);
+
+  //Compute total thrust, thrust direction:
+  const float totalNormThrust = desProperAcc.GetNorm2();
+  Vec3f const desThrustDir = desProperAcc / totalNormThrust;
+
+  //Construct the attitude that would match this desired thrust direction
+  Rotationf desAtt;
+
+  Vec3f const e3(0, 0, 1);
+  const float cosAngle = desThrustDir.Dot(e3);
+  float angle;
+  if (cosAngle > 0.9999f) {
+    angle = 0;
+  } else if (cosAngle < -0.9999f) {
+    angle = float(M_PI);
+  } else {
+    angle = acosf(cosAngle);  //magnitude of desired rotation
+  }
+  Vec3f rotAx = e3.Cross(desThrustDir);
+  const float n = rotAx.GetNorm2();
+  if (n < 1e-6f) {
+    desAtt = Rotationf::Identity();
+  } else {
+    desAtt = Rotationf::FromRotationVector(rotAx * (angle / n));
+  }
+
+  Vec3f desAngVel = _attCtr.GetDesiredAngularVelocity(desAtt, estAtt);
+  Vec3f const desTorque = _angVelCtrl.GetDesiredTorques(desAngVel, estAngVel);
+
   float desMotorForces[4];
   _mixer.GetMotorForces(totalNormThrust * _mass, desTorque, desMotorForces);
   //convert forces to speeds
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(desMotorForces[i]);
+  }
+
+  for (int i = 0; i < 3; i++) {
+    _debug[i] = desProperAcc[i];
   }
 
   return;
@@ -277,8 +376,11 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
     case FS_PANIC:
       printf("FS_PANIC");
       break;
+    case FS_JOYSTICK_ATT_CONTROL:
+      printf("FS_JOYSTICK_ATT_CONTROL");
+      break;
     default:
-      printf("<<UNKNOWN>>");
+      printf("<<UNKNOWN (%d)>>", int(_state));
   }
   printf("\n");
 
@@ -308,6 +410,8 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   float y, p, r;
   _kf.GetAttitude().ToEulerYPR(y, p, r);
 
+  printf("\t\tinit = %d,%d\n", int(_kf.GetIsIMUInitialized()),
+         int(_kf.GetIsUWBInitialized()));
   printf("\t\tpos    = (%.3f, %.3f, %.3f)m\n", double(_kf.GetPosition().x),
          double(_kf.GetPosition().y), double(_kf.GetPosition().z));
   printf("\t\tvel    = (%.3f, %.3f, %.3f)m/s\n", double(_kf.GetVelocity().x),
@@ -340,7 +444,7 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   }
   printf("]\n");
 
-  printf("\tpanic reason = %d\n", _panicReason);
+  printf("\tpanic reason = %d\n", _firstPanicReason);
 
   printf("\n\n\n");
 }

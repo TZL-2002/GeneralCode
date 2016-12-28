@@ -76,6 +76,14 @@ class KalmanFilter6DOF {
     return _lastGoodMeasUpdate.GetMicroSeconds();
   }
 
+  bool GetIsIMUInitialized() const {
+    return _IMUInitialized;
+  }
+
+  bool GetIsUWBInitialized() const {
+    return _UWBInitialized;
+  }
+
   void Reset();//Hard reset of all internal states
 
  private:
@@ -84,7 +92,7 @@ class KalmanFilter6DOF {
   Timer _estimateTimer;  //when our estimate is valid.
   Timer _lastGoodMeasUpdate;
 
-  bool _initialized;
+  bool _IMUInitialized, _UWBInitialized;
 
   //our current state estimate:
   Vec3f _pos, _vel, _angVel;

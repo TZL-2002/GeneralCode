@@ -45,7 +45,7 @@ class QuadcopterLogic {
     _uwbRangeMeas.range = range;
   }
 
-  void SetRadioMessage(RadioTypes::RadioMessageDecoded const msg){
+  void SetRadioMessage(RadioTypes::RadioMessageDecoded const msg) {
     _radioMessage.isNew = true;
     _radioMessage.count++;
     _radioMessage.msg = msg;
@@ -64,8 +64,8 @@ class QuadcopterLogic {
     _gyroCalibrationEnabled = flag;
   }
 
-  void SetGoAutonomous(){
-    if(_state == FS_IDLE){
+  void SetGoAutonomous() {
+    if (_state == FS_IDLE) {
       _state = FS_FULLY_AUTONOMOUS;
     }
   }
@@ -83,6 +83,7 @@ class QuadcopterLogic {
     FS_IDLE,
     FS_FULLY_AUTONOMOUS,
     FS_PANIC,  //sink, motors always remain off
+    FS_JOYSTICK_ATT_CONTROL,
   };
 
   void GetEstimate(Vec3f &pos, Vec3f &vel, Rotationf &att,
@@ -126,7 +127,7 @@ class QuadcopterLogic {
     _desPos = pos;
   }
 
-  void TestMotors(bool in, float thrustFrac){
+  void TestMotors(bool in, float thrustFrac) {
     _testMotorsOn = in;
     _testMotorsThrustFrac = thrustFrac;
   }
@@ -134,6 +135,21 @@ class QuadcopterLogic {
  private:
 
   int GetRangingTargetPosition(const uint8_t id, Vec3f &posOut);
+
+  bool AreInSafetyCriticalFlightState(){//Use this for safety checks, for example
+    switch(_state){
+      case FS_UNINITIALIZED:
+      case FS_IDLE:
+      case FS_PANIC:
+        return false;
+      default:
+        return true;
+    }
+  }
+
+  void RunControllerFullyAutonomous();
+  void RunControllerJoystickAttitudeControl();
+
 
   FlightState _state;
 
@@ -201,12 +217,14 @@ class QuadcopterLogic {
   bool _testMotorsOn;
   float _testMotorsThrustFrac;
 
-  enum{
+  enum {
     NUM_DEBUG_VARS = 6,
   };
   float _debug[NUM_DEBUG_VARS];
 
-  int _panicReason;
+  int _firstPanicReason;
+
+  uint8_t _myId;//each vehicle should have a unique identifier.
 };
 
 }  // namespace Onboard
