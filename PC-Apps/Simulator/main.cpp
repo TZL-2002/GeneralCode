@@ -22,7 +22,8 @@ string toCSV(const Vec3<Real> v) {
 
 int main(void) {
   //Basic timing:
-  const double dt = 0.001f;  //run the simulation at 1kHz
+  const double dt = 1.0/250.0;  //run the simulation at this rate
+
   const double endTime = 10.0f;  //[s]
   ManualTimer simTimer;
 
@@ -36,7 +37,7 @@ int main(void) {
   double motorMaxSpeed = 2700;  //rad/s
   double propThrustFromSpeedSqr = (2.42e-8);  //N/(rad/s)**2
   double propTorqueFromSpeedSqr = propThrustFromSpeedSqr * 0.005964552;
-  double motorTimeConst = 0.030;  //totally made up.
+  double motorTimeConst = 0.040;  //totally made up.
   double motorInertia = 4.2e-8;
 
   uint8_t quadId = 1;  //for the UWB network

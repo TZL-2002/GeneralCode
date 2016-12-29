@@ -313,10 +313,13 @@ int quad_main(int argc, char *argv[]) {
       return 0;
     }
 
-    const int TAKEOFF_DELAY = 3;
-    printf("Will take off in %d seconds:\n", TAKEOFF_DELAY);
-    for (int i = 0; i < TAKEOFF_DELAY; i++) {
-      printf("%d\n", int(TAKEOFF_DELAY - i));
+    int takeoffDelay = 3;
+    if(argc > 2){
+      takeoffDelay = atoi(argv[2]);
+    }
+    printf("Will take off in %d seconds:\n", takeoffDelay);
+    for (int i = 0; i < takeoffDelay; i++) {
+      printf("%d\n", int(takeoffDelay - i));
       usleep(1000 * 1000);
     }
     printf("Decolage!\n");

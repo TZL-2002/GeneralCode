@@ -172,7 +172,7 @@ void QuadcopterLogic::Run() {
     unsafeReason = 1;
   }
 
-  const unsigned NO_UWB_PANIC_TIMEOUT_us = 500 * 1000;
+  const unsigned NO_UWB_PANIC_TIMEOUT_us = 1500 * 1000;
   if ((_timeSinceLastUwb.GetMicroSeconds() > NO_UWB_PANIC_TIMEOUT_us)
       && (FS_FULLY_AUTONOMOUS == _state)) {
     unsafeReason = 2;
