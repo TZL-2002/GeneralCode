@@ -26,6 +26,7 @@
 
 #include <uORB/uORB.h>
 #include <uORB/topics/actuator_direct.h>
+#include <uORB/topics/battery_status.h>
 
 #include "Common/Time/HardwareTimer.hpp"
 #include "Common/Time/Timer.hpp"
@@ -36,16 +37,19 @@ static int daemon_task; /**< Handle of daemon task / thread */
 extern "C" __EXPORT int cf_motors_main(int argc, char *argv[]);
 int testMotors(float desiredSpeed[4]);
 int cf_motors_thread(int argc, char *argv[]);
-int pwm_value_from_speed(const float speed);
+int pwm_value_from_speed(const float speed, float battV);
 
 const unsigned LOOP_FREQUENCY = 1000;  //Hz
 
 volatile unsigned numTimeouts = 0;
 volatile unsigned numCmdsReceived = 0;
 
-int sub_fd_actuator_direct = 0;
+static int orb_sub_actuator_direct = 0;
+static int orb_sub_battery = 0;
 
 static HardwareTimer hwtimer;
+
+volatile float batt_v = 4.1;
 
 static void usage() {
   printf("usage:\n");
@@ -58,33 +62,36 @@ static void usage() {
   return;
 }
 
-int pwm_value_from_speed(const float speed) {
-  float a = 0.0000308308f;
-  float b = 0.0294691f;
-  float c = 0.1328989f;
-  float d = -84.1167988f;
+int pwm_value_from_speed(const float speed, float battV) {
+  float const MIN_BATT_V = 3.1f;
+  float const MAX_BATT_V = 4.1f;
 
-  int outpwm;
-  if (speed < 1385.39f) {  //rad/s
-    outpwm = int(a * speed * speed + b * speed);
-  } else {
-    outpwm = int(c * speed + d);
+  if(battV<MIN_BATT_V){
+    battV = MIN_BATT_V;
+  }else if (battV>MAX_BATT_V){
+    battV = MAX_BATT_V;
   }
+  float const k1 = -68.14702407f;
+  float const k2 =  0.27432733f - 0.03391257f*battV;
+  int outpwm = int(k1+k2*speed);
 
-  //MWM: empirical, seems that you get an error for PWM values greater than 2100:
-  int const PWM_MAX = 2100;
-  int const PWM_MIN = 0;
-
-  if (outpwm > PWM_MAX) {
-    return PWM_MAX;
+  int const MIN_PWM = 0;
+  int const MAX_PWM = 210;
+  if(outpwm < MIN_PWM){
+    return MIN_PWM;
   }
-  if (outpwm < PWM_MIN) {
-    return PWM_MIN;
+  if(outpwm > MAX_PWM){
+    return MAX_PWM;
   }
   return outpwm;
 }
 
 int testMotors(float desiredSpeed[4]) {
+
+  if (!orb_sub_battery) {
+    orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
+  }
+
   const uint32_t updatePeriod_us = 1000000 / LOOP_FREQUENCY;
   printf("sleep  = %d\n", int(updatePeriod_us));
 
@@ -103,13 +110,20 @@ int testMotors(float desiredSpeed[4]) {
 
   Timer t(&hwtimer);
   const float RUN_TIME = 5.0f;
+  struct battery_status_s batt;
 
   while (t.GetSeconds<float>() < RUN_TIME) {
+      bool updated = false;
+      orb_check(orb_sub_battery, &updated);
+      orb_copy(ORB_ID(battery_status), orb_sub_battery, &batt);
+      //update battery voltage estimate:
+      batt_v = batt.voltage_filtered_v;
+
     for (int i = 0; i < 4; i++) {
-      int ret = ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(desiredSpeed[i]));
+      int ret = ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(desiredSpeed[i], batt_v));
 
       if (ret != OK) {
-        err(1, "PWM_SERVO_SET(%d) = %d (%.3f)", i, pwm_value_from_speed(desiredSpeed[i]),
+        err(1, "PWM_SERVO_SET(%d) = %d (%.3f)", i, pwm_value_from_speed(desiredSpeed[i], batt_v),
             double(desiredSpeed[i]));
       }
     }
@@ -134,12 +148,16 @@ int testMotors(float desiredSpeed[4]) {
 }
 
 int cf_motors_thread(int argc, char *argv[]) {
-  if (!sub_fd_actuator_direct) {
-    sub_fd_actuator_direct = orb_subscribe(ORB_ID(actuator_direct));
+  if (!orb_sub_actuator_direct) {
+    orb_sub_actuator_direct = orb_subscribe(ORB_ID(actuator_direct));
   }
 
-  if (sub_fd_actuator_direct <= 0) {
-    printf("Error in sub_fd_actuator_direct  = %d\n", sub_fd_actuator_direct);
+  if (!orb_sub_battery) {
+    orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
+  }
+
+  if (orb_sub_actuator_direct <= 0) {
+    printf("Error in orb_sub_actuator_direct  = %d\n", orb_sub_actuator_direct);
     return -1;
   }
 
@@ -159,14 +177,18 @@ int cf_motors_thread(int argc, char *argv[]) {
   int ret2 = ioctl(fd, PWM_SERVO_ARM, 0);
   printf("Arming = %d, %d\n", ret1, ret2);
 
-  px4_pollfd_struct_t fds[1];
-  fds[0].fd = sub_fd_actuator_direct;
+  px4_pollfd_struct_t fds[2];
+  fds[0].fd = orb_sub_actuator_direct;
   fds[0].events = POLLIN;
+  fds[1].fd = orb_sub_battery;
+  fds[1].events = POLLIN;
 
+  struct battery_status_s batt;
   struct actuator_direct_s actuatorCmds;
 
   bool motorsOff = true;
   const unsigned MOTOR_TIMEOUT_ms = 50;  //if we don't receive a command every this often, kill motors.
+
 
   while (thread_running) {
     int poll_ret = px4_poll(fds, 1, MOTOR_TIMEOUT_ms);
@@ -188,7 +210,7 @@ int cf_motors_thread(int argc, char *argv[]) {
       /* obtained data for the first file descriptor */
       /* copy sensors raw data into local buffer */
       numCmdsReceived++;
-      orb_copy(ORB_ID(actuator_direct), sub_fd_actuator_direct, &actuatorCmds);
+      orb_copy(ORB_ID(actuator_direct), orb_sub_actuator_direct, &actuatorCmds);
       if (actuatorCmds.nvalues == 0 && motorsOff) {
         //empty command, most likely the first we get. Skip it.
         continue;
@@ -205,7 +227,7 @@ int cf_motors_thread(int argc, char *argv[]) {
           motorsOff = false;
         }
 
-        int const pwmVal = pwm_value_from_speed(actuatorCmds.values[i]);
+        int const pwmVal = pwm_value_from_speed(actuatorCmds.values[i], batt_v);
         int ret = ioctl(fd, PWM_SERVO_SET(i), pwmVal);
 
         if (ret != OK) {
@@ -213,6 +235,14 @@ int cf_motors_thread(int argc, char *argv[]) {
               double(actuatorCmds.values[i]));
         }
       }
+    }
+
+    if (fds[1].revents & POLLIN) {
+      /* obtained data for the battery*/
+      orb_copy(ORB_ID(battery_status), orb_sub_battery, &batt);
+
+      //update battery voltage estimate:
+      batt_v = batt.voltage_filtered_v;
     }
 
     usleep(updatePeriod_us);  //TODO THis isn't very nice, there will be jitter between logic creating motor commands, and them beign executed.
@@ -316,6 +346,7 @@ int cf_motors_main(int argc, char *argv[]) {
     } else {
       printf("\tmotors not started\n");
     }
+    printf("\tVoltage = %.3fV\n", double(batt_v));
     return 0;
   }
 
