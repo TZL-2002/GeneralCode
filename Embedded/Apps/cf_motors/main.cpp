@@ -71,26 +71,27 @@ int pwm_value_from_speed(const float speed, float battV) {
   }else if (battV>MAX_BATT_V){
     battV = MAX_BATT_V;
   }
-  float const k1 = -68.14702407f;
-  float const k2 =  0.27432733f - 0.03391257f*battV;
-  int outpwm = int(k1+k2*speed);
+
+  float const k_1 = -110.27392864f     +   29.25958137f*battV;
+  float const k_2 =    0.30208677f     -   0.07345602f*battV;
+  float const k_3 =   -1.24559384e-05f +   1.53209239e-05f*battV;
+
+  int outpwm = int(k_1 + (k_2 + k_3*speed)*speed);
 
   int const MIN_PWM = 0;
   int const MAX_PWM = 210;
-  if(outpwm < MIN_PWM){
+  if (outpwm < MIN_PWM) {
     return MIN_PWM;
   }
-  if(outpwm > MAX_PWM){
+  if (outpwm > MAX_PWM) {
     return MAX_PWM;
   }
   return outpwm;
 }
 
 int testMotors(float desiredSpeed[4]) {
-
-  if (!orb_sub_battery) {
-    orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
-  }
+  orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
+  printf("orb_sub_battery  = %d\n", orb_sub_battery);
 
   const uint32_t updatePeriod_us = 1000000 / LOOP_FREQUENCY;
   printf("sleep  = %d\n", int(updatePeriod_us));
@@ -112,25 +113,38 @@ int testMotors(float desiredSpeed[4]) {
   const float RUN_TIME = 5.0f;
   struct battery_status_s batt;
 
+  unsigned const printPeriod_us = 500000;
+  unsigned nextPrintTime = 0;
+  unsigned numBattMeas = 0;
+
   while (t.GetSeconds<float>() < RUN_TIME) {
-      bool updated = false;
-      orb_check(orb_sub_battery, &updated);
+    bool updated = false;
+    orb_check(orb_sub_battery, &updated);
+    if (updated) {
+      numBattMeas++;
       orb_copy(ORB_ID(battery_status), orb_sub_battery, &batt);
       //update battery voltage estimate:
       batt_v = batt.voltage_filtered_v;
+    }
+
+    if (t.GetMicroSeconds() > nextPrintTime) {
+      nextPrintTime += printPeriod_us;
+      printf("batt_v = %.3f (over %d meas)\n", double(batt_v),
+             int(numBattMeas));
+    }
 
     for (int i = 0; i < 4; i++) {
-      int ret = ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(desiredSpeed[i], batt_v));
+      int ret = ioctl(fd, PWM_SERVO_SET(i),
+                      pwm_value_from_speed(desiredSpeed[i], batt_v));
 
       if (ret != OK) {
-        err(1, "PWM_SERVO_SET(%d) = %d (%.3f)", i, pwm_value_from_speed(desiredSpeed[i], batt_v),
+        err(1, "PWM_SERVO_SET(%d) = %d (%.3f)", i,
+            pwm_value_from_speed(desiredSpeed[i], batt_v),
             double(desiredSpeed[i]));
       }
     }
 
-    //TODO outputs
-
-    usleep(updatePeriod_us);  //TODO THis isn't very nice, there will be jitter between logic creating motor commands, and them beign executed.
+    usleep(updatePeriod_us);
   }
 
   //Make sure we exit with motors off:
@@ -148,13 +162,8 @@ int testMotors(float desiredSpeed[4]) {
 }
 
 int cf_motors_thread(int argc, char *argv[]) {
-  if (!orb_sub_actuator_direct) {
-    orb_sub_actuator_direct = orb_subscribe(ORB_ID(actuator_direct));
-  }
-
-  if (!orb_sub_battery) {
-    orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
-  }
+  orb_sub_actuator_direct = orb_subscribe(ORB_ID(actuator_direct));
+  orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
 
   if (orb_sub_actuator_direct <= 0) {
     printf("Error in orb_sub_actuator_direct  = %d\n", orb_sub_actuator_direct);
@@ -180,15 +189,12 @@ int cf_motors_thread(int argc, char *argv[]) {
   px4_pollfd_struct_t fds[2];
   fds[0].fd = orb_sub_actuator_direct;
   fds[0].events = POLLIN;
-  fds[1].fd = orb_sub_battery;
-  fds[1].events = POLLIN;
 
   struct battery_status_s batt;
   struct actuator_direct_s actuatorCmds;
 
   bool motorsOff = true;
   const unsigned MOTOR_TIMEOUT_ms = 50;  //if we don't receive a command every this often, kill motors.
-
 
   while (thread_running) {
     int poll_ret = px4_poll(fds, 1, MOTOR_TIMEOUT_ms);
@@ -209,6 +215,16 @@ int cf_motors_thread(int argc, char *argv[]) {
     if (fds[0].revents & POLLIN) {
       /* obtained data for the first file descriptor */
       /* copy sensors raw data into local buffer */
+
+      bool updated = false;
+      orb_check(orb_sub_battery, &updated);
+      if (updated) {
+        /* obtained data for the battery*/
+        orb_copy(ORB_ID(battery_status), orb_sub_battery, &batt);
+        //update battery voltage estimate:
+        batt_v = batt.voltage_filtered_v;
+      }
+
       numCmdsReceived++;
       orb_copy(ORB_ID(actuator_direct), orb_sub_actuator_direct, &actuatorCmds);
       if (actuatorCmds.nvalues == 0 && motorsOff) {
@@ -237,14 +253,6 @@ int cf_motors_thread(int argc, char *argv[]) {
       }
     }
 
-    if (fds[1].revents & POLLIN) {
-      /* obtained data for the battery*/
-      orb_copy(ORB_ID(battery_status), orb_sub_battery, &batt);
-
-      //update battery voltage estimate:
-      batt_v = batt.voltage_filtered_v;
-    }
-
     usleep(updatePeriod_us);  //TODO THis isn't very nice, there will be jitter between logic creating motor commands, and them beign executed.
   }
 
@@ -265,6 +273,7 @@ int cf_motors_thread(int argc, char *argv[]) {
 }
 
 int cf_motors_main(int argc, char *argv[]) {
+
   if (argc < 1) {
     usage();
     return -1;
@@ -278,15 +287,14 @@ int cf_motors_main(int argc, char *argv[]) {
 
     float desSpeed[4];
     if (argc == 3) {
-      for(int i=0; i<4; i++){
+      for (int i = 0; i < 4; i++) {
         desSpeed[i] = atof(argv[2]);
       }
-    }else if (argc == 6) {
-      for(int i=0; i<4; i++){
-        desSpeed[i] = atof(argv[2+i]);
+    } else if (argc == 6) {
+      for (int i = 0; i < 4; i++) {
+        desSpeed[i] = atof(argv[2 + i]);
       }
-    }
-    else{
+    } else {
       usage();
       return -1;
     }
