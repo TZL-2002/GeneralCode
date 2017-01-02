@@ -26,6 +26,7 @@
 
 #include <uORB/uORB.h>
 #include <uORB/topics/actuator_direct.h>
+#include <uORB/topics/battery_status.h>
 
 #include "Common/Time/HardwareTimer.hpp"
 #include "Common/Time/Timer.hpp"
@@ -34,55 +35,64 @@ static volatile bool thread_running = false; /**< Daemon status flag */
 static int daemon_task; /**< Handle of daemon task / thread */
 
 extern "C" __EXPORT int cf_motors_main(int argc, char *argv[]);
-int testMotors(float desiredSpeed);
+int testMotors(float desiredSpeed[4]);
 int cf_motors_thread(int argc, char *argv[]);
-int pwm_value_from_speed(const float speed);
+int pwm_value_from_speed(const float speed, float battV);
 
 const unsigned LOOP_FREQUENCY = 1000;  //Hz
 
 volatile unsigned numTimeouts = 0;
 volatile unsigned numCmdsReceived = 0;
 
-int sub_fd_actuator_direct = 0;
+static int orb_sub_actuator_direct = 0;
+static int orb_sub_battery = 0;
 
 static HardwareTimer hwtimer;
+
+volatile float batt_v = 4.1;
 
 static void usage() {
   printf("usage:\n");
   printf("Normal operation: cf_motors {start|stop|status}\n");
   printf(
-      "Test operation (replace <N> with desired speed [rad/s]: cf_motors test N\n");
+      "\tTest operation (replace <Ni> with desired speed for the four motors [rad/s]: cf_motors test N1 N2 N3 N4\n");
+  printf(
+      "\t\tif you provide only one, all motors spin at same speed: cf_motors test N\n");
   printf("\n");
   return;
 }
 
-int pwm_value_from_speed(const float speed) {
-  float a = 0.0000308308f;
-  float b = 0.0294691f;
-  float c = 0.1328989f;
-  float d = -84.1167988f;
+int pwm_value_from_speed(const float speed, float battV) {
+  float const MIN_BATT_V = 3.1f;
+  float const MAX_BATT_V = 4.1f;
 
-  int outpwm;
-  if(speed < 1385.39f){ //rad/s
-    outpwm = int(a*speed*speed + b*speed);
-  } else {
-    outpwm = int(c*speed + d);
+  if(battV<MIN_BATT_V){
+    battV = MIN_BATT_V;
+  }else if (battV>MAX_BATT_V){
+    battV = MAX_BATT_V;
   }
 
-  //MWM: empirical, seems that you get an error for PWM values greater than 2100:
-  int const PWM_MAX = 2100;
-  int const PWM_MIN = 0;
+  float const k_1 = -86.19993685f     +   22.87189816f*battV;
+  float const k_2 =   0.30208677f     -   0.07345602f*battV;
+  float const k_3 =  -1.59346434e-05f +   1.53209239e-05f*battV;
 
-  if(outpwm > PWM_MAX) {
-    return PWM_MAX;
+  int outpwm = int(k_1 + (k_2 + k_3*speed)*speed);
+
+  int const MIN_PWM = 0;
+  int const MAX_PWM = 210;
+  if (outpwm < MIN_PWM) {
+    return MIN_PWM;
   }
-  if(outpwm < PWM_MIN){
-    return PWM_MIN;
+  if (outpwm > MAX_PWM) {
+    return MAX_PWM;
   }
   return outpwm;
 }
 
-int testMotors(float desiredSpeed) {
+int testMotors(float desiredSpeed[4]) {
+  orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
+  printf("orb_sub_battery  = %d\n", orb_sub_battery);
+
   const uint32_t updatePeriod_us = 1000000 / LOOP_FREQUENCY;
   printf("sleep  = %d\n", int(updatePeriod_us));
 
@@ -99,23 +109,42 @@ int testMotors(float desiredSpeed) {
   int ret2 = ioctl(fd, PWM_SERVO_ARM, 0);
   printf("Arming = %d, %d\n", ret1, ret2);
 
-  int pwmVal = pwm_value_from_speed(desiredSpeed);
-
   Timer t(&hwtimer);
   const float RUN_TIME = 5.0f;
+  struct battery_status_s batt;
+
+  unsigned const printPeriod_us = 500000;
+  unsigned nextPrintTime = 0;
+  unsigned numBattMeas = 0;
 
   while (t.GetSeconds<float>() < RUN_TIME) {
+    bool updated = false;
+    orb_check(orb_sub_battery, &updated);
+    if (updated) {
+      numBattMeas++;
+      orb_copy(ORB_ID(battery_status), orb_sub_battery, &batt);
+      //update battery voltage estimate:
+      batt_v = batt.voltage_filtered_v;
+    }
+
+    if (t.GetMicroSeconds() > nextPrintTime) {
+      nextPrintTime += printPeriod_us;
+      printf("batt_v = %.3f (over %d meas)\n", double(batt_v),
+             int(numBattMeas));
+    }
+
     for (int i = 0; i < 4; i++) {
-      int ret = ioctl(fd, PWM_SERVO_SET(i), pwmVal);
+      int ret = ioctl(fd, PWM_SERVO_SET(i),
+                      pwm_value_from_speed(desiredSpeed[i], batt_v));
 
       if (ret != OK) {
-        err(1, "PWM_SERVO_SET(%d) = %d (%.3f)", i, pwmVal, double(desiredSpeed));
+        err(1, "PWM_SERVO_SET(%d) = %d (%.3f)", i,
+            pwm_value_from_speed(desiredSpeed[i], batt_v),
+            double(desiredSpeed[i]));
       }
     }
 
-    //TODO outputs
-
-    usleep(updatePeriod_us);  //TODO THis isn't very nice, there will be jitter between logic creating motor commands, and them beign executed.
+    usleep(updatePeriod_us);
   }
 
   //Make sure we exit with motors off:
@@ -133,12 +162,11 @@ int testMotors(float desiredSpeed) {
 }
 
 int cf_motors_thread(int argc, char *argv[]) {
-  if (!sub_fd_actuator_direct) {
-    sub_fd_actuator_direct = orb_subscribe(ORB_ID(actuator_direct));
-  }
+  orb_sub_actuator_direct = orb_subscribe(ORB_ID(actuator_direct));
+  orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
 
-  if (sub_fd_actuator_direct <= 0) {
-    printf("Error in sub_fd_actuator_direct  = %d\n", sub_fd_actuator_direct);
+  if (orb_sub_actuator_direct <= 0) {
+    printf("Error in orb_sub_actuator_direct  = %d\n", orb_sub_actuator_direct);
     return -1;
   }
 
@@ -158,10 +186,11 @@ int cf_motors_thread(int argc, char *argv[]) {
   int ret2 = ioctl(fd, PWM_SERVO_ARM, 0);
   printf("Arming = %d, %d\n", ret1, ret2);
 
-  px4_pollfd_struct_t fds[1];
-  fds[0].fd = sub_fd_actuator_direct;
+  px4_pollfd_struct_t fds[2];
+  fds[0].fd = orb_sub_actuator_direct;
   fds[0].events = POLLIN;
 
+  struct battery_status_s batt;
   struct actuator_direct_s actuatorCmds;
 
   bool motorsOff = true;
@@ -186,8 +215,18 @@ int cf_motors_thread(int argc, char *argv[]) {
     if (fds[0].revents & POLLIN) {
       /* obtained data for the first file descriptor */
       /* copy sensors raw data into local buffer */
+
+      bool updated = false;
+      orb_check(orb_sub_battery, &updated);
+      if (updated) {
+        /* obtained data for the battery*/
+        orb_copy(ORB_ID(battery_status), orb_sub_battery, &batt);
+        //update battery voltage estimate:
+        batt_v = batt.voltage_filtered_v;
+      }
+
       numCmdsReceived++;
-      orb_copy(ORB_ID(actuator_direct), sub_fd_actuator_direct, &actuatorCmds);
+      orb_copy(ORB_ID(actuator_direct), orb_sub_actuator_direct, &actuatorCmds);
       if (actuatorCmds.nvalues == 0 && motorsOff) {
         //empty command, most likely the first we get. Skip it.
         continue;
@@ -204,11 +243,12 @@ int cf_motors_thread(int argc, char *argv[]) {
           motorsOff = false;
         }
 
-        int const pwmVal = pwm_value_from_speed(actuatorCmds.values[i]);
-        int ret = ioctl(fd, PWM_SERVO_SET(i),pwmVal);
+        int const pwmVal = pwm_value_from_speed(actuatorCmds.values[i], batt_v);
+        int ret = ioctl(fd, PWM_SERVO_SET(i), pwmVal);
 
         if (ret != OK) {
-          err(1, "PWM_SERVO_SET(%d) = %d (%.3f)", i, pwmVal, double(actuatorCmds.values[i]));
+          err(1, "PWM_SERVO_SET(%d) = %d (%.3f)", i, pwmVal,
+              double(actuatorCmds.values[i]));
         }
       }
     }
@@ -233,6 +273,7 @@ int cf_motors_thread(int argc, char *argv[]) {
 }
 
 int cf_motors_main(int argc, char *argv[]) {
+
   if (argc < 1) {
     usage();
     return -1;
@@ -244,17 +285,23 @@ int cf_motors_main(int argc, char *argv[]) {
       return -1;
     }
 
-    float desSpeed;
-    if (argc > 2) {
-      desSpeed = atof(argv[2]);
-      printf("input = <%s> -> %.3f\n", argv[2], double(desSpeed));
+    float desSpeed[4];
+    if (argc == 3) {
+      for (int i = 0; i < 4; i++) {
+        desSpeed[i] = atof(argv[2]);
+      }
+    } else if (argc == 6) {
+      for (int i = 0; i < 4; i++) {
+        desSpeed[i] = atof(argv[2 + i]);
+      }
     } else {
-      desSpeed = 100;
+      usage();
+      return -1;
     }
 
     testMotors(desSpeed);
 
-    usleep(100*1000);
+    usleep(100 * 1000);
 
     return 0;
   }
@@ -307,6 +354,7 @@ int cf_motors_main(int argc, char *argv[]) {
     } else {
       printf("\tmotors not started\n");
     }
+    printf("\tVoltage = %.3fV\n", double(batt_v));
     return 0;
   }
 

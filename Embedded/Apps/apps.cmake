@@ -7,7 +7,9 @@ set(config_module_list
     Apps/TestApp
     Apps/cf_motors
     Apps/CalibrateIMU
+    Apps/raw_radio
 
     lib/Common
     lib/Components
     )
+    

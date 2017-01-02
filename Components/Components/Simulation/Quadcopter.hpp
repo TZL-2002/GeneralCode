@@ -75,28 +75,30 @@ class Quadcopter : public SimulationObject {
     _angVel = in;
   }
 
-  void GetEstimate(Vec3f &pos, Vec3f &vel, Rotationf &att, Vec3f &angVel) const {
+  void GetEstimate(Vec3f &pos, Vec3f &vel, Rotationf &att,
+                   Vec3f &angVel) const {
     _logic.GetEstimate(pos, vel, att, angVel);
   }
 
-  void AddUWBRadioTarget(uint8_t id, Vec3f pos){
+  void AddUWBRadioTarget(uint8_t id, Vec3f pos) {
     _logic.AddRangingTargetId(id, pos);
   }
 
-  void SetDesiredPosition(Vec3d pos){
+  void SetDesiredPosition(Vec3d pos) {
     _logic.SetDesiredPosition(Vec3f(pos));
   }
 
  private:
 
   //NOTE! You must add them in the order of the enum, above (FR>LE>RE>RI)
-  void AddMotor(Vec3d position, Vec3d spinDirection, double minSpeed,
+  void AddMotor(Vec3d position, Vec3d spinDirection,
+                Motor::PropellerHandedness handedness, double minSpeed,
                 double maxSpeed, double thrustFromSpeedSqr,
                 double torqueFromSpeedSqr, double timeConst, double inertia) {
     _motors.push_back(
-        Motor(_integrationTimer.GetMasterTimer(), position, spinDirection, minSpeed,
-              maxSpeed, thrustFromSpeedSqr, torqueFromSpeedSqr, timeConst,
-              inertia));
+        Motor(_integrationTimer.GetMasterTimer(), position, spinDirection,
+              handedness, minSpeed, maxSpeed, thrustFromSpeedSqr,
+              torqueFromSpeedSqr, timeConst, inertia));
   }
 
   Eigen::Matrix<double, 3, 3> _inertiaMatrix;

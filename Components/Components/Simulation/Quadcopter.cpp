@@ -22,25 +22,43 @@ Quadcopter::Quadcopter(BaseTimer* const masterTimer, double mass,
   _motorSpeedCommands[2] = 0;
   _motorSpeedCommands[3] = 0;
 
-  //motor constants:
+  // Create the motors
+  //NOTE: the order you add must match the IDs used by the motors app, i.e. the first motor
+  // must receive command [0], etc.
+  //For the crazyflie, we have:
+  //  motorID_FrRi = 0;
+  //  motorID_ReLe = 1;
+  //  motorID_FrLe = 2;
+  //  motorID_ReRi = 3;
+
   Vec3d const spinDir(0, 0, 1);
-  AddMotor(armLength / sqrt(2) * Vec3d(+1, -1, 0), +spinDir, motorMinSpeed,
-           motorMaxSpeed, propThrustFromSpeedSqr, propTorqueFromSpeedSqr,
-           motorTimeConst, motorInertia);
-  AddMotor(armLength / sqrt(2) * Vec3d(-1, -1, 0), -spinDir, motorMinSpeed,
-           motorMaxSpeed, propThrustFromSpeedSqr, propTorqueFromSpeedSqr,
-           motorTimeConst, motorInertia);
-  AddMotor(armLength / sqrt(2) * Vec3d(-1, +1, 0), +spinDir, motorMinSpeed,
-           motorMaxSpeed, propThrustFromSpeedSqr, propTorqueFromSpeedSqr,
-           motorTimeConst, motorInertia);
-  AddMotor(armLength / sqrt(2) * Vec3d(+1, +1, 0), -spinDir, motorMinSpeed,
-           motorMaxSpeed, propThrustFromSpeedSqr, propTorqueFromSpeedSqr,
-           motorTimeConst, motorInertia);
+  //FrRi
+  AddMotor(armLength / sqrt(2) * Vec3d(+1, -1, 0), +spinDir,
+           Motor::PROP_CLOCKWISE, motorMinSpeed, motorMaxSpeed,
+           propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
+           motorInertia);
+  //ReLe
+  AddMotor(armLength / sqrt(2) * Vec3d(-1, +1, 0), +spinDir,
+           Motor::PROP_CLOCKWISE, motorMinSpeed, motorMaxSpeed,
+           propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
+           motorInertia);
+  //FrLe
+  AddMotor(armLength / sqrt(2) * Vec3d(+1, +1, 0), -spinDir,
+           Motor::PROP_COUNTERCLOCKWISE, motorMinSpeed, motorMaxSpeed,
+           propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
+           motorInertia);
+  //ReRi
+  AddMotor(armLength / sqrt(2) * Vec3d(-1, -1, 0), -spinDir,
+           Motor::PROP_COUNTERCLOCKWISE, motorMinSpeed, motorMaxSpeed,
+           propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
+           motorInertia);
 
   //create the radio
   _radio.reset(new UWBRadio(masterTimer, id));
 
   _logic.Initialise();
+
+  _logic.SetGoAutonomous();
 }
 
 void Quadcopter::Run() {
