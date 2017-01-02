@@ -72,9 +72,9 @@ int pwm_value_from_speed(const float speed, float battV) {
     battV = MAX_BATT_V;
   }
 
-  float const k_1 = -110.27392864f     +   29.25958137f*battV;
-  float const k_2 =    0.30208677f     -   0.07345602f*battV;
-  float const k_3 =   -1.24559384e-05f +   1.53209239e-05f*battV;
+  float const k_1 = -86.19993685f     +   22.87189816f*battV;
+  float const k_2 =   0.30208677f     -   0.07345602f*battV;
+  float const k_3 =  -1.59346434e-05f +   1.53209239e-05f*battV;
 
   int outpwm = int(k_1 + (k_2 + k_3*speed)*speed);
 
