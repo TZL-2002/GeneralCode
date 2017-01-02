@@ -12,9 +12,9 @@ KalmanFilter6DOF::KalmanFilter6DOF(BaseTimer* const masterTimer)
   _initStdDevPos = 3.0f;  //[m]
   _initStdDevVel = 3.0f;  //[m/s]
   _initStdDevAtt_perpToGravity = 10.0f * float(M_PI) / 180.0f;  //[rad]
-  _initStdDevAtt_aboutGravity = 60.0f * float(M_PI) / 180.0f;  //[rad]
+  _initStdDevAtt_aboutGravity = 30.0f * float(M_PI) / 180.0f;  //[rad]
 
-  _measNoiseStdDevAccelerometer = 3;  //[m/s**2]
+  _measNoiseStdDevAccelerometer = 5;  //[m/s**2]
   _measNoiseStdDevRateGyro = 0.1f;  //[rad/s]
   _measNoiseStdDevRangeMeasurements = 0.5f;  //[m]
 
