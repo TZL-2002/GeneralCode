@@ -24,10 +24,12 @@ class QuadcopterMixer {
   void SetParameters(float armLength, float propellerThrustFromSpeedSqr,
                      float propellerTorqueFromThrust, int prop0SpinDir,
                      uint8_t motorID_FrRi, uint8_t motorID_ReRi,
-                     uint8_t motorID_ReLe, uint8_t motorID_FrLe) {
+                     uint8_t motorID_ReLe, uint8_t motorID_FrLe,
+                     float maxThrustVal) {
     _d = armLength / sqrtf(2.0f);
     _kt = prop0SpinDir * propellerTorqueFromThrust;
     _kf = propellerThrustFromSpeedSqr;
+    _maxThrust = maxThrustVal;
 
     _motorID[0] = motorID_FrRi;
     _motorID[1] = motorID_ReRi;
@@ -44,10 +46,13 @@ class QuadcopterMixer {
 
   void GetMotorForces(const float totF, const Vec3f t, float f[4]) {
 
-    f[_motorID[0]] = (-t.x / _d - t.y / _d - t.z / _kt + totF) / 4.0f;
-    f[_motorID[1]] = (-t.x / _d + t.y / _d + t.z / _kt + totF) / 4.0f;
-    f[_motorID[2]] = (+t.x / _d + t.y / _d - t.z / _kt + totF) / 4.0f;
-    f[_motorID[3]] = (+t.x / _d - t.y / _d + t.z / _kt + totF) / 4.0f;
+    //saturate the thrust, if needed
+    float desF = totF>_maxThrust?_maxThrust:totF;
+
+    f[_motorID[0]] = (-t.x / _d - t.y / _d - t.z / _kt + desF) / 4.0f;
+    f[_motorID[1]] = (-t.x / _d + t.y / _d + t.z / _kt + desF) / 4.0f;
+    f[_motorID[2]] = (+t.x / _d + t.y / _d - t.z / _kt + desF) / 4.0f;
+    f[_motorID[3]] = (+t.x / _d - t.y / _d + t.z / _kt + desF) / 4.0f;
 
     //todo: smart saturation?
     return;
@@ -64,6 +69,7 @@ class QuadcopterMixer {
   float _d;  //distance from COM to propeller centre, in each component (=armlength/sqrt(2))
   float _kt;  //prop torque constant, [N.m/N]
   float _kf;  //prop force constant, [N/(rad/s)**2]
+  float _maxThrust; // a saturation on the thrust we produce, to ensure we have something left for attitude control.
 
   /*Forces are assumed to be assigned as follows:
    *       x

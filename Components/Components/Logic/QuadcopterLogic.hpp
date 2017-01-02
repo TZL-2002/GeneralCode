@@ -40,6 +40,7 @@ class QuadcopterLogic {
 
   void SetUWBMeasurement(float const range, uint8_t const responderId) {
     //TODO, nicer logic here
+    _timeSinceLastUwb.Reset();
     _uwbRangeMeas.isNew = true;
     _uwbRangeMeas.targetId = responderId;
     _uwbRangeMeas.range = range;
@@ -49,6 +50,7 @@ class QuadcopterLogic {
     _radioMessage.isNew = true;
     _radioMessage.count++;
     _radioMessage.msg = msg;
+    _timeSinceLastRadioMessage.Reset();
   }
 
   void SetGyroCalibration(bool flag) {
@@ -83,6 +85,7 @@ class QuadcopterLogic {
     FS_IDLE,
     FS_FULLY_AUTONOMOUS,
     FS_PANIC,  //sink, motors always remain off
+    FS_KILLED,  //sink, motors always remain off
     FS_JOYSTICK_ATT_CONTROL,
   };
 
@@ -141,6 +144,7 @@ class QuadcopterLogic {
       case FS_UNINITIALIZED:
       case FS_IDLE:
       case FS_PANIC:
+      case FS_KILLED:
         return false;
       default:
         return true;
@@ -178,6 +182,7 @@ class QuadcopterLogic {
     float voltage;
     float current;
   } _battMeas;
+  Timer _timeSinceLastGoodBattery;
 
   struct Vec3fMeas {
     bool isNew;

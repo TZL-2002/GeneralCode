@@ -5,6 +5,7 @@ using namespace Onboard;
 QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
     : _timer(timer),
       _kf(timer),
+      _timeSinceLastGoodBattery(timer),
       _timeSinceLastUwb(timer),
       _timeSinceLastRadioMessage(timer) {
   for (int i = 0; i < 4; i++) {
@@ -54,10 +55,10 @@ void QuadcopterLogic::Initialise() {
   const float posControl_natFreq = 2.0f;
   const float posControl_damping = 0.7f;
 
-  const float angVelControl_timeConst_xy = 0.150f;  //60ms,80ms -> oscillates & unstable; 120ms -> oscillates, but stable; 150ms works well
-  const float angVelControl_timeConst_z = 0.300f;  //TODO??
+  const float angVelControl_timeConst_xy = 0.120f;  //60ms,80ms -> oscillates & unstable; 120ms -> oscillates, but stable; 150ms works well
+  const float attControl_timeConst_xy = 0.300f;
 
-  const float attControl_timeConst_xy = 2 * angVelControl_timeConst_xy;
+  const float angVelControl_timeConst_z = 0.300f;  //TODO??
   const float attControl_timeConst_z = 2 * angVelControl_timeConst_z;
 
   //physical constants:
@@ -66,9 +67,11 @@ void QuadcopterLogic::Initialise() {
   const float angVelControl_inertia_zz = 58e-6f;  //CF
 
   const float quadArmLength = 46e-3f;  //CF [m]
-  const float propellerThrustFromSpeedSqr = float(2.42e-8);  //6.8181e-8f;  //[N/(rad/s)**2]
+  const float propellerThrustFromSpeedSqr = float(3.58e-8f);  //6.8181e-8f;  //[N/(rad/s)**2]
   const float propellerTorqueFromThrust = 0.006;  //0.005964f;  //[N.m/N]
   const int prop0SpinDir = 1;  //prop zero spins upwards
+
+  const float maxThrustValue = 1.5f*_mass*9.81f;
 
   //assign the crazyflie motors (map from PWM ID to the motor location)
   uint8_t motorID_FrRi = 0;
@@ -83,7 +86,7 @@ void QuadcopterLogic::Initialise() {
                             angVelControl_inertia_zz);
   _mixer.SetParameters(quadArmLength, propellerThrustFromSpeedSqr,
                        propellerTorqueFromThrust, prop0SpinDir, motorID_FrRi,
-                       motorID_ReRi, motorID_ReLe, motorID_FrLe);
+                       motorID_ReRi, motorID_ReLe, motorID_FrLe, maxThrustValue);
 
   _timer.Reset();
 
@@ -105,6 +108,10 @@ void QuadcopterLogic::Run() {
   //use the battery measurement data, if relevant
   //TODO
   _battMeas.isNew = false;
+  float const LOW_BATT_THRESHOLD = 3.2f;
+  if(_battMeas.voltage > LOW_BATT_THRESHOLD){
+    _timeSinceLastGoodBattery.Reset();
+  }
 
   //////////////////////////////////////////////////////////
   //update the estimator
@@ -124,7 +131,6 @@ void QuadcopterLogic::Run() {
   if (_uwbRangeMeas.isNew) {
     _uwbRangeMeas.isNew = false;
     _uwbRangeMeas.count++;
-    _timeSinceLastUwb.Reset();
     //@Saman: you could now pass this range to a localizer, or estimator, for example.
 
     //set up next ranging:
@@ -144,12 +150,15 @@ void QuadcopterLogic::Run() {
 
   if (_radioMessage.msg.type == RadioTypes::emergencyKillAll) {
     //always obey this command
-    _state = FS_PANIC;
+    _state = FS_KILLED;
   } else if (_radioMessage.msg.targetId == _myId) {
     //message is for us
-    if (_state != FS_PANIC) {
+    if ((_state != FS_PANIC) && (_state != FS_KILLED)) {
       //we're allowed to listen.
       switch (_radioMessage.msg.type) {
+        case RadioTypes::positionCommand:
+          _state = FS_FULLY_AUTONOMOUS;
+          break;
         case RadioTypes::remoteControlAttitude:
           _state = FS_JOYSTICK_ATT_CONTROL;
           break;
@@ -167,17 +176,6 @@ void QuadcopterLogic::Run() {
   //Safety checks:
   //TODO: check whether we're getting radio updates
 
-  int unsafeReason = 0;
-  if (estPos.z < -2.0f) {
-    unsafeReason = 1;
-  }
-
-  const unsigned NO_UWB_PANIC_TIMEOUT_us = 1500 * 1000;
-  if ((_timeSinceLastUwb.GetMicroSeconds() > NO_UWB_PANIC_TIMEOUT_us)
-      && (FS_FULLY_AUTONOMOUS == _state)) {
-    unsafeReason = 2;
-  }
-
   bool motorsAreRunning = false;
   for (int i = 0; i < 4; i++) {
     if (_desMotorSpeeds[i] > 0) {
@@ -185,10 +183,38 @@ void QuadcopterLogic::Run() {
     }
   }
 
+  int unsafeReason = 0;
   if (motorsAreRunning) {
+    if (estPos.z < -2.0f) {
+      unsafeReason = 1;
+    }
+
+    const unsigned NO_UWB_PANIC_TIMEOUT_us = 1500 * 1000;
+    const unsigned NO_RADIO_CMD_PANIC_TIMEOUT_us = 1500 * 1000;
+    if ((_timeSinceLastUwb.GetMicroSeconds() > NO_UWB_PANIC_TIMEOUT_us)
+        && (FS_FULLY_AUTONOMOUS == _state)) {
+      unsafeReason = 2;
+    }
+
     if ((estAtt * Vec3f(0, 0, 1)).z < 0) {
       //pointing downwards
       unsafeReason = 3;
+    }
+
+    if ((estAtt * Vec3f(0, 0, 1)).z < 0) {
+      //pointing downwards
+      unsafeReason = 3;
+    }
+
+    if (_timeSinceLastRadioMessage.GetMicroSeconds() > NO_RADIO_CMD_PANIC_TIMEOUT_us){
+      //Lost the radio connection
+      unsafeReason = 4;
+    }
+
+    unsigned const LOW_BATT_TIMEOUT = 200*1000;
+    if(_timeSinceLastGoodBattery.GetMicroSeconds() > LOW_BATT_TIMEOUT){
+      //Battery too low
+      unsafeReason = 5;
     }
   }
   //TODO: More state safety checks
@@ -227,6 +253,7 @@ void QuadcopterLogic::Run() {
 
     default:
     case FS_PANIC:
+    case FS_KILLED:
       break;
 
   }
@@ -243,13 +270,25 @@ void QuadcopterLogic::RunControllerFullyAutonomous() {
   Rotationf const estAtt = _kf.GetAttitude();
   Vec3f const estAngVel = _kf.GetAngularVelocity();
 
+  //read the radio:
+  float const RADIO_POS_MSG_SCALE = 5.0f;
+  for (int i = 0; i < 3; i++) {
+    _desPos[i] = _radioMessage.msg.floats[i] * RADIO_POS_MSG_SCALE;
+  }
+
   //Run the controller
   Vec3f const desAcc = _posCtrl.GetDesAcceleration(estPos, estVel, _desPos);
 
   Vec3f const desProperAcc = desAcc + Vec3f(0, 0, 9.81f);
   //Compute total thrust, thrust direction:
-  const float totalNormThrust = desProperAcc.GetNorm2();
-  Vec3f const desThrustDir = desProperAcc / totalNormThrust;
+  float const normDesProperAcc = desProperAcc.GetNorm2();
+  Vec3f const desThrustDir = desProperAcc / normDesProperAcc;
+
+  //this ensures that we always produce the required z-acceleration (up to some maximum)
+  float const MIN_THRUST_CORR_FAC = 1.00f;
+  float const thrustCorrFactor = (estAtt*Vec3f(0,0,1)).z;
+  float const thrustCorrFactorSaturated  = thrustCorrFactor<MIN_THRUST_CORR_FAC?MIN_THRUST_CORR_FAC:thrustCorrFactor;
+  const float totalNormThrust = normDesProperAcc/thrustCorrFactorSaturated;
 
   //Construct the attitude that would match this desired thrust direction
   Rotationf desAtt;
@@ -290,7 +329,7 @@ void QuadcopterLogic::RunControllerJoystickAttitudeControl() {
   Vec3f const estAngVel = _kf.GetAngularVelocity();
 
   float const JS_THRUST_SCALE = 1.5f * 9.81f;
-  float const JS_LATERAL_ACC_SCALE = 0.5f;
+  float const JS_LATERAL_ACC_SCALE = 1.5f;
 
   float const jsThrustCmd = _radioMessage.msg.floats[0];
   if (jsThrustCmd < 0) {
@@ -372,6 +411,9 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
       break;
     case FS_IDLE:
       printf("FS_IDLE");
+      break;
+    case FS_KILLED:
+      printf("FS_KILLED");
       break;
     case FS_PANIC:
       printf("FS_PANIC");
