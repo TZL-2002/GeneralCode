@@ -106,9 +106,8 @@ void QuadcopterLogic::Run() {
 
   //////////////////////////////////////////////////////////
   //use the battery measurement data, if relevant
-  //TODO
   _battMeas.isNew = false;
-  float const LOW_BATT_THRESHOLD = 3.2f;
+  float const LOW_BATT_THRESHOLD = 3.2f; //[V] TODO: this should be a parameter
   if(_battMeas.voltage > LOW_BATT_THRESHOLD){
     _timeSinceLastGoodBattery.Reset();
   }
