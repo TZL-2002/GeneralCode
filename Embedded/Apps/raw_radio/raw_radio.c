@@ -52,6 +52,14 @@
 
 __EXPORT int raw_radio_main(int argc, char *argv[]);
 
+unsigned numPackets = 0;
+
+float decode_js_value(uint8_t const c);
+
+float decode_js_value(uint8_t const c){
+	return (c-128)/128.0f;
+}
+
 int raw_radio_main(int argc, char *argv[])
 {
 	PX4_INFO("I'm Alive!");
@@ -64,7 +72,6 @@ int raw_radio_main(int argc, char *argv[])
 	px4_pollfd_struct_t fds[] = {
 		{ .fd = radio_received_fd,   .events = POLLIN },
 	};
-
 
 	/* advertise radio_received_data topic */
 	struct radio_send_s radio_send;
@@ -108,17 +115,21 @@ int raw_radio_main(int argc, char *argv[])
 						str[j] = raw.data[j];
 					}
 				}
-				PX4_INFO("%s", str);
 
 				// Publish to radio_received uORB topic
 				memcpy(radio_send.data, str, sizeof(radio_send.data));
 				PX4_INFO("%s", radio_send.data);
 				orb_publish(ORB_ID(radio_send), radio_send_pub, &radio_send);
-			}
 
-			/* there could be more file descriptors here, in the form like:
-			 * if (fds[1..n].revents & POLLIN) {}
-			 */
+
+				// PX4_INFO("%s\n", str);
+				numPackets++;
+				printf("Num packets = %d, ", (int)(numPackets));
+				for (int j = 0; j < sizeof(raw.data); j++) {
+					printf("%.3f,", (double) (decode_js_value(raw.data[j])));
+				}
+				printf("\n");
+			}
 		}
 	}
 

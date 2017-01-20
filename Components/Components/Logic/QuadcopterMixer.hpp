@@ -15,28 +15,53 @@ class QuadcopterMixer {
       : _d(0),
         _kt(0),
         _kf(0) {
-    //nothing here
+    _motorID[0] = 0;
+    _motorID[1] = 1;
+    _motorID[2] = 2;
+    _motorID[3] = 3;
   }
 
   void SetParameters(float armLength, float propellerThrustFromSpeedSqr,
-                     float propellerTorqueFromThrust, int prop0SpinDir) {
+                     float propellerTorqueFromThrust, int prop0SpinDir,
+                     uint8_t motorID_FrRi, uint8_t motorID_ReRi,
+                     uint8_t motorID_ReLe, uint8_t motorID_FrLe,
+                     float maxThrustVal) {
     _d = armLength / sqrtf(2.0f);
     _kt = prop0SpinDir * propellerTorqueFromThrust;
     _kf = propellerThrustFromSpeedSqr;
+    _maxThrust = maxThrustVal;
+
+    _motorID[0] = motorID_FrRi;
+    _motorID[1] = motorID_ReRi;
+    _motorID[2] = motorID_ReLe;
+    _motorID[3] = motorID_FrLe;
+
+    //verify id map is OK
+    for (int i = 0; i < 4; i++) {
+      if (_motorID[i] >= 4) {
+        _motorID[i] = 0;  //todo, would be nice to have a cleaner error message here.
+      }
+    }
   }
 
   void GetMotorForces(const float totF, const Vec3f t, float f[4]) {
 
-    f[0] = (-t.x / _d - t.y / _d - t.z / _kt + totF) / 4.0f;
-    f[1] = (-t.x / _d + t.y / _d + t.z / _kt + totF) / 4.0f;
-    f[2] = (+t.x / _d + t.y / _d - t.z / _kt + totF) / 4.0f;
-    f[3] = (+t.x / _d - t.y / _d + t.z / _kt + totF) / 4.0f;
+    //saturate the thrust, if needed
+    float desF = totF>_maxThrust?_maxThrust:totF;
+
+    f[_motorID[0]] = (-t.x / _d - t.y / _d - t.z / _kt + desF) / 4.0f;
+    f[_motorID[1]] = (-t.x / _d + t.y / _d + t.z / _kt + desF) / 4.0f;
+    f[_motorID[2]] = (+t.x / _d + t.y / _d - t.z / _kt + desF) / 4.0f;
+    f[_motorID[3]] = (+t.x / _d - t.y / _d + t.z / _kt + desF) / 4.0f;
 
     //todo: smart saturation?
     return;
   }
 
   float PropellerSpeedFromThrust(float thrust) const {
+    if (thrust <= 0) {
+      return 0;
+    }
     return sqrtf(thrust / _kf);
   }
 
@@ -44,6 +69,18 @@ class QuadcopterMixer {
   float _d;  //distance from COM to propeller centre, in each component (=armlength/sqrt(2))
   float _kt;  //prop torque constant, [N.m/N]
   float _kf;  //prop force constant, [N/(rad/s)**2]
+  float _maxThrust; // a saturation on the thrust we produce, to ensure we have something left for attitude control.
+
+  /*Forces are assumed to be assigned as follows:
+   *       x
+   *       ^
+   *  f[3] |  f[0]
+   *       |
+   * y<----+-----
+   *       |
+   *  f[2] |  f[1]
+   */
+  uint8_t _motorID[4];  //motor assignment:
 };
 
 }

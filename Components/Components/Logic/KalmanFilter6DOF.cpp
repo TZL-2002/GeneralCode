@@ -5,24 +5,25 @@ using namespace Onboard;
 KalmanFilter6DOF::KalmanFilter6DOF(BaseTimer* const masterTimer)
     : _estimateTimer(masterTimer),
       _lastGoodMeasUpdate(masterTimer),
-      _initialized(false) {
+      _IMUInitialized(false),
+      _UWBInitialized(false) {
 
   //TODO: Sensible numbers here!
   _initStdDevPos = 3.0f;  //[m]
   _initStdDevVel = 3.0f;  //[m/s]
   _initStdDevAtt_perpToGravity = 10.0f * float(M_PI) / 180.0f;  //[rad]
-  _initStdDevAtt_aboutGravity = 180.0f * float(M_PI) / 180.0f;  //[rad]
+  _initStdDevAtt_aboutGravity = 30.0f * float(M_PI) / 180.0f;  //[rad]
 
-  _measNoiseStdDevAccelerometer = 3;//[m/s**2]
-  _measNoiseStdDevRateGyro = 0.1f;//[rad/s]
-  _measNoiseStdDevRangeMeasurements = 0.5f;//[m]
+  _measNoiseStdDevAccelerometer = 5;  //[m/s**2]
+  _measNoiseStdDevRateGyro = 0.1f;  //[rad/s]
+  _measNoiseStdDevRangeMeasurements = 0.5f;  //[m]
 
   _outlierDetectionStatisticalDist = 3.0f;
   _numMeasRejected = 0;
 }
 
 void KalmanFilter6DOF::Reset() {
-  _initialized = true;
+  _IMUInitialized = _UWBInitialized = false;
   _pos = Vec3f(0, 0, 0);
   _vel = Vec3f(0, 0, 0);
   _att = Rotationf::Identity();
@@ -58,15 +59,60 @@ void KalmanFilter6DOF::Reset() {
 }
 
 void KalmanFilter6DOF::Predict(Vec3f const measGyro, Vec3f const measAcc) {
-  if (!_initialized) {
+  if (!_IMUInitialized) {
     Reset();
-    _angVel = measGyro;
+    _IMUInitialized = true;
+    _estimateTimer.Reset();
+
+    /*Assume we're measuring gravity; construct a consistent initial attitude:
+     *
+     * TODO: note, this does not correctly initialise the attitude covariance
+     * necessarily: we want large uncertainty about gravity
+     */
+    Vec3f const expAccelerometer = _att.Inverse() * Vec3f(0, 0, 1);
+    Vec3f const accUnitVec = measAcc.GetUnitVector();
+
+    float const cosAngleError = expAccelerometer.Dot(accUnitVec);
+    float const MIN_ERROR = cosf(0.1f * float(M_PI) / 180.0f);  //0.1 degrees
+    if (cosAngleError > MIN_ERROR) {
+      return;
+    }
+
+    Vec3f const rotAx = (accUnitVec.Cross(expAccelerometer)).GetUnitVector();
+    float const angle = acosf(cosAngleError);
+
+    _att = _att * Rotationf::FromAxisAngle(rotAx, angle);
+
     return;
   }
 
   //time since last run:
   float const dt = _estimateTimer.GetSeconds<float>();
   _estimateTimer.Reset();
+
+  if (!_UWBInitialized) {
+    _angVel = measGyro;
+
+    //do a low-pass ("complementary") estimate of attitude, using gyro & accelerometer
+    Rotationf newAtt = _att * Rotationf::FromRotationVector(measGyro * dt);
+    _att = newAtt;
+
+    Vec3f const expAccelerometer = _att.Inverse() * Vec3f(0, 0, 1);
+    Vec3f const accUnitVec = measAcc.GetUnitVector();
+
+    float const cosAngleError = expAccelerometer.Dot(accUnitVec);
+    float const MIN_ERROR = cosf(0.1f * float(M_PI) / 180.0f);  //0.1 degrees
+    if (cosAngleError > MIN_ERROR) {
+      return;
+    }
+    Vec3f const rotAx = (accUnitVec.Cross(expAccelerometer)).GetUnitVector();
+
+    float const TIME_CONST_ATT_CORR = 1.0f;  //[s]
+    float const corrAngle = (dt / TIME_CONST_ATT_CORR) * acosf(cosAngleError);
+    _att = _att * Rotationf::FromAxisAngle(rotAx, corrAngle);
+
+    return;
+  }
 
   //mean prediction: //we're assuming that dt**2 ~= 0
   Vec3f const pos(_pos);
@@ -82,7 +128,7 @@ void KalmanFilter6DOF::Predict(Vec3f const measGyro, Vec3f const measAcc) {
 
   float rotMat[9];
   att.Inverse().GetRotationMatrix(rotMat);
-  SquareMatrix<NUM_STATES> f = ZeroMatrix<NUM_STATES,NUM_STATES>();
+  SquareMatrix<NUM_STATES> f = ZeroMatrix<NUM_STATES, NUM_STATES>();
 
   //del(d(pos))/del(pos) = I
   f(I_POS + 0, I_POS + 0) = 1;
@@ -158,6 +204,16 @@ void KalmanFilter6DOF::Predict(Vec3f const measGyro, Vec3f const measAcc) {
 
 void KalmanFilter6DOF::UpdateWithRangeMeasurement(Vec3f const targetPosition,
                                                   float const range) {
+  if (!_IMUInitialized) {
+    return;
+  }
+
+  //Test for NaN in range:
+  if (range != range) {
+    return;
+  }
+
+  _UWBInitialized = true;
 
   float const expectedRange = (_pos - targetPosition).GetNorm2();
   Vec3f const targetDirection = (_pos - targetPosition) / expectedRange;
@@ -177,7 +233,8 @@ void KalmanFilter6DOF::UpdateWithRangeMeasurement(Vec3f const targetPosition,
   //can now do a Mahalanobis outlier detection:
   float const measDistSqr = (range - expectedRange) * (range - expectedRange)
       / innovationCov;  //scalar is easy
-  if (measDistSqr > _outlierDetectionStatisticalDist*_outlierDetectionStatisticalDist) {
+  if (measDistSqr
+      > _outlierDetectionStatisticalDist * _outlierDetectionStatisticalDist) {
     //Reject this as an outlier
     _numMeasRejected++;
     return;

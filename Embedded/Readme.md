@@ -39,11 +39,3 @@ You can now compile & upload the embedded code for the Crazyflie:
    * Type `make crazyflie_default upload` to upload the firmware.
    * When prompted to plug in device, plug in CF2: the green LED should start blinking indicating bootloader mode. Then the red LED should turn on indicating that the flashing process has started.
 
-### IMPORTANT NOTE
-
-NB: The first time you build the project, the GeneralCode things are not included. This is due to a bug, to be fixed (TODO, FIXME). 
-The workaround is as follows:
-
-  * On a clean repo, run "make crazyflie_default": this should build without errors.
-  * Next, open "Embedded/Apps/apps.cmake", and add a space (or empty line), and run "make crazyflie_default" again. Should now work. 
-  * For future builds, you don't need to repeat these steps (unless you do a clean). If you can't find the apps after flashing a vehicle, you'll have to modify the makefile again.
