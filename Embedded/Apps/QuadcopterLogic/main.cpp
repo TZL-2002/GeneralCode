@@ -26,7 +26,7 @@
 #include <uORB/topics/ranging_report.h>
 #include <uORB/topics/actuator_direct.h>
 #include <uORB/topics/ranging_request.h>
-#include <uORB/topics/raw_radio.h>
+#include <uORB/topics/radio_received.h>
 
 #include "Common/Time/HardwareTimer.hpp"
 #include "Components/Logic/QuadcopterLogic.hpp"
@@ -71,7 +71,7 @@ static int orb_sub_battery = 0;
 static int orb_sub_imuAccel = 0;
 static int orb_sub_imuGyro = 0;
 static int orb_sub_rangingReport = 0;
-static int orb_sub_rawRadio = 0;
+static int orb_sub_radioReceived = 0;
 
 static volatile unsigned numCmdsSent = 0;
 
@@ -104,8 +104,8 @@ int logicThread(int argc, char *argv[]) {
     orb_sub_rangingReport = orb_subscribe(ORB_ID(ranging_report));
   }
 
-  if (!orb_sub_rawRadio) {
-    orb_sub_rawRadio = orb_subscribe(ORB_ID(raw_radio));
+  if (!orb_sub_radioReceived) {
+    orb_sub_radioReceived = orb_subscribe(ORB_ID(radio_received));
   }
 
   static struct hrt_call ol_tick_call;
@@ -229,11 +229,11 @@ int logicThread(int argc, char *argv[]) {
     }
 
     updated = false;
-    orb_check(orb_sub_rawRadio, &updated);
+    orb_check(orb_sub_radioReceived, &updated);
     if (updated) {
-      struct raw_radio_s raw;
+      struct radio_received_s raw;
       memset(&raw, 0, sizeof(raw));
-      orb_copy(ORB_ID(raw_radio), orb_sub_rawRadio, &raw);
+      orb_copy(ORB_ID(radio_received), orb_sub_radioReceived, &raw);
 
       logic.SetRadioMessage(RadioTypes::RadioMessageDecoded(raw.data));
     }
