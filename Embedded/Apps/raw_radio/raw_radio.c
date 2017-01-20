@@ -47,7 +47,8 @@
 #include <string.h>
 
 #include <uORB/uORB.h>
-#include <uORB/topics/raw_radio.h>
+#include <uORB/topics/radio_received.h>
+#include <uORB/topics/radio_send.h>
 
 __EXPORT int raw_radio_main(int argc, char *argv[]);
 
@@ -55,18 +56,21 @@ int raw_radio_main(int argc, char *argv[])
 {
 	PX4_INFO("I'm Alive!");
 
-	/* subscribe to raw_radio topic */
-	int raw_radio_fd = orb_subscribe(ORB_ID(raw_radio));
+	/* subscribe to radio_received topic */
+	int radio_received_fd = orb_subscribe(ORB_ID(radio_received));
 	/* limit the update rate to 5 Hz */
-	orb_set_interval(raw_radio_fd, 200);
+	orb_set_interval(radio_received_fd, 200);
 
-	/* one could wait for multiple topics with this technique, just using one here */
 	px4_pollfd_struct_t fds[] = {
-		{ .fd = raw_radio_fd,   .events = POLLIN },
-		/* there could be more file descriptors here, in the form like:
-		 * { .fd = other_sub_fd,   .events = POLLIN },
-		 */
+		{ .fd = radio_received_fd,   .events = POLLIN },
 	};
+
+
+	/* advertise radio_received_data topic */
+	struct radio_send_s radio_send;
+	memset(&radio_send, 0, sizeof(radio_send));
+	orb_advert_t radio_send_pub = orb_advertise(ORB_ID(radio_send), &radio_send);
+
 
 	int error_counter = 0;
 
@@ -93,10 +97,10 @@ int raw_radio_main(int argc, char *argv[])
 
 			if (fds[0].revents & POLLIN) {
 				/* obtained data for the first file descriptor */
-				struct raw_radio_s raw;
+				struct radio_received_s raw;
 				memset(&raw, 0, sizeof(raw));
 				/* copy sensors raw data into local buffer */
-				orb_copy(ORB_ID(raw_radio), raw_radio_fd, &raw);
+				orb_copy(ORB_ID(radio_received), radio_received_fd, &raw);
 				char str[32];
 				memset(&str, 0, sizeof(str));
 				for (int j = 0; j < sizeof(raw.data); j++) {
@@ -104,7 +108,12 @@ int raw_radio_main(int argc, char *argv[])
 						str[j] = raw.data[j];
 					}
 				}
-				PX4_INFO("%s\n", str);
+				PX4_INFO("%s", str);
+
+				// Publish to radio_received uORB topic
+				memcpy(radio_send.data, str, sizeof(radio_send.data));
+				PX4_INFO("%s", radio_send.data);
+				orb_publish(ORB_ID(radio_send), radio_send_pub, &radio_send);
 			}
 
 			/* there could be more file descriptors here, in the form like:
