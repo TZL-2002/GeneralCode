@@ -44,7 +44,7 @@ sudo apt-get install python-pygame
 #### OS X
 Follow the directions here: http://pygame.org/wiki/macintosh
 
-<br>
+
 ## Usage
 To use the app, follow the below steps:
 
@@ -56,7 +56,13 @@ cd cfbridge
 make build
 ```
 
-* CD back into the RadioComms directory and start the python client:
+* CD back into the RadioComms directory and start the cfbridge in the background.
+
+```bash
+./cfbridge/build/bridge &
+```
+
+* Now start the python client.
 
 ```bash
 python js_to_radio.py

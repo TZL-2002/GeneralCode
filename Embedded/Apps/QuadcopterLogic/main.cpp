@@ -27,9 +27,11 @@
 #include <uORB/topics/actuator_direct.h>
 #include <uORB/topics/ranging_request.h>
 #include <uORB/topics/radio_received.h>
+#include <uORB/topics/radio_send.h>
 
 #include "Common/Time/HardwareTimer.hpp"
 #include "Components/Logic/QuadcopterLogic.hpp"
+#include "Components/Logic/TelemetryPacket.hpp"
 
 static volatile bool thread_running = false; /**< Daemon status flag */
 static int daemon_task; /**< Handle of daemon task / thread */
@@ -183,6 +185,12 @@ int logicThread(int argc, char *argv[]) {
   ranging_report_s rangingReport;
   bool updated;
 
+  // Telemetry
+  telemetry_packet_t *tel;
+  uint8_t tel_packet_id = 0;
+  struct radio_send_s radio_send;
+  orb_advert_t radio_send_pub = orb_advertise(ORB_ID(radio_send), &radio_send);
+
   const unsigned GYRO_CALIB_TIME_us = 1 * 1000 * 1000;  //[us]
   Timer gyroCalibTimer(&hwtimer);
 
@@ -251,6 +259,12 @@ int logicThread(int argc, char *argv[]) {
 
     rangingRequest.desiredResponderId = logic.GetNextUWBRangingTarget();
 
+    // Telemetry
+    tel = logic.GetTelemetryPacket();
+    tel->ID = tel_packet_id;
+    memset(radio_send.data, 0, sizeof(radio_send.data));
+    memcpy(radio_send.data, tel, sizeof(telemetry_packet_t));
+
     //do the uORB stuff
     bool orbErr = false;
     orbErr |= orb_publish(ORB_ID(actuator_direct), orb_pub_actuatorCmds,
@@ -259,6 +273,13 @@ int logicThread(int argc, char *argv[]) {
 
     orbErr |= orb_publish(ORB_ID(ranging_request), orb_pub_rangingRequest,
                           &rangingRequest);
+
+    // Telemetry
+    orbErr |= orb_publish(ORB_ID(radio_send), radio_send_pub, 
+                          &radio_send);
+    tel_packet_id++;
+
+
     if (orbErr) {
       thread_running = false;
       printf("Error publishing to uorb!\n");

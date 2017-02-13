@@ -71,7 +71,7 @@ def js_to_radio():
         packet += encode_js_to_char(t) + encode_js_to_char(y) + encode_js_to_char(p) + encode_js_to_char(r)
 
         print('Packet = <'+packet+'>')
-        sock.sendto(packet, (UDP_IP, UDP_PORT))
+        sock.sendto(packet.encode('UTF-8'), (UDP_IP, UDP_PORT))
 #         sock.sendto(str(r).encode('UTF-8'), (UDP_IP, UDP_PORT))
         time.sleep(1.0/UPDATE_FREQUENCY_HZ)
 

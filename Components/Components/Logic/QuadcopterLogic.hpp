@@ -7,6 +7,7 @@
 #include "Components/Logic/QuadcopterAngularVelocityController.hpp"
 #include "Components/Logic/QuadcopterMixer.hpp"
 #include "Components/Logic/KalmanFilter6DOF.hpp"
+#include "Components/Logic/TelemetryPacket.hpp"
 
 #include "RadioTypes.hpp"
 
@@ -109,6 +110,8 @@ class QuadcopterLogic {
     return _rangingTargetIds[_nextRangingTargetIdx];
 
   }
+
+  telemetry_packet_t* GetTelemetryPacket();
 
   void PrintStatus() const;
 
@@ -230,6 +233,8 @@ class QuadcopterLogic {
   int _firstPanicReason;
 
   uint8_t _myId;//each vehicle should have a unique identifier.
+
+  telemetry_packet_t _telemetryPacket; // telemetry packet
 };
 
 }  // namespace Onboard
