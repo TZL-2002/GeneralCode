@@ -186,8 +186,8 @@ int logicThread(int argc, char *argv[]) {
   bool updated;
 
   // Telemetry
-  telemetry_packet_t *tel;
-  uint8_t tel_packet_id = 0;
+  telemetry_packet_t p1 = {}, p2 = {};
+  telemetry_packet_t *telPacket1 = &p1, *telPacket2 = &p2;
   struct radio_send_s radio_send;
   orb_advert_t radio_send_pub = orb_advertise(ORB_ID(radio_send), &radio_send);
 
@@ -260,10 +260,13 @@ int logicThread(int argc, char *argv[]) {
     rangingRequest.desiredResponderId = logic.GetNextUWBRangingTarget();
 
     // Telemetry
-    tel = logic.GetTelemetryPacket();
-    tel->ID = tel_packet_id;
-    memset(radio_send.data, 0, sizeof(radio_send.data));
-    memcpy(radio_send.data, tel, sizeof(telemetry_packet_t));
+    logic.GetTelemetryPacket(telPacket1, telPacket2);
+
+    radio_send.numPackets = 2;
+    memset(radio_send.data1, 0, sizeof(radio_send.data1));
+    memcpy(radio_send.data1, telPacket1, sizeof(telemetry_packet_t));
+    memset(radio_send.data2, 0, sizeof(radio_send.data2));
+    memcpy(radio_send.data2, telPacket2, sizeof(telemetry_packet_t));
 
     //do the uORB stuff
     bool orbErr = false;
@@ -277,7 +280,6 @@ int logicThread(int argc, char *argv[]) {
     // Telemetry
     orbErr |= orb_publish(ORB_ID(radio_send), radio_send_pub, 
                           &radio_send);
-    tel_packet_id++;
 
 
     if (orbErr) {

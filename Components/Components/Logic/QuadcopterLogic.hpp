@@ -111,7 +111,7 @@ class QuadcopterLogic {
 
   }
 
-  telemetry_packet_t* GetTelemetryPacket();
+  void GetTelemetryPacket(telemetry_packet_t* telPacket1, telemetry_packet_t* telPacket2);
 
   void PrintStatus() const;
 
@@ -235,6 +235,7 @@ class QuadcopterLogic {
   uint8_t _myId;//each vehicle should have a unique identifier.
 
   telemetry_packet_t _telemetryPacket; // telemetry packet
+  uint8_t _telPacketId;
 };
 
 }  // namespace Onboard

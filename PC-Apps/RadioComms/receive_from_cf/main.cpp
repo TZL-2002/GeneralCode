@@ -52,19 +52,22 @@ int main(int argc, char *argv[]) {
         telemetry_packet_t *tel = (telemetry_packet_t *) buffer;
 
         printf("Bytes received: %d\n", bytes_received);
-        printf("DEBUG %u\n", tel->velocity[2]);
         original_data_t orig = decode_packet(tel);
 
         printf("ID: %d\n", orig.ID);
-        printf("\tAccelerometer:\n");
-        printf("\t\tacc   = (%.3f, %.3f, %.3f)m/s**2\n", orig.accel[0], orig.accel[1], orig.accel[2]);
-        printf("\tRate gyro:\n");
-        printf("\t\tgyro  = (%.3f, %.3f, %.3f)rad/s\n", orig.gyro[0], orig.gyro[1], orig.gyro[2]);
-        printf("\tEstimator:\n");
-        printf("\t\tpos    = (%.3f, %.3f, %.3f)m\n", orig.position[0], orig.position[1], orig.position[2]);
-        printf("\t\tvel    = (%.3f, %.3f, %.3f)m/s\n", orig.velocity[0], orig.velocity[1], orig.velocity[2]);
-        printf("\t\tatt    = (%.3f, %.3f, %.3f)rad\n", orig.attitude[0], orig.attitude[1], orig.attitude[2]);
-        printf("\n");
+        printf("SeqNum: %d\n", orig.seqNum);
+        if (orig.seqNum == 1) {
+            printf("\tAccelerometer:\n");
+            printf("\t\tacc   = (%.3f, %.3f, %.3f)m/s**2\n", orig.accel[0], orig.accel[1], orig.accel[2]);
+            printf("\tRate gyro:\n");
+            printf("\t\tgyro  = (%.3f, %.3f, %.3f)rad/s\n", orig.gyro[0], orig.gyro[1], orig.gyro[2]);
+        } else if  (orig.seqNum == 2) {
+            printf("\tEstimator:\n");
+            printf("\t\tpos    = (%.3f, %.3f, %.3f)m\n", orig.position[0], orig.position[1], orig.position[2]);
+            printf("\t\tvel    = (%.3f, %.3f, %.3f)m/s\n", orig.velocity[0], orig.velocity[1], orig.velocity[2]);
+            printf("\t\tatt    = (%.3f, %.3f, %.3f)rad\n", orig.attitude[0], orig.attitude[1], orig.attitude[2]);
+            printf("\n");
+        }
     }
 
     close(sd);

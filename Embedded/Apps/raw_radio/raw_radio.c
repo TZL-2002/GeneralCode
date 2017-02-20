@@ -70,13 +70,8 @@ int raw_radio_main(int argc, char *argv[])
 	orb_set_interval(radio_received_fd, 200);
 
 	px4_pollfd_struct_t fds[] = {
-		{ .fd = radio_received_fd,   .events = POLLIN },
+		{ .fd = radio_received_fd,   .events = POLLIN }
 	};
-
-	/* advertise radio_received_data topic */
-	struct radio_send_s radio_send;
-	memset(&radio_send, 0, sizeof(radio_send));
-	orb_advert_t radio_send_pub = orb_advertise(ORB_ID(radio_send), &radio_send);
 
 
 	int error_counter = 0;
@@ -116,19 +111,17 @@ int raw_radio_main(int argc, char *argv[])
 					}
 				}
 
-				// Publish to radio_received uORB topic
-				memcpy(radio_send.data, str, sizeof(radio_send.data));
-				PX4_INFO("%s", radio_send.data);
-				orb_publish(ORB_ID(radio_send), radio_send_pub, &radio_send);
+				// printf("%s", str);
 
-
-				// PX4_INFO("%s\n", str);
 				numPackets++;
 				printf("Num packets = %d, ", (int)(numPackets));
 				for (int j = 0; j < sizeof(raw.data); j++) {
 					printf("%.3f,", (double) (decode_js_value(raw.data[j])));
 				}
 				printf("\n");
+
+				return 0;
+
 			}
 		}
 	}

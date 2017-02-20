@@ -48,6 +48,7 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
   _myId = 1;  //TODO, FIXME: for now, all vehicles share a number
 
   _telemetryPacket = {};
+  _telPacketId = 0;
 
   ResetGyroCalibration();
 }
@@ -402,36 +403,50 @@ int QuadcopterLogic::GetRangingTargetPosition(uint8_t const id, Vec3f &posOut) {
   return -1;
 }
 
-telemetry_packet_t* QuadcopterLogic::GetTelemetryPacket() {  //doesn't set ID
+
+/* Constructs a telemetry packet using currently stored data
+   Doesn't set ID */
+void QuadcopterLogic::GetTelemetryPacket(telemetry_packet_t* telPacket1, telemetry_packet_t* telPacket2) {
+  // Packet 1
+  _telemetryPacket.ID = _telPacketId;
+  _telemetryPacket.seqNum = 1;
+
   uint16_t data[3] = {
-      encode_val(_imuAccelerometer.meas.x),
-      encode_val(_imuAccelerometer.meas.y),
-      encode_val(_imuAccelerometer.meas.z)};
+      EncodeOnesRange(MapToOnesRange(_imuAccelerometer.meas.x, TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER)),
+      EncodeOnesRange(MapToOnesRange(_imuAccelerometer.meas.y, TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER)),
+      EncodeOnesRange(MapToOnesRange(_imuAccelerometer.meas.z, TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER))};
   memcpy(_telemetryPacket.accel, data, sizeof(data));
 
-  data[0] = encode_val(_imuRateGyro.meas.x);
-  data[1] = encode_val(_imuRateGyro.meas.y);
-  data[2] = encode_val(_imuRateGyro.meas.z);
+  data[0] = EncodeOnesRange(MapToOnesRange(_imuRateGyro.meas.x, TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
+  data[1] = EncodeOnesRange(MapToOnesRange(_imuRateGyro.meas.y, TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
+  data[2] = EncodeOnesRange(MapToOnesRange(_imuRateGyro.meas.z, TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
   memcpy(_telemetryPacket.gyro, data, sizeof(data));
 
-  data[0] = encode_val(double(_kf.GetPosition().x));
-  data[1] = encode_val(double(_kf.GetPosition().y));
-  data[2] = encode_val(double(_kf.GetPosition().z));
+  memcpy(telPacket1, &_telemetryPacket, sizeof(telemetry_packet_t));
+
+
+  // Packet 2
+  _telemetryPacket.seqNum = 2;
+
+  data[0] = EncodeOnesRange(MapToOnesRange(double(_kf.GetPosition().x), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
+  data[1] = EncodeOnesRange(MapToOnesRange(double(_kf.GetPosition().y), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
+  data[2] = EncodeOnesRange(MapToOnesRange(double(_kf.GetPosition().z), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
   memcpy(_telemetryPacket.position, data, sizeof(data));
 
-  data[0] = encode_val(double(_kf.GetVelocity().x));
-  data[1] = encode_val(double(_kf.GetVelocity().y));
-  data[2] = encode_val(double(_kf.GetVelocity().z));
+  data[0] = EncodeOnesRange(MapToOnesRange(double(_kf.GetVelocity().x), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
+  data[1] = EncodeOnesRange(MapToOnesRange(double(_kf.GetVelocity().y), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
+  data[2] = EncodeOnesRange(MapToOnesRange(double(_kf.GetVelocity().z), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
   memcpy(_telemetryPacket.velocity, data, sizeof(data));
 
   float y, p, r;
   _kf.GetAttitude().ToEulerYPR(y, p, r);
-  data[0] = encode_val(double(y));
-  data[1] = encode_val(double(p));
-  data[2] = encode_val(double(r));
+  data[0] = EncodeOnesRange(MapToOnesRange(double(y), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
+  data[1] = EncodeOnesRange(MapToOnesRange(double(p), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
+  data[2] = EncodeOnesRange(MapToOnesRange(double(r), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
   memcpy(_telemetryPacket.attitude, data, sizeof(data));
   
-  return &_telemetryPacket;
+  memcpy(telPacket2, &_telemetryPacket, sizeof(telemetry_packet_t));
+  _telPacketId++;
 }
 
 void QuadcopterLogic::PrintStatus() const  //for debugging purposes
