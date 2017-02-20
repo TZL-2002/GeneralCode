@@ -28,6 +28,7 @@
 #include <uORB/topics/ranging_request.h>
 #include <uORB/topics/radio_received.h>
 #include <uORB/topics/radio_send.h>
+#include <uORB/topics/radio_send_ready.h>
 
 #include "Common/Time/HardwareTimer.hpp"
 #include "Components/Logic/QuadcopterLogic.hpp"
@@ -74,6 +75,7 @@ static int orb_sub_imuAccel = 0;
 static int orb_sub_imuGyro = 0;
 static int orb_sub_rangingReport = 0;
 static int orb_sub_radioReceived = 0;
+static int orb_sub_radioSendReady = 0;
 
 static volatile unsigned numCmdsSent = 0;
 
@@ -108,6 +110,10 @@ int logicThread(int argc, char *argv[]) {
 
   if (!orb_sub_radioReceived) {
     orb_sub_radioReceived = orb_subscribe(ORB_ID(radio_received));
+  }
+
+  if (!orb_sub_radioSendReady) {
+    orb_sub_radioSendReady = orb_subscribe(ORB_ID(radio_send_ready));
   }
 
   static struct hrt_call ol_tick_call;
@@ -190,6 +196,7 @@ int logicThread(int argc, char *argv[]) {
   telemetry_packet_t *telPacket1 = &p1, *telPacket2 = &p2;
   struct radio_send_s radio_send;
   orb_advert_t radio_send_pub = orb_advertise(ORB_ID(radio_send), &radio_send);
+  radio_send_ready_s rsReady;
 
   const unsigned GYRO_CALIB_TIME_us = 1 * 1000 * 1000;  //[us]
   Timer gyroCalibTimer(&hwtimer);
@@ -278,9 +285,16 @@ int logicThread(int argc, char *argv[]) {
                           &rangingRequest);
 
     // Telemetry
-    orbErr |= orb_publish(ORB_ID(radio_send), radio_send_pub, 
-                          &radio_send);
+    updated = false;
+    orb_check(orb_sub_radioSendReady, &updated);
+    if (updated) {
+      memset(&rsReady, 0, sizeof(rsReady));
+      orb_copy(ORB_ID(radio_send_ready), orb_sub_radioSendReady, &rsReady);
 
+      if (rsReady.is_ready) 
+        orbErr |= orb_publish(ORB_ID(radio_send), radio_send_pub, 
+                              &radio_send);
+    }
 
     if (orbErr) {
       thread_running = false;

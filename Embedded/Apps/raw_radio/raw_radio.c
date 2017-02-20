@@ -48,7 +48,7 @@
 
 #include <uORB/uORB.h>
 #include <uORB/topics/radio_received.h>
-#include <uORB/topics/radio_send.h>
+#include <uORB/topics/radio_send.h> // For some reason, can't connect to nsh without this include
 
 __EXPORT int raw_radio_main(int argc, char *argv[]);
 
@@ -112,16 +112,12 @@ int raw_radio_main(int argc, char *argv[])
 				}
 
 				// printf("%s", str);
-
 				numPackets++;
 				printf("Num packets = %d, ", (int)(numPackets));
 				for (int j = 0; j < sizeof(raw.data); j++) {
 					printf("%.3f,", (double) (decode_js_value(raw.data[j])));
 				}
 				printf("\n");
-
-				return 0;
-
 			}
 		}
 	}
