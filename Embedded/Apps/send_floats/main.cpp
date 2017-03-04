@@ -23,7 +23,6 @@
 extern "C" __EXPORT int send_floats_main(int argc, char *argv[]);
 
 // UORB Stuff
-static int orb_sub_radioReceived = 0;
 static int orb_sub_radioSendReady = 0;
 
 static void usage() {

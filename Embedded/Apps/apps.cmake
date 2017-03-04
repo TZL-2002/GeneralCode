@@ -8,7 +8,8 @@ set(config_module_list
     Apps/cf_motors
     Apps/CalibrateIMU
     Apps/raw_radio
-
+    Apps/send_floats
+    
     lib/Common
     lib/Components
     )
