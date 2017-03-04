@@ -52,7 +52,7 @@ int main(int argc, char *argv[]) {
         telemetry_packet_t *tel = (telemetry_packet_t *) buffer;
 
         printf("Bytes received: %d\n", bytes_received);
-        original_data_t orig = decode_packet(tel);
+        original_data_t orig = DecodePacketFull(tel);
 
         printf("ID: %d\n", orig.ID);
         printf("SeqNum: %d\n", orig.seqNum);

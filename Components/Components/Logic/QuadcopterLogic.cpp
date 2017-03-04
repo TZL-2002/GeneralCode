@@ -408,6 +408,7 @@ int QuadcopterLogic::GetRangingTargetPosition(uint8_t const id, Vec3f &posOut) {
    Doesn't set ID */
 void QuadcopterLogic::GetTelemetryPacket(telemetry_packet_t* telPacket1, telemetry_packet_t* telPacket2) {
   // Packet 1
+  _telemetryPacket.type = TELEMETRY_PACKET_TYPE;
   _telemetryPacket.ID = _telPacketId;
   _telemetryPacket.seqNum = 1;
 

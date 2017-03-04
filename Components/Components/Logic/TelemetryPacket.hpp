@@ -4,38 +4,13 @@
 #pragma once
 
 #include <stdlib.h>
-#define TELEMETRY_RANGE_LOWER -30
-#define TELEMETRY_RANGE_UPPER 30
+#include <vector>
 
-
-typedef struct {
-  // Header Info
-  uint8_t ID;
-  uint8_t seqNum;
-  union {
-    struct { // Packet 1
-      uint16_t accel[3];
-      uint16_t gyro[3];
-    };
-    struct { // Packet 2
-      uint16_t position[3];
-      uint16_t attitude[3];
-      uint16_t velocity[3];
-    };
-  };
-}__attribute__((packed)) telemetry_packet_t;
-
-
-typedef struct {
-  uint8_t ID;
-  uint8_t seqNum;
-  float accel[3];
-  float gyro[3];
-  double position[3];
-  double velocity[3];
-  double attitude[3];
-} original_data_t;
-
+/********************************
+** GENERAL METHODS/DEFINITIONS **
+********************************/
+#define TELEMETRY_PACKET_TYPE 0
+#define FLOAT_PACKET_TYPE 1
 
 /* Map x from [a,b] to [-1,1] */
 inline double MapToOnesRange(double x, double a, double b) {
@@ -61,9 +36,49 @@ inline float DecodeOnesRange(uint16_t t) {
   return (t - 32768) / 32768.0;
 }
 
+
+/**********************
+** TELEMETRY PACKETS **
+**********************/
+#define TELEMETRY_RANGE_LOWER -30
+#define TELEMETRY_RANGE_UPPER 30
+
+
+typedef struct {
+  // Header Info
+  uint8_t type;
+  uint8_t ID;
+  uint8_t seqNum;
+  union {
+    struct { // Packet 1
+      uint16_t accel[3];
+      uint16_t gyro[3];
+    };
+    struct { // Packet 2
+      uint16_t position[3];
+      uint16_t attitude[3];
+      uint16_t velocity[3];
+    };
+  };
+}__attribute__((packed)) telemetry_packet_t;
+
+
+typedef struct {
+  uint8_t type;
+  uint8_t ID;
+  uint8_t seqNum;
+  float accel[3];
+  float gyro[3];
+  double position[3];
+  double velocity[3];
+  double attitude[3];
+} original_data_t;
+
+
 /* Decode an entire telemetry_packet */
-inline original_data_t decode_packet(telemetry_packet_t *tel) {
+inline original_data_t DecodePacketFull(telemetry_packet_t *tel) {
   original_data_t orig;
+  orig.type = tel->type;
   orig.ID = tel->ID;
   orig.seqNum = tel->seqNum;
   for (int i = 0; i < 3; i++) {
@@ -78,6 +93,31 @@ inline original_data_t decode_packet(telemetry_packet_t *tel) {
     }
   }
   return orig;
+}
+
+
+/*******************
+** CUSTOM PACKETS **
+*******************/
+
+typedef struct {
+  uint8_t type;
+  uint8_t ID; // optional
+  uint16_t data[14];
+}__attribute__((packed)) float_packet_t;
+
+
+/* Assume floats in range [-1,1] */
+inline void EncodeFloatPacket(float floats[], float_packet_t* packet) {
+  std::vector<float> input(floats, floats + sizeof(floats)/sizeof(float));
+  packet->type = FLOAT_PACKET_TYPE;
+
+  int i = 0;
+  for (std::vector<float>::iterator it = input.begin(); it != input.end(); ++it) {
+    if (i >= 14) break;
+    packet->data[i] = EncodeOnesRange(*it);
+    i++;
+  }
 }
 
  
