@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <vector>
 
 #include <px4_config.h>
 #include <px4_tasks.h>
@@ -22,11 +23,15 @@
 
 extern "C" __EXPORT int send_floats_main(int argc, char *argv[]);
 
-// UORB Stuff
-static int orb_sub_radioSendReady = 0;
+const unsigned SENDING_FREQUENCY = 500; // Hz
+static struct radio_send_ready_s rsReady;
+static int orb_sub_radioSendReady;
+static struct radio_send_s radio_send;
+static orb_advert_t orb_pub_radioSend;
+static bool ready;
 
 static void usage() {
-  printf("usage: send_floats <a> <b> <f1> <f2> <f3> ...\n");
+  printf("usage: send_floats <a> <b> <f0> <f1> <f2> ...\n");
   printf("\t\ta: minimum range of input\n");
   printf("\t\tb: maximum range of input\n");
   printf("\t\tfi: float to send\n");
@@ -38,20 +43,26 @@ static void usage() {
 
 
 int send_floats_main(int argc, char *argv[]) {
-  if (argc < 4 or argc > 14) {
+  if (argc < 4 or argc > 14 or strcmp(argv[1], "usage") == 0) {
     usage();
     return -1;
   }
+
+  printf("Argc: %d\n", argc);
+  for (int i = 0; i < argc; i++) {
+    printf("Argv %d: %s\n", i, argv[i]);
+  }
+  printf("\n");
 
   /* Process user inputs */
   // TODO: Validate user input
   // Grab ranges
   double a = atof(argv[1]);
   double b = atof(argv[2]);
-  // Grab floats to send
-  float inputs[argc - 3];
-  for (int i = 3; i < argc; i++) {
-    inputs[i-3] = atof(argv[i]);
+  // Grab data
+  float inputs[argc-2];
+  for (int i = 0; i < argc - 2; i++) {
+    inputs[i] = atof(argv[i+3]);
   }
 
 
@@ -59,19 +70,31 @@ int send_floats_main(int argc, char *argv[]) {
   float_packet_t packet = {};
   float_packet_t *floatPacket = &packet;
   // Convert inputs [-1,1] range
-  for (int i = 0; i < argc-3; i++) {
+  for (int i = 0; i < argc-2; i++) {
     inputs[i] = MapToOnesRange(inputs[i], a, b);
   }
-  // Convert to uints
-  EncodeFloatPacket(inputs, floatPacket);
-
+  // Create floatPacket
+  EncodeFloatPacket(floatPacket, inputs, argc-2);
+  
 
   /* UORB Stuff */
   // Setup
-  struct radio_send_s radio_send;
-  orb_advert_t radio_send_pub = orb_advertise(ORB_ID(radio_send), &radio_send);
-  radio_send_ready_s rsReady;
-  bool updated, sent;
+  if (!orb_pub_radioSend) {
+    memset(&radio_send, 0, sizeof(radio_send));
+    orb_pub_radioSend = orb_advertise(ORB_ID(radio_send), &radio_send);
+  }
+  
+  if (!orb_sub_radioSendReady) {
+    orb_sub_radioSendReady = orb_subscribe(ORB_ID(radio_send_ready));
+  }
+
+  if (!ready) {
+    memset(&rsReady, 0, sizeof(rsReady));
+    orb_copy(ORB_ID(radio_send_ready), orb_sub_radioSendReady, &rsReady);
+    ready = rsReady.is_ready;
+  }
+
+  bool updated;
 
   // Prepare radio_send packet
   radio_send.numPackets = 1;
@@ -79,17 +102,28 @@ int send_floats_main(int argc, char *argv[]) {
   memcpy(radio_send.data1, floatPacket, sizeof(float_packet_t));
 
   // Publish to uorb when syslink is ready
-  sent = false;
-  while (not sent) {
+  printf("Attempting to publish to radio_send uORB\n");
+  while (true) {
     updated = false;
     orb_check(orb_sub_radioSendReady, &updated);
     if (updated) {
       memset(&rsReady, 0, sizeof(rsReady));
       orb_copy(ORB_ID(radio_send_ready), orb_sub_radioSendReady, &rsReady);
-      if (rsReady.is_ready) {
-          sent |= orb_publish(ORB_ID(radio_send), radio_send_pub, &radio_send);
-      }
+      ready = rsReady.is_ready;
+      printf("Updated ready\n");
     }
+
+    printf("ready: %d\n", ready);
+
+    if (ready) {
+      orb_publish(ORB_ID(radio_send), orb_pub_radioSend, &radio_send);
+      printf("Publish success!\n");
+      break;
+    } else {
+      printf("Syslink not ready.\n");
+    }
+
+    usleep(1/SENDING_FREQUENCY * 1e6);
   }
 
   return 0;

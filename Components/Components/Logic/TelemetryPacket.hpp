@@ -108,16 +108,26 @@ typedef struct {
 
 
 /* Assume floats in range [-1,1] */
-inline void EncodeFloatPacket(float floats[], float_packet_t* packet) {
-  std::vector<float> input(floats, floats + sizeof(floats)/sizeof(float));
+inline void EncodeFloatPacket(float_packet_t* packet, float* floats, int numFloats) {
   packet->type = FLOAT_PACKET_TYPE;
 
-  int i = 0;
-  for (std::vector<float>::iterator it = input.begin(); it != input.end(); ++it) {
+  int i;
+  for (i = 0; i < numFloats; i++) {
     if (i >= 14) break;
-    packet->data[i] = EncodeOnesRange(*it);
-    i++;
+    packet->data[i] = EncodeOnesRange(floats[i]);
   }
+
+  for (; i < 14; i++) {
+    packet->data[i] = EncodeOnesRange(0.0);
+  }
+}
+
+/* Reverts uints to floats in range [-1,1] */
+inline float* DecodeFloatPacket(float_packet_t* packet, float* out) {
+  for (int i = 0; i < 14; i++) {
+    out[i] = DecodeOnesRange(packet->data[i]);
+  }
+  return out;
 }
 
  

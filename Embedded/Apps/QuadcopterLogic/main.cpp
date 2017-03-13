@@ -36,6 +36,7 @@
 
 static volatile bool thread_running = false; /**< Daemon status flag */
 static int daemon_task; /**< Handle of daemon task / thread */
+static volatile bool syslink_ready = false;
 
 extern "C" __EXPORT int quad_main(int argc, char *argv[]);
 void OnTimer(void* p);
@@ -70,6 +71,8 @@ static struct actuator_direct_s actuatorCmds;
 static orb_advert_t orb_pub_actuatorCmds = 0;
 static struct ranging_request_s rangingRequest;
 static orb_advert_t orb_pub_rangingRequest = 0;
+static struct radio_send_s radio_send;
+static orb_advert_t orb_pub_radioSend = 0;
 static int orb_sub_battery = 0;
 static int orb_sub_imuAccel = 0;
 static int orb_sub_imuGyro = 0;
@@ -90,6 +93,11 @@ int logicThread(int argc, char *argv[]) {
     memset(&rangingRequest, 0, sizeof(rangingRequest));
     orb_pub_rangingRequest = orb_advertise(ORB_ID(ranging_request),
                                            &rangingRequest);
+  }
+
+  if (!orb_pub_radioSend) {
+    memset(&radio_send, 0, sizeof(radio_send));
+    orb_pub_radioSend = orb_advertise(ORB_ID(radio_send), &radio_send);
   }
 
   if (!orb_sub_battery) {
@@ -189,15 +197,18 @@ int logicThread(int argc, char *argv[]) {
   sensor_accel_s acc;
   sensor_gyro_s gyro;
   ranging_report_s rangingReport;
+  radio_send_ready_s rsReady;
   bool updated;
 
   // Telemetry
   telemetry_packet_t p1 = {}, p2 = {};
   telemetry_packet_t *telPacket1 = &p1, *telPacket2 = &p2;
-  struct radio_send_s radio_send;
-  orb_advert_t radio_send_pub = orb_advertise(ORB_ID(radio_send), &radio_send);
-  radio_send_ready_s rsReady;
-
+  if (!syslink_ready) {
+    memset(&rsReady, 0, sizeof(rsReady));
+    orb_copy(ORB_ID(radio_send_ready), orb_sub_radioSendReady, &rsReady);
+    syslink_ready = rsReady.is_ready;
+  }
+  
   const unsigned GYRO_CALIB_TIME_us = 1 * 1000 * 1000;  //[us]
   Timer gyroCalibTimer(&hwtimer);
 
@@ -290,10 +301,11 @@ int logicThread(int argc, char *argv[]) {
     if (updated) {
       memset(&rsReady, 0, sizeof(rsReady));
       orb_copy(ORB_ID(radio_send_ready), orb_sub_radioSendReady, &rsReady);
+      syslink_ready = rsReady.is_ready;
+    }
 
-      if (rsReady.is_ready) 
-        orbErr |= orb_publish(ORB_ID(radio_send), radio_send_pub, 
-                              &radio_send);
+    if (syslink_ready) {
+      orbErr |= orb_publish(ORB_ID(radio_send), orb_pub_radioSend, &radio_send);
     }
 
     if (orbErr) {
