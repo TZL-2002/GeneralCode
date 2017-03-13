@@ -1,6 +1,6 @@
 /**
  * Example for how to send arbitrary floats out from the Crazyflie on-board radio
- * Corresponding receiving application: ________
+ * Corresponding receiving application: receive_from_cf
  *
  * @author Eugene Lo
  */
@@ -9,7 +9,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include <vector>
 
 #include <px4_config.h>
 #include <px4_tasks.h>
@@ -75,7 +74,7 @@ int send_floats_main(int argc, char *argv[]) {
   }
   // Create floatPacket
   EncodeFloatPacket(floatPacket, inputs, argc-2);
-  
+
 
   /* UORB Stuff */
   // Setup
