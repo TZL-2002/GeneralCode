@@ -14,7 +14,7 @@ from camera import Camera, check_coverage, plot_room
 
 #camera properties
 hFov = 70
-vFov = 40
+vFov = 49
 
 #assume we only get to use this fraction of the FOV 
 FOV_reductionFactor = 1.0
@@ -67,12 +67,12 @@ else:
     ymax =  3.049 + d
     zmin =  0
     zmax =  5.060 + d
-    cam1 = Camera(Vec3(5.185,  3.049, 5.063), Vec3( xmin, -2, 2.0), 0, hFov*FOV_reductionFactor, vFov*FOV_reductionFactor)
-    cam2 = Camera(Vec3(5.239, -2.950, 3.182), Vec3( xmin, +2, 1.5), 0, hFov*FOV_reductionFactor, vFov*FOV_reductionFactor)
+    cam1 = Camera(Vec3(5.185,  3.049, 5.063), Vec3( xmin, -2, 0.0), 0, hFov*FOV_reductionFactor, vFov*FOV_reductionFactor)
+    cam2 = Camera(Vec3(5.239, -2.950, 3.182), Vec3( xmin, +2, 0.5), 0, hFov*FOV_reductionFactor, vFov*FOV_reductionFactor)
 
     # on thin edge, far from door
-    cam3 = Camera(Vec3(-2.337, 3.049, 5.032),  Vec3((xmin+xmax)/2,-0, 2.0), 0, hFov*FOV_reductionFactor, vFov*FOV_reductionFactor)
-    cam4 = Camera(Vec3(-2.200,-3.117, 5.071),  Vec3((xmin+xmax)/2,+0, 2.0), 0, hFov*FOV_reductionFactor, vFov*FOV_reductionFactor)
+    cam3 = Camera(Vec3(-2.337, 3.049, 5.032),  Vec3((xmin+xmax)/2,-1, 1.0), 0, hFov*FOV_reductionFactor, vFov*FOV_reductionFactor)
+    cam4 = Camera(Vec3(-2.200,-3.117, 5.071),  Vec3((xmin+xmax)/2,+1, 1.0), 0, hFov*FOV_reductionFactor, vFov*FOV_reductionFactor)
 
     cam5 = Camera(Vec3( 5.057,  0, 5.046),  Vec3( (xmin+xmax)/2-6, 0, 0.0), 0, hFov*FOV_reductionFactor, vFov*FOV_reductionFactor)
     cam6 = Camera(Vec3(-2.2187, 0, 5.030),  Vec3( (xmin+xmax)/2+6,   0, 0.0), 0, hFov*FOV_reductionFactor, vFov*FOV_reductionFactor)
@@ -127,6 +127,22 @@ if runVisiblityAnalysis:
     ax_slider_1 = fig.add_subplot(10,2,16)
     ax_slider_2 = fig.add_subplot(10,2,18)
     ax_slider_3 = fig.add_subplot(10,2,20)
+    
+    #plot room edges:
+    ax_x.plot([ymin, ymax], [zmin, zmin], 'k:')
+    ax_x.plot([ymin, ymax], [zmax, zmax], 'k:')
+    ax_x.plot([ymin, ymin], [zmin, zmax], 'k:')
+    ax_x.plot([ymax, ymax], [zmin, zmax], 'k:')
+
+    ax_y.plot([xmin, xmax], [zmin, zmin], 'k:')
+    ax_y.plot([xmin, xmax], [zmax, zmax], 'k:')
+    ax_y.plot([xmin, xmin], [zmin, zmax], 'k:')
+    ax_y.plot([xmax, xmax], [zmin, zmax], 'k:')
+
+    ax_z.plot([xmin, xmax], [ymin, ymin], 'k:')
+    ax_z.plot([xmin, xmax], [ymax, ymax], 'k:')
+    ax_z.plot([xmin, xmin], [ymin, ymax], 'k:')
+    ax_z.plot([xmax, xmax], [ymin, ymax], 'k:')
 
     from matplotlib.widgets import Slider
     # sliderHeight   = Slider(ax_z, 'z-val', 0, zmax, valinit=0)
