@@ -2,14 +2,17 @@
 
 #include "Common/Time/Timer.hpp"
 
+/* commented out broken (mwm)
+#include "Common/DataTypes/TelemetryPacket.hpp"
+ */
+#include "Common/DataTypes/RadioTypes.hpp"
+
 #include "Components/Logic/QuadcopterPositionController.hpp"
 #include "Components/Logic/QuadcopterAttitudeController.hpp"
 #include "Components/Logic/QuadcopterAngularVelocityController.hpp"
 #include "Components/Logic/QuadcopterMixer.hpp"
 #include "Components/Logic/KalmanFilter6DOF.hpp"
-#include "Components/Logic/TelemetryPacket.hpp"
 
-#include "RadioTypes.hpp"
 
 namespace Onboard {
 class QuadcopterLogic {
@@ -111,7 +114,9 @@ class QuadcopterLogic {
 
   }
 
+  /* commented out broken (mwm)
   void GetTelemetryPacket(telemetry_packet_t* telPacket1, telemetry_packet_t* telPacket2);
+  */
 
   void PrintStatus() const;
 
@@ -234,8 +239,10 @@ class QuadcopterLogic {
 
   uint8_t _myId;//each vehicle should have a unique identifier.
 
+  /* commenting out broken (mwm)
   telemetry_packet_t _telemetryPacket; // telemetry packet
-  uint8_t _telPacketId;
+  */
+  uint8_t _telPacketCounter;
 };
 
 }  // namespace Onboard

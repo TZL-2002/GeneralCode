@@ -18,7 +18,7 @@
 #include <uORB/topics/radio_send.h>
 #include <uORB/topics/radio_send_ready.h>
 
-#include "Components/Logic/TelemetryPacket.hpp"
+#include "Common/DataTypes/TelemetryPacket.hpp"
 
 extern "C" __EXPORT int send_floats_main(int argc, char *argv[]);
 
@@ -66,6 +66,7 @@ int send_floats_main(int argc, char *argv[]) {
 
 
   /* TelemetryPacket setup */
+  /*mwm broken
   float_packet_t packet = {};
   float_packet_t *floatPacket = &packet;
   // Convert inputs [-1,1] range
@@ -74,6 +75,7 @@ int send_floats_main(int argc, char *argv[]) {
   }
   // Create floatPacket
   EncodeFloatPacket(floatPacket, inputs, argc-2);
+  */
 
 
   /* UORB Stuff */
@@ -96,9 +98,11 @@ int send_floats_main(int argc, char *argv[]) {
   bool updated;
 
   // Prepare radio_send packet
+  /*mwm broken
   radio_send.numPackets = 1;
   memset(radio_send.data1, 0, sizeof(radio_send.data1));
   memcpy(radio_send.data1, floatPacket, sizeof(float_packet_t));
+  */
 
   // Publish to uorb when syslink is ready
   printf("Attempting to publish to radio_send uORB\n");

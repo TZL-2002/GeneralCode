@@ -1,3 +1,12 @@
+//Commenting out broken (mwm)
+#if 0
+TODOS:
+1. Put everything in a namespace (here, probably "namespace TelemetryPacket")
+2. Never use #defines in header files (you can use enums instead).
+3. No magic numbers: if you use a number (e.g. 65535) the reader must know where it came from. Put a comment in.
+4. This does not compile, so we need to fix that. First step: no complex unions, etc., in the logic. The logic should do logic stuff
+     (such as encoding to the right range). We can leave the packing into a struct for the radio, that is fine. That will also make
+     the code easier to read.
 /* Telemetry packet header file
  * Author: Eugene Lo
  */
@@ -46,7 +55,7 @@ inline float DecodeOnesRange(uint16_t t) {
 typedef struct {
   // Header Info
   uint8_t type;
-  uint8_t ID;
+  uint8_t id;
   uint8_t seqNum;
   union {
     struct { // Packet 1
@@ -64,7 +73,7 @@ typedef struct {
 
 typedef struct {
   uint8_t type;
-  uint8_t ID;
+  uint8_t id;
   uint8_t seqNum;
   float accel[3];
   float gyro[3];
@@ -78,7 +87,7 @@ typedef struct {
 inline original_data_t DecodePacketFull(telemetry_packet_t *tel) {
   original_data_t orig;
   orig.type = tel->type;
-  orig.ID = tel->ID;
+  orig.id = tel->id;
   orig.seqNum = tel->seqNum;
   for (int i = 0; i < 3; i++) {
     if (orig.seqNum == 1) {
@@ -101,7 +110,7 @@ inline original_data_t DecodePacketFull(telemetry_packet_t *tel) {
 
 typedef struct {
   uint8_t type;
-  uint8_t ID; // optional
+  uint8_t id; // optional
   uint16_t data[14];
 }__attribute__((packed)) float_packet_t;
 
@@ -129,4 +138,5 @@ inline float* DecodeFloatPacket(float_packet_t* packet, float* out) {
   return out;
 }
 
- 
+
+#endif

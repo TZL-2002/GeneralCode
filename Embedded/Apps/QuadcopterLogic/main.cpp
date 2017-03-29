@@ -32,7 +32,7 @@
 
 #include "Common/Time/HardwareTimer.hpp"
 #include "Components/Logic/QuadcopterLogic.hpp"
-#include "Components/Logic/TelemetryPacket.hpp"
+#include "Common/DataTypes/TelemetryPacket.hpp"
 
 static volatile bool thread_running = false; /**< Daemon status flag */
 static int daemon_task; /**< Handle of daemon task / thread */
@@ -201,8 +201,11 @@ int logicThread(int argc, char *argv[]) {
   bool updated;
 
   // Telemetry
+  /* mwm broken
   telemetry_packet_t p1 = {}, p2 = {};
+  @Gene never pointers in embedded code!
   telemetry_packet_t *telPacket1 = &p1, *telPacket2 = &p2;
+  */
   if (!syslink_ready) {
     memset(&rsReady, 0, sizeof(rsReady));
     orb_copy(ORB_ID(radio_send_ready), orb_sub_radioSendReady, &rsReady);
@@ -278,13 +281,16 @@ int logicThread(int argc, char *argv[]) {
     rangingRequest.desiredResponderId = logic.GetNextUWBRangingTarget();
 
     // Telemetry
+    /*mwm broken
     logic.GetTelemetryPacket(telPacket1, telPacket2);
 
+    //@gene: what is happening here? why no comments? I can find no comments anywhere for what "numPackets" is.
     radio_send.numPackets = 2;
     memset(radio_send.data1, 0, sizeof(radio_send.data1));
     memcpy(radio_send.data1, telPacket1, sizeof(telemetry_packet_t));
     memset(radio_send.data2, 0, sizeof(radio_send.data2));
     memcpy(radio_send.data2, telPacket2, sizeof(telemetry_packet_t));
+    */
 
     //do the uORB stuff
     bool orbErr = false;

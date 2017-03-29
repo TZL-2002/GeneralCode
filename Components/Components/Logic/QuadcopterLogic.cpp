@@ -47,8 +47,10 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
 
   _myId = 1;  //TODO, FIXME: for now, all vehicles share a number
 
+  /*broken (mwm)
   _telemetryPacket = {};
-  _telPacketId = 0;
+  */
+  _telPacketCounter = 0;
 
   ResetGyroCalibration();
 }
@@ -405,11 +407,12 @@ int QuadcopterLogic::GetRangingTargetPosition(uint8_t const id, Vec3f &posOut) {
 
 
 /* Constructs a telemetry packet using currently stored data
-   Doesn't set ID */
+   Doesn't set ID <-@Gene: what does this mean???? It clearly does set ID. */
+/*Broken (mwm)
 void QuadcopterLogic::GetTelemetryPacket(telemetry_packet_t* telPacket1, telemetry_packet_t* telPacket2) {
   // Packet 1
   _telemetryPacket.type = TELEMETRY_PACKET_TYPE;
-  _telemetryPacket.ID = _telPacketId;
+  _telemetryPacket.ID = _telPacketCounter;
   _telemetryPacket.seqNum = 1;
 
   uint16_t data[3] = {
@@ -447,8 +450,9 @@ void QuadcopterLogic::GetTelemetryPacket(telemetry_packet_t* telPacket1, telemet
   memcpy(_telemetryPacket.attitude, data, sizeof(data));
   
   memcpy(telPacket2, &_telemetryPacket, sizeof(telemetry_packet_t));
-  _telPacketId++;
+  _telPacketCounter++;
 }
+*/
 
 void QuadcopterLogic::PrintStatus() const  //for debugging purposes
 {
