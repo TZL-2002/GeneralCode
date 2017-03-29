@@ -253,10 +253,7 @@ int logicThread(int argc, char *argv[]) {
       orb_copy(ORB_ID(ranging_report), orb_sub_rangingReport, &rangingReport);
       logic.SetUWBMeasurement(rangingReport.range, rangingReport.responderId, rangingReport.failure);
       if (verbose) {
-        if(rangingReport.failure){
-          //printf("%d, %d, FAIL", rangingReport.responderId, previousSent_desiredResponderId);
-        }
-        else{
+        if(!rangingReport.failure){
           printf("%d, %.4f, ", rangingReport.responderId, double(rangingReport.range));
         }
       }
@@ -315,7 +312,6 @@ int logicThread(int argc, char *argv[]) {
     if(logic.ShouldStartNewUWBConversation()){
       numUWBCommsInits++;
       orbErr |= orb_publish(ORB_ID(ranging_request), orb_pub_rangingRequest, &rangingRequest);
-      previousSent_desiredResponderId = rangingRequest.desiredResponderId;
     }
 
     if (orbErr) {
