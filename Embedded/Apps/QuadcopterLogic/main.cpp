@@ -185,12 +185,16 @@ int logicThread(int argc, char *argv[]) {
   logic.AddRangingTargetId(102, Vec3f(+1,+1,0));
   logic.AddRangingTargetId(103, Vec3f(-1,-1,0));
   logic.AddRangingTargetId(104, Vec3f(-1.190f,-0.630f,1.760f));
-#else
+//#else
 //Lab set-up
-  logic.AddRangingTargetId(101, Vec3f(3.398f, 0, 0.157f));
+/*  logic.AddRangingTargetId(101, Vec3f(3.398f, 0, 0.157f));
   logic.AddRangingTargetId(102, Vec3f(-2.538f, 0, 0.157f));
   logic.AddRangingTargetId(103, Vec3f(0, -1.737f, 0.157f));
-  logic.AddRangingTargetId(104, Vec3f(-2.538f, 0.15f, 2.076f));
+  logic.AddRangingTargetId(104, Vec3f(-2.538f, 0.15f, 2.076f));*/
+#else
+// one anchor, one tag to check ranging
+  logic.AddRangingTargetId(101, Vec3f(0, 0, 0));
+//  logic.AddRangingTargetId(102, Vec3f(1.0, 0, 0));
 #endif
 
   battery_status_s batt;
