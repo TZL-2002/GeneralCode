@@ -60,13 +60,12 @@ else:
     print("True room dimensions")
     #measured positions
     # on thin edge, by door (negative x values)
-    d = 0.02
-    xmin = -2.333 - d
-    xmax =  5.239 + d 
-    ymin = -3.117 - d
-    ymax =  3.049 + d
+    xmin = -2.51#-2.333 - d
+    xmax =  5.365 #5.239 + d 
+    ymin = -3.218#3.117 - d
+    ymax =  3.218 #+ d
     zmin =  0
-    zmax =  5.060 + d
+    zmax =  5.126#5.060 + d
     cam1 = Camera(Vec3(5.185,  3.049, 5.063), Vec3( xmin, -2, 0.0), 0, hFov*FOV_reductionFactor, vFov*FOV_reductionFactor)
     cam2 = Camera(Vec3(5.239, -2.950, 3.182), Vec3( xmin, +2, 0.5), 0, hFov*FOV_reductionFactor, vFov*FOV_reductionFactor)
 
