@@ -91,6 +91,7 @@ class QuadcopterLogic {
     FS_PANIC,  //sink, motors always remain off
     FS_KILLED,  //sink, motors always remain off
     FS_JOYSTICK_ATT_CONTROL,
+    FS_EXTERNAL_RATES_CONTROL,
   };
 
   void GetEstimate(Vec3f &pos, Vec3f &vel, Rotationf &att,
@@ -161,7 +162,7 @@ class QuadcopterLogic {
 
   void RunControllerFullyAutonomous();
   void RunControllerJoystickAttitudeControl();
-
+  void RunControllerExternalRatesControl();
 
   FlightState _state;
 

@@ -166,6 +166,9 @@ void QuadcopterLogic::Run() {
         case RadioTypes::remoteControlAttitude:
           _state = FS_JOYSTICK_ATT_CONTROL;
           break;
+        case RadioTypes::externalRatesCmd:
+          _state = FS_EXTERNAL_RATES_CONTROL;
+          break;
       }
     }
   }
@@ -253,6 +256,10 @@ void QuadcopterLogic::Run() {
 
     case FS_JOYSTICK_ATT_CONTROL:
       RunControllerJoystickAttitudeControl();
+      return;
+
+    case FS_EXTERNAL_RATES_CONTROL:
+      RunControllerExternalRatesControl();
       return;
 
     default:
@@ -393,6 +400,24 @@ void QuadcopterLogic::RunControllerJoystickAttitudeControl() {
   return;
 }
 
+void QuadcopterLogic::RunControllerExternalRatesControl() {
+  Vec3f const estAngVel = _kf.GetAngularVelocity();
+
+  float totalNormThrust  = _radioMessage.msg.floats[3];
+  Vec3f desAngVel = Vec3f(_radioMessage.msg.floats[0],_radioMessage.msg.floats[1],_radioMessage.msg.floats[2]);
+
+  Vec3f const desTorque = _angVelCtrl.GetDesiredTorques(desAngVel, estAngVel);
+
+  float desMotorForces[4];
+  _mixer.GetMotorForces(totalNormThrust * _mass, desTorque, desMotorForces);
+  //convert forces to speeds
+  for (int i = 0; i < 4; i++) {
+    _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(desMotorForces[i]);
+  }
+
+  return;
+}
+
 int QuadcopterLogic::GetRangingTargetPosition(uint8_t const id, Vec3f &posOut) {
   for (unsigned i = 0; i < _numRangingTargets; i++) {
     if (id == _rangingTargetIds[i]) {
@@ -473,6 +498,9 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
       break;
     case FS_JOYSTICK_ATT_CONTROL:
       printf("FS_JOYSTICK_ATT_CONTROL");
+      break;
+    case FS_EXTERNAL_RATES_CONTROL:
+      printf("FS_EXTERNAL_RATES_CONTROL");
       break;
     default:
       printf("<<UNKNOWN (%d)>>", int(_state));

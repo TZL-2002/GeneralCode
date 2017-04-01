@@ -19,7 +19,7 @@ class QuadcopterAttitudeController {
   }
 
   Vec3f GetDesiredAngularVelocity(const Rotationf desAttitude,
-                                  const Rotationf estAttitude) {
+                                  const Rotationf estAttitude) const {
     const Vec3f desRotVec = (desAttitude * estAttitude.Inverse())
         .ToRotationVector();
     Vec3f desAngVel;

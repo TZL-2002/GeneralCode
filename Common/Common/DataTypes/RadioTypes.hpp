@@ -25,6 +25,7 @@ enum Type{
   emergencyKillAll = 1,
   remoteControlAttitude = 2,
   positionCommand = 3,
+  externalRatesCmd = 4,
 };
 
 struct RadioMessageDecoded {
