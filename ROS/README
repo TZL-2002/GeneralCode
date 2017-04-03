@@ -1,0 +1,19 @@
+
+How to set up: 
+`cd` into your ROS ws folder 
+
+Then, make the needed symlinks: For me, it was
+
+* `ln -s ~/Documents/Repos/LabCode/GeneralCode/ROS/muellerlab_common/ src/`
+* `ln -s ~/Documents/Repos/LabCode/GeneralCode/ROS/muellerlab_components/ src/`
+* `ln -s ~/Documents/Repos/LabCode/GeneralCode/ROS/muellerlab_rostools/ src/`
+* `ln -s ~/Documents/Repos/LabCode/GeneralCode/ROS/makeEclipseProjects.sh .`
+
+Then we need to link the source files for common & components:
+* `ln -s ~/Documents/Repos/LabCode/GeneralCode/Common/ src/muellerlab_common/src`
+* `ln -s ~/Documents/Repos/LabCode/GeneralCode/Components/ src/muellerlab_components/src`
+
+
+Finally, run `sh makeEclipseProjects.sh`
+
+Now you can import the projects into eclipse
