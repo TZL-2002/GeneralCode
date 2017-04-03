@@ -1,0 +1,201 @@
+/* A simple simulator for a single quadcopter.
+ *
+ */
+
+#include <memory>
+#include <Eigen/Dense>
+
+#include <ros/ros.h>
+
+#include "Common/Time/ManualTimer.hpp"
+#include "Common/Time/HardwareTimer.hpp"
+#include "Components/Simulation/Quadcopter.hpp"
+#include "Components/Simulation/UWBNetwork.hpp"
+
+#include <fstream>
+
+#include "muellerlab_rostools/mocap_output.h"
+#include "muellerlab_rostools/simulator_truth.h"
+
+using namespace std;
+
+template<typename Real>
+string toCSV(const Vec3<Real> v) {
+  stringstream ss;
+  ss << v.x << "," << v.y << "," << v.z << ",";
+  return ss.str();
+}
+
+int main(int argc, char **argv) {
+  ////////////////////////////////////////////////////////////////
+  //ROS setup
+  ////////////////////////////////////////////////////////////////
+  ros::init(argc, argv, "simulator");
+  ros::NodeHandle n;
+  ros::Publisher pubSimTruth = n.advertise<muellerlab_rostools::simulator_truth>("simulator_truth", 1000);
+  ros::Publisher pubMoCap = n.advertise<muellerlab_rostools::mocap_output>("mocap_output", 1000);
+
+  ////////////////////////////////////////////////////////////////
+  //Simulator setup
+  ////////////////////////////////////////////////////////////////
+  //Basic timing:
+  const double simulationFrequency = 250.0;  //run the simulation at this rate
+  const double mocapOuputFrequency = 100;//[s] Ideally, 1/mocapOuptputFreq is a constant multiple of 1/simulationFrequency.
+
+  const double endTime = 10.0f;  //[s]
+  HardwareTimer simTimer;
+
+  //Create the quadcopter:
+  double const mass = 0.032;  //[kg]
+  double const inertia_xx = 2.94e-5;  //16e-6;  //[kg.m*2]
+  double const inertia_yy = inertia_xx;  //[kg.m*2]
+  double const inertia_zz = 5.88e-5;  //29e-6;  //[kg.m*2]
+  double armLength = 46e-3;  //[m]
+  double motorMinSpeed = 400;  //rad/s
+  double motorMaxSpeed = 2700;  //rad/s
+  double propThrustFromSpeedSqr = (2.42e-8);  //N/(rad/s)**2
+  double propTorqueFromSpeedSqr = propThrustFromSpeedSqr * 0.005964552;
+  double motorTimeConst = 0.040;  //totally made up.
+  double motorInertia = 4.2e-8;
+
+  uint8_t quadId = 1;  //for the UWB network
+
+  //noise in the UWB system:
+  double uwbNoiseStdDev = 50e-3;  //[m]
+  double uwbOutlierProb = 0.01;
+  double uwbOutlierStdDev = 10;  //[m]
+
+  Eigen::Matrix<double, 3, 3> inertiaMatrix;
+  inertiaMatrix << inertia_xx, 0, 0, 0, inertia_yy, 0, 0, 0, inertia_zz;
+
+  shared_ptr<Simulation::Quadcopter> quad;
+  quad.reset(
+      new Simulation::Quadcopter(&simTimer, mass, inertiaMatrix, armLength,
+                                 motorMinSpeed, motorMaxSpeed,
+                                 propThrustFromSpeedSqr, propTorqueFromSpeedSqr,
+                                 motorTimeConst, motorInertia, quadId));
+
+  //create an initial error:
+  Vec3d const initErrPos = Vec3d(1, 0, 0);
+  Rotationd const initErrAtt = Rotationd::FromEulerYPR(20 * M_PI / 180.0,
+                                                       0 * M_PI / 180.0, 0);
+  quad->SetPosition(initErrPos);
+  quad->SetAttitude(initErrAtt);
+
+  //Create other UWB objects:
+  double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.
+
+  //Create some static UWB radios (Ids = 2,3,4)
+  vector<shared_ptr<Simulation::UWBRadio> > staticRadios;
+
+  shared_ptr<Simulation::UWBRadio> r2, r3, r4;
+  r2.reset(new Simulation::UWBRadio(&simTimer, 2));
+  r2->SetPosition(Vec3d(10, 0, 0));
+  r3.reset(new Simulation::UWBRadio(&simTimer, 3));
+  r3->SetPosition(Vec3d(0, 10, 0));
+  r4.reset(new Simulation::UWBRadio(&simTimer, 4));
+  r4->SetPosition(Vec3d(0, 0, 10));
+
+  //add all radios to the network
+  shared_ptr<Simulation::UWBNetwork> uwbNetwork;
+  uwbNetwork.reset(
+      new Simulation::UWBNetwork(&simTimer, uwbNetworkRangingPeriod));
+  uwbNetwork->SetNoiseProperties(uwbNoiseStdDev, uwbOutlierProb,
+                                 uwbOutlierStdDev);
+  uwbNetwork->AddRadio(r2);
+  uwbNetwork->AddRadio(r3);
+  uwbNetwork->AddRadio(r4);
+  uwbNetwork->AddRadio(quad->GetRadio());
+
+  //Tell the quadcopter's firmware about the radios:
+  quad->AddUWBRadioTarget(r2->GetId(), r2->GetPosition());
+  quad->AddUWBRadioTarget(r3->GetId(), r3->GetPosition());
+  quad->AddUWBRadioTarget(r4->GetId(), r4->GetPosition());
+
+  //where we want the quadcopter to fly to:
+  Vec3d desPos(0, 0, 1.5);
+  double posAmpl = 1.0;  //[m]
+  double posFreq = 1.0;  //[rad/s]
+
+  //file for logging:
+  ofstream logfile;
+  logfile.open("Logs/Simulation.csv");
+
+  printf("Starting simulation\n");
+  Timer t(&simTimer);
+  double timePrintNextInfo = 0;
+
+  double timePublishNextMocap = 0;
+
+  ros::Rate loop_rate(simulationFrequency);
+
+  while (ros::ok()) {
+    //want to fly a sinusoid:
+    desPos.x = posAmpl * sin(posFreq * t.GetSeconds<double>());
+    quad->SetDesiredPosition(desPos);
+    quad->Run();
+    uwbNetwork->Run();
+    // automatically advanced simTimer.AdvanceMicroSeconds(uint64_t(dt * 1e6));
+
+    if (t.GetSeconds<double>() > timePrintNextInfo) {
+      timePrintNextInfo += 1;
+      cout << "Current sim time = " << t.GetSeconds<double>() << "; pos = <" << toCSV(quad->GetPosition()) << ">\n";
+      //printf("Current sim time = %fs, position = %s\n", , toCSV(quad->GetPosition()).str());
+    }
+
+    if (t.GetSeconds<double>() > timePublishNextMocap) {
+      timePublishNextMocap += 1/mocapOuputFrequency;
+
+      muellerlab_rostools::mocap_output mocapOutMsg;
+      mocapOutMsg.header.stamp = ros::Time::now();
+
+      mocapOutMsg.posx = quad->GetPosition().x;
+      mocapOutMsg.posy = quad->GetPosition().y;
+      mocapOutMsg.posz = quad->GetPosition().z;
+
+      mocapOutMsg.attq0 = quad->GetAttitude()[0];
+      mocapOutMsg.attq1 = quad->GetAttitude()[0];
+      mocapOutMsg.attq2 = quad->GetAttitude()[0];
+      mocapOutMsg.attq3 = quad->GetAttitude()[0];
+
+      mocapOutMsg.attyaw = quad->GetAttitude().ToEulerYPR().x;
+      mocapOutMsg.attpitch = quad->GetAttitude().ToEulerYPR().y;
+      mocapOutMsg.attroll = quad->GetAttitude().ToEulerYPR().z;
+
+      pubMoCap.publish(mocapOutMsg);
+    }
+
+    //Write the simulation state to a file:
+    logfile << t.GetSeconds<double>() << ",";
+    logfile << toCSV(quad->GetPosition());
+    logfile << toCSV(quad->GetVelocity());
+    logfile << toCSV(quad->GetAttitude().ToEulerYPR());
+    logfile << toCSV(quad->GetAngularVelocity());
+    logfile << quad->GetMotorForce(0) << ",";
+    logfile << quad->GetMotorForce(1) << ",";
+    logfile << quad->GetMotorForce(2) << ",";
+    logfile << quad->GetMotorForce(3) << ",";
+
+    //estimator state:
+    Vec3f pos;
+    Vec3f vel;
+    Rotationf att;
+    Vec3f angVel;
+    quad->GetEstimate(pos, vel, att, angVel);
+    logfile << toCSV(pos);
+    logfile << toCSV(vel);
+    logfile << toCSV(att.ToEulerYPR());
+    logfile << toCSV(angVel);
+
+    //desired position:
+    logfile << toCSV(desPos);
+
+    logfile << "\n";
+
+
+
+  }
+  printf("Done.\n");
+  logfile.close();
+}
+
