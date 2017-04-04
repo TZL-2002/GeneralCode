@@ -1,58 +1,102 @@
+#include <iostream>
+#include <thread>
+
 #include "ros/ros.h"
 #include "std_msgs/String.h"
 
-/**
- * This tutorial demonstrates simple receipt of messages over the ROS system.
- */
-void chatterCallback(const std_msgs::String::ConstPtr& msg)
-{
-  ROS_INFO("I heard: [%s]", msg->data.c_str());
+#include "muellerlab_rostools/mocap_output.h"
+#include "muellerlab_rostools/estimator_output.h"
+
+#include "Common/Time/HardwareTimer.hpp"
+#include "Components/Offboard/MocapStateEstimator.hpp"
+#include "Components/Offboard/QuadcopterController.hpp"
+
+using namespace Offboard;
+using namespace std;
+
+shared_ptr<MocapStateEstimator> est;
+
+void callback_estimator(const muellerlab_rostools::mocap_output& msg) {
+  if (!est){
+    return;
+  }
+
+  est->UpdateWithMeasurement(Vec3d(msg.posx, msg.posy, msg.posz), Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
 }
 
-int main(int argc, char **argv)
-{
-  /**
-   * The ros::init() function needs to see argc and argv so that it can perform
-   * any ROS arguments and name remapping that were provided at the command line.
-   * For programmatic remappings you can use a different version of init() which takes
-   * remappings directly, but for most command-line programs, passing argc and argv is
-   * the easiest way to do it.  The third argument to init() is the name of the node.
-   *
-   * You must call one of the versions of ros::init() before using any other
-   * part of the ROS system.
-   */
-  ros::init(argc, argv, "listener");
+int main(int argc, char **argv) {
+  ros::init(argc, argv, "estimator_test");
 
-  /**
-   * NodeHandle is the main access point to communications with the ROS system.
-   * The first NodeHandle constructed will fully initialize this node, and the last
-   * NodeHandle destructed will close down the node.
-   */
   ros::NodeHandle n;
+  ros::Subscriber subMocap = n.subscribe("mocap_output", 1000,
+                                         callback_estimator);
+  ros::Publisher pubEstimate = n
+      .advertise<muellerlab_rostools::estimator_output>("estimator", 1000);
 
-  /**
-   * The subscribe() call is how you tell ROS that you want to receive messages
-   * on a given topic.  This invokes a call to the ROS
-   * master node, which keeps a registry of who is publishing and who
-   * is subscribing.  Messages are passed to a callback function, here
-   * called chatterCallback.  subscribe() returns a Subscriber object that you
-   * must hold on to until you want to unsubscribe.  When all copies of the Subscriber
-   * object go out of scope, this callback will automatically be unsubscribed from
-   * this topic.
-   *
-   * The second parameter to the subscribe() function is the size of the message
-   * queue.  If messages are arriving faster than they are being processed, this
-   * is the number of messages that will be buffered up before beginning to throw
-   * away the oldest ones.
-   */
-  ros::Subscriber sub = n.subscribe("chatter", 1000, chatterCallback);
+  //Set everything up.
+  HardwareTimer timer;
 
-  /**
-   * ros::spin() will enter a loop, pumping callbacks.  With this version, all
-   * callbacks will be called from within this thread (the main one).  ros::spin()
-   * will exit when Ctrl-C is pressed, or the node is shutdown by the master.
-   */
-  ros::spin();
+  est.reset(new MocapStateEstimator(&timer));
+  QuadcopterController ctrl;
+
+  double const mainLoopFrequency = 50;  //Hz
+
+  Vec3d desiredPosition(0, 0, 2.0);
+
+  cout << "Waiting for estimator initialization...\n";
+  while (ros::ok()) {
+    if (est->GetIsInitialized()) {
+      break;
+    } else {
+      //don't try to run a controller without a proper estimate!
+      ros::spinOnce();
+      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+  }
+  cout << "Estimator initialized, continuing.\n";
+
+  ros::Rate loop_rate(mainLoopFrequency);
+  while (ros::ok()) {
+    ros::spinOnce();
+    Vec3d const predAcc(0, 0, 0);
+    Vec3d const predAngVel(0, 0, 0);
+    est->Predict(predAcc, predAngVel);
+
+    Vec3d cmdAngVel;
+    double cmdThrust;
+    ctrl.Run(est->GetPosition(), est->GetVelocity(), est->GetAttitude(),
+             desiredPosition, Vec3d(0, 0, 0), Vec3d(0, 0, 0), cmdAngVel,
+             cmdThrust);
+
+    //Publish estimator data:
+    muellerlab_rostools::estimator_output estOutMsg;
+    estOutMsg.header.stamp = ros::Time::now();
+
+    estOutMsg.posx = est->GetPosition().x;
+    estOutMsg.posy = est->GetPosition().y;
+    estOutMsg.posz = est->GetPosition().z;
+
+    estOutMsg.velx = est->GetVelocity().x;
+    estOutMsg.vely = est->GetVelocity().y;
+    estOutMsg.velz = est->GetVelocity().z;
+
+    estOutMsg.attq0 = est->GetAttitude()[0];
+    estOutMsg.attq1 = est->GetAttitude()[1];
+    estOutMsg.attq2 = est->GetAttitude()[2];
+    estOutMsg.attq3 = est->GetAttitude()[3];
+
+    estOutMsg.attyaw = est->GetAttitude().ToEulerYPR().x;
+    estOutMsg.attpitch = est->GetAttitude().ToEulerYPR().y;
+    estOutMsg.attroll = est->GetAttitude().ToEulerYPR().z;
+
+    estOutMsg.angvelx = est->GetAngularVelocity().x;
+    estOutMsg.angvely = est->GetAngularVelocity().y;
+    estOutMsg.angvelz = est->GetAngularVelocity().z;
+
+    pubEstimate.publish(estOutMsg);
+    //todo: transmit the commanded thrust, angular velocity
+    loop_rate.sleep();
+  }
 
   return 0;
 }

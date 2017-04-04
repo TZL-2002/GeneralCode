@@ -207,7 +207,7 @@ int main(int argc, char **argv) {
     logfile << "\n";
 
 
-
+    loop_rate.sleep();
   }
   printf("Done.\n");
   logfile.close();
