@@ -42,6 +42,8 @@ int main(int argc, char **argv) {
   const double simulationFrequency = 250.0;  //run the simulation at this rate
   const double mocapOuputFrequency = 100;//[s] Ideally, 1/mocapOuptputFreq is a constant multiple of 1/simulationFrequency.
 
+  double const commandRadioPeriod = 1.0/50.0;  //[s], Rate at which we send commands to the vehicle
+
   const double endTime = 10.0f;  //[s]
   HardwareTimer simTimer;
 
@@ -55,7 +57,7 @@ int main(int argc, char **argv) {
   double motorMaxSpeed = 2700;  //rad/s
   double propThrustFromSpeedSqr = (2.42e-8);  //N/(rad/s)**2
   double propTorqueFromSpeedSqr = propThrustFromSpeedSqr * 0.005964552;
-  double motorTimeConst = 0.040;  //totally made up.
+  double motorTimeConst = 0.004;  //totally made up.
   double motorInertia = 4.2e-8;
 
   uint8_t quadId = 1;  //for the UWB network
@@ -76,8 +78,8 @@ int main(int argc, char **argv) {
                                  motorTimeConst, motorInertia, quadId));
 
   //create an initial error:
-  Vec3d const initErrPos = Vec3d(1, 0, 0);
-  Rotationd const initErrAtt = Rotationd::FromEulerYPR(20 * M_PI / 180.0,
+  Vec3d const initErrPos = Vec3d(0, 0, 0);
+  Rotationd const initErrAtt = Rotationd::FromEulerYPR(0 * M_PI / 180.0,
                                                        0 * M_PI / 180.0, 0);
   quad->SetPosition(initErrPos);
   quad->SetAttitude(initErrAtt);
@@ -115,7 +117,7 @@ int main(int argc, char **argv) {
   //where we want the quadcopter to fly to:
   Vec3d desPos(0, 0, 1.5);
   double posAmpl = 1.0;  //[m]
-  double posFreq = 1.0;  //[rad/s]
+  double posFreq = 0.0;  //[rad/s]
 
   //file for logging:
   ofstream logfile;
@@ -129,10 +131,10 @@ int main(int argc, char **argv) {
 
   ros::Rate loop_rate(simulationFrequency);
 
+  Timer cmdRadioTimer(&simTimer);
   while (ros::ok()) {
     //want to fly a sinusoid:
     desPos.x = posAmpl * sin(posFreq * t.GetSeconds<double>());
-    quad->SetDesiredPosition(desPos);
     quad->Run();
     uwbNetwork->Run();
     // automatically advanced simTimer.AdvanceMicroSeconds(uint64_t(dt * 1e6));
@@ -140,6 +142,19 @@ int main(int argc, char **argv) {
     if (t.GetSeconds<double>() > timePrintNextInfo) {
       timePrintNextInfo += 1;
       cout << "Current sim time = " << t.GetSeconds<double>() << "; pos = <" << toCSV(quad->GetPosition()) << ">\n";
+    }
+
+    if(cmdRadioTimer.GetSeconds<double>() > commandRadioPeriod ){
+      cmdRadioTimer.Reset();
+      RadioTypes::RadioMessageDecoded msg;
+      msg.targetId = quadId;
+      msg.type = RadioTypes::positionCommand;
+      msg.floats[0] = float(desPos[0])/float(RadioTypes::RadioMessageDecoded::RADIO_POS_MSG_SCALE);
+      msg.floats[1] = float(desPos[1])/float(RadioTypes::RadioMessageDecoded::RADIO_POS_MSG_SCALE);
+      msg.floats[2] = float(desPos[2])/float(RadioTypes::RadioMessageDecoded::RADIO_POS_MSG_SCALE);
+      msg.floats[3] = 0.0f;
+      msg.flags = 0;
+      quad->SetCommandRadioMsg(msg);
     }
 
     if (t.GetSeconds<double>() > timePublishNextMocap) {
@@ -153,9 +168,9 @@ int main(int argc, char **argv) {
       mocapOutMsg.posz = quad->GetPosition().z;
 
       mocapOutMsg.attq0 = quad->GetAttitude()[0];
-      mocapOutMsg.attq1 = quad->GetAttitude()[0];
-      mocapOutMsg.attq2 = quad->GetAttitude()[0];
-      mocapOutMsg.attq3 = quad->GetAttitude()[0];
+      mocapOutMsg.attq1 = quad->GetAttitude()[1];
+      mocapOutMsg.attq2 = quad->GetAttitude()[2];
+      mocapOutMsg.attq3 = quad->GetAttitude()[3];
 
       mocapOutMsg.attyaw = quad->GetAttitude().ToEulerYPR().x;
       mocapOutMsg.attpitch = quad->GetAttitude().ToEulerYPR().y;
