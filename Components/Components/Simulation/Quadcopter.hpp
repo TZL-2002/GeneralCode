@@ -84,8 +84,8 @@ class Quadcopter : public SimulationObject {
     _logic.AddRangingTargetId(id, pos);
   }
 
-  void SetDesiredPosition(Vec3d pos) {
-    _logic.SetDesiredPosition(Vec3f(pos));
+  void SetCommandRadioMsg(RadioTypes::RadioMessageDecoded const msg) {
+    _logic.SetRadioMessage(msg);
   }
 
  private:

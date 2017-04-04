@@ -30,6 +30,10 @@ enum Type{
 
 struct RadioMessageDecoded {
  public:
+  enum RadioMsgScales {
+    RADIO_POS_MSG_SCALE = 5,
+  };
+
   RadioMessageDecoded() {
     type = invalid;
     flags = 0;

@@ -135,10 +135,6 @@ class QuadcopterLogic {
     return 0;
   }
 
-  void SetDesiredPosition(Vec3f pos) {
-    _desPos = pos;
-  }
-
   void TestMotors(bool in, float thrustFrac) {
     _testMotorsOn = in;
     _testMotorsThrustFrac = thrustFrac;

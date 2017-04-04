@@ -37,10 +37,13 @@ int main(void) {
   double motorMaxSpeed = 2700;  //rad/s
   double propThrustFromSpeedSqr = (2.42e-8);  //N/(rad/s)**2
   double propTorqueFromSpeedSqr = propThrustFromSpeedSqr * 0.005964552;
-  double motorTimeConst = 0.040;  //totally made up.
+  double motorTimeConst = 0.0040;  //totally made up.
   double motorInertia = 4.2e-8;
 
   uint8_t quadId = 1;  //for the UWB network
+
+  //Command radio msgs
+  double const commandRadioPeriod = 1.0/50.0;  //[s], Rate at which we send commands to the vehicle
 
   //noise in the UWB system:
   double uwbNoiseStdDev = 50e-3;  //[m]
@@ -59,7 +62,7 @@ int main(void) {
 
   //create an initial error:
   Vec3d const initErrPos = Vec3d(1, 0, 0);
-  Rotationd const initErrAtt = Rotationd::FromEulerYPR(20 * M_PI / 180.0,
+  Rotationd const initErrAtt = Rotationd::FromEulerYPR(0 * M_PI / 180.0,
                                                        0 * M_PI / 180.0, 0);
   quad->SetPosition(initErrPos);
   quad->SetAttitude(initErrAtt);
@@ -106,10 +109,11 @@ int main(void) {
   printf("Starting simulation\n");
   Timer t(&simTimer);
   double nextPrintTime = 0;
+
+  Timer cmdRadioTimer(&simTimer);
   while (t.GetSeconds<double>() < endTime) {
     //want to fly a sinusoid:
     desPos.x = posAmpl * sin(posFreq * t.GetSeconds<double>());
-    quad->SetDesiredPosition(desPos);
     quad->Run();
     uwbNetwork->Run();
     simTimer.AdvanceMicroSeconds(uint64_t(dt * 1e6));
@@ -117,6 +121,19 @@ int main(void) {
     if (t.GetSeconds<double>() > nextPrintTime) {
       nextPrintTime += 1;
       printf("Current sim time = %fs\n", t.GetSeconds<double>());
+    }
+
+    if(cmdRadioTimer.GetSeconds<double>() > commandRadioPeriod ){
+      cmdRadioTimer.Reset();
+      RadioTypes::RadioMessageDecoded msg;
+      msg.targetId = quadId;
+      msg.type = RadioTypes::positionCommand;
+      msg.floats[0] = float(desPos[0])/float(RadioTypes::RadioMessageDecoded::RADIO_POS_MSG_SCALE);
+      msg.floats[1] = float(desPos[1])/float(RadioTypes::RadioMessageDecoded::RADIO_POS_MSG_SCALE);
+      msg.floats[2] = float(desPos[2])/float(RadioTypes::RadioMessageDecoded::RADIO_POS_MSG_SCALE);
+      msg.floats[3] = 0.0f;
+      msg.flags = 0;
+      quad->SetCommandRadioMsg(msg);
     }
     //Write the simulation state to a file:
     logfile << t.GetSeconds<double>() << ",";

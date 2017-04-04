@@ -140,7 +140,6 @@ int main(int argc, char **argv) {
     if (t.GetSeconds<double>() > timePrintNextInfo) {
       timePrintNextInfo += 1;
       cout << "Current sim time = " << t.GetSeconds<double>() << "; pos = <" << toCSV(quad->GetPosition()) << ">\n";
-      //printf("Current sim time = %fs, position = %s\n", , toCSV(quad->GetPosition()).str());
     }
 
     if (t.GetSeconds<double>() > timePublishNextMocap) {

@@ -282,9 +282,8 @@ void QuadcopterLogic::RunControllerFullyAutonomous() {
   Vec3f const estAngVel = _kf.GetAngularVelocity();
 
   //read the radio:
-  float const RADIO_POS_MSG_SCALE = 5.0f;
   for (int i = 0; i < 3; i++) {
-    _desPos[i] = _radioMessage.msg.floats[i] * RADIO_POS_MSG_SCALE;
+    _desPos[i] = _radioMessage.msg.floats[i] * float(RadioTypes::RadioMessageDecoded::RADIO_POS_MSG_SCALE);
   }
 
   //Run the controller
