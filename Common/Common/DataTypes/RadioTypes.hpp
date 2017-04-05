@@ -58,7 +58,7 @@ struct RadioMessageDecoded {
     targetId = 0;
   }
 
-  static inline void CreateRawDataPositionCommand(uint8_t const targetId,
+  static inline void CreateRawPositionCommand(uint8_t const targetId,
                                                   uint8_t const flags,
                                                   Vec3f const desPos,
                                                   uint8_t rawOut[32]) {
@@ -75,7 +75,7 @@ struct RadioMessageDecoded {
                                                   float const desTotalThrust,
                                                   Vec3f const desAngVel,
                                                   uint8_t rawOut[32]) {
-    rawOut[IDX_TYPE] = positionCommand;
+    rawOut[IDX_TYPE] = externalRatesCmd;
     rawOut[IDX_TARGET_ID] = targetId;
     rawOut[IDX_FLAGS] = flags;
     rawOut[IDX_FLOATS] = encodeToRadioByte(desTotalThrust, MAX_VAL_CMD_THRUST);

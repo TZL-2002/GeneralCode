@@ -2,6 +2,7 @@
 
 #include <vector>
 #include <memory>
+#include <iostream>
 #include <Eigen/Dense>
 
 #include "Common/Math/Vec3.hpp"
@@ -84,7 +85,8 @@ class Quadcopter : public SimulationObject {
     _logic.AddRangingTargetId(id, pos);
   }
 
-  void SetCommandRadioMsg(RadioTypes::RadioMessageDecoded const msg) {
+  void SetCommandRadioMsg(uint8_t const raw[32]) {
+    RadioTypes::RadioMessageDecoded msg = RadioTypes::RadioMessageDecoded(raw);
     _logic.SetRadioMessage(msg);
   }
 

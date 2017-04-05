@@ -19,6 +19,7 @@ class QuadcopterMixer {
     _motorID[1] = 1;
     _motorID[2] = 2;
     _motorID[3] = 3;
+    _maxThrust = 1000000.0f;//just a very large number
   }
 
   void SetParameters(float armLength, float propellerThrustFromSpeedSqr,

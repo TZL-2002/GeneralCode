@@ -19,23 +19,23 @@
 #include "muellerlab_rostools/simulator_truth.h"
 #include "muellerlab_rostools/radio_command.h"
 
-struct{
-  std::mutex mutex;//protect against concurrency problems
+using namespace std;
+
+struct {
+  mutex msgMutex;  //protect against concurrency problems
   uint8_t raw[32];
   bool isNew;
 } latestRadioCmdMessage;
 
-void callback_estimator(const muellerlab_rostools::radio_command& msg) {
-  std::lock_guard<std::mutex> guard(latestRadioCmdMessage.mutex);
+void callbackRadioCmd(const muellerlab_rostools::radio_command& msg) {
+  std::lock_guard<std::mutex> guard(latestRadioCmdMessage.msgMutex);
   latestRadioCmdMessage.isNew = true;
 
   //todo: should be a nicer way to do this, using e.g. memcpy...
-  for(int i=0; i<32; i++){
+  for (int i = 0; i < 32; i++) {
     latestRadioCmdMessage.raw[i] = msg.raw[i];
   }
 }
-
-using namespace std;
 
 template<typename Real>
 string toCSV(const Vec3<Real> v) {
@@ -50,15 +50,20 @@ int main(int argc, char **argv) {
   ////////////////////////////////////////////////////////////////
   ros::init(argc, argv, "simulator");
   ros::NodeHandle n;
-  ros::Publisher pubSimTruth = n.advertise<muellerlab_rostools::simulator_truth>("simulator_truth", 1000);
-  ros::Publisher pubMoCap = n.advertise<muellerlab_rostools::mocap_output>("mocap_output", 1000);
+  ros::Subscriber subRadioCmd = n.subscribe("radio_command", 1000,
+                                         callbackRadioCmd);
+  ros::Publisher pubSimTruth =
+      n.advertise<muellerlab_rostools::simulator_truth>("simulator_truth",
+                                                        1000);
+  ros::Publisher pubMoCap = n.advertise<muellerlab_rostools::mocap_output>(
+      "mocap_output", 1000);
 
   ////////////////////////////////////////////////////////////////
   //Simulator setup
   ////////////////////////////////////////////////////////////////
   //Basic timing:
   const double simulationFrequency = 250.0;  //run the simulation at this rate
-  const double mocapOuputFrequency = 100;//[s] Ideally, 1/mocapOuptputFreq is a constant multiple of 1/simulationFrequency.
+  const double mocapOuputFrequency = 100;  //[s] Ideally, 1/mocapOuptputFreq is a constant multiple of 1/simulationFrequency.
 
   const double endTime = 10.0f;  //[s]
   HardwareTimer simTimer;
@@ -71,7 +76,7 @@ int main(int argc, char **argv) {
   double armLength = 46e-3;  //[m]
   double motorMinSpeed = 400;  //rad/s
   double motorMaxSpeed = 2700;  //rad/s
-  double propThrustFromSpeedSqr = (2.42e-8);  //N/(rad/s)**2
+  double propThrustFromSpeedSqr = (3.58e-8);  //N/(rad/s)**2
   double propTorqueFromSpeedSqr = propThrustFromSpeedSqr * 0.005964552;
   double motorTimeConst = 0.004;  //totally made up.
   double motorInertia = 4.2e-8;
@@ -149,6 +154,7 @@ int main(int argc, char **argv) {
 
   Timer cmdRadioTimer(&simTimer);
   while (ros::ok()) {
+    ros::spinOnce();
     //want to fly a sinusoid:
     desPos.x = posAmpl * sin(posFreq * t.GetSeconds<double>());
     quad->Run();
@@ -157,29 +163,28 @@ int main(int argc, char **argv) {
 
     if (t.GetSeconds<double>() > timePrintNextInfo) {
       timePrintNextInfo += 1;
-      cout << "Current sim time = " << t.GetSeconds<double>() << "; pos = <" << toCSV(quad->GetPosition()) << ">\n";
+      cout << "Current sim time = " << t.GetSeconds<double>() << "; pos = <"
+           << toCSV(quad->GetPosition()) << ">\n";
     }
 
-    /*
     {
       //see if there are any new radio messages. We put this in {braces} for the scoped mutex trick
-      std::lock_guard<std::mutex> guard(latestRadioCmdMessage.mutex);
-      if(latestRadioCmdMessage.isNew){
+      std::lock_guard<std::mutex> guard(latestRadioCmdMessage.msgMutex);
+      if (latestRadioCmdMessage.isNew) {
+        latestRadioCmdMessage.isNew = false;
         quad->SetCommandRadioMsg(latestRadioCmdMessage.raw);
       }
     }
-    */
-    if(cmdRadioTimer.GetSeconds<double>() > 1/50.0 ){
-      cmdRadioTimer.Reset();
-
-      uint8_t rawRadioMsg[32];
-      RadioTypes::RadioMessageDecoded::CreateRawDataPositionCommand(quadId, 0, Vec3f(desPos), rawRadioMsg);
-      quad->SetCommandRadioMsg(rawRadioMsg);
-    }
-
+//    if(cmdRadioTimer.GetSeconds<double>() > 1/50.0 ){
+//      cmdRadioTimer.Reset();
+//
+//      uint8_t rawRadioMsg[32];
+//      RadioTypes::RadioMessageDecoded::CreateRawDataPositionCommand(quadId, 0, Vec3f(desPos), rawRadioMsg);
+//      quad->SetCommandRadioMsg(rawRadioMsg);
+//    }
 
     if (t.GetSeconds<double>() > timePublishNextMocap) {
-      timePublishNextMocap += 1/mocapOuputFrequency;
+      timePublishNextMocap += 1 / mocapOuputFrequency;
 
       muellerlab_rostools::mocap_output mocapOutMsg;
       mocapOutMsg.header.stamp = ros::Time::now();
@@ -199,7 +204,8 @@ int main(int argc, char **argv) {
       mocapOutMsg.attq2 = measAtt[2];
       mocapOutMsg.attq3 = measAtt[3];
 
-      measAtt.ToEulerYPR(mocapOutMsg.attyaw, mocapOutMsg.attpitch, mocapOutMsg.attroll);
+      measAtt.ToEulerYPR(mocapOutMsg.attyaw, mocapOutMsg.attpitch,
+                         mocapOutMsg.attroll);
 
       pubMoCap.publish(mocapOutMsg);
 
@@ -218,8 +224,8 @@ int main(int argc, char **argv) {
       simTruthMsg.attq1 = quad->GetAttitude()[1];
       simTruthMsg.attq2 = quad->GetAttitude()[2];
       simTruthMsg.attq3 = quad->GetAttitude()[3];
-      quad->GetAttitude().ToEulerYPR(simTruthMsg.attyaw, simTruthMsg.attpitch, simTruthMsg.attroll);
-
+      quad->GetAttitude().ToEulerYPR(simTruthMsg.attyaw, simTruthMsg.attpitch,
+                                     simTruthMsg.attroll);
 
       simTruthMsg.angvelx = quad->GetAngularVelocity().x;
       simTruthMsg.angvely = quad->GetAngularVelocity().y;
@@ -254,7 +260,6 @@ int main(int argc, char **argv) {
     logfile << toCSV(desPos);
 
     logfile << "\n";
-
 
     loop_rate.sleep();
   }

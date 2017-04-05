@@ -150,26 +150,28 @@ void QuadcopterLogic::Run() {
 
   //////////////////////////////////////////////////////////
   //parse incoming communications
-  _radioMessage.isNew = false;
+  if(_radioMessage.isNew){
+    _radioMessage.isNew = false;
 
-  if (_radioMessage.msg.type == RadioTypes::emergencyKillAll) {
-    //always obey this command
-    _state = FS_KILLED;
-  } else if (_radioMessage.msg.targetId == _myId) {
-    //message is for us
-    if ((_state != FS_PANIC) && (_state != FS_KILLED)) {
-      //we're allowed to listen.
-      switch (_radioMessage.msg.type) {
-        case RadioTypes::positionCommand:
-          _state = FS_FULLY_AUTONOMOUS;
-          break;
-        case RadioTypes::remoteControlAttitude:
-          _state = FS_JOYSTICK_ATT_CONTROL;
-          break;
-        case RadioTypes::externalRatesCmd:
-          _state = FS_EXTERNAL_RATES_CONTROL;
-          break;
-      }
+    if (_radioMessage.msg.type == RadioTypes::emergencyKillAll) {
+      //always obey this command
+      _state = FS_KILLED;
+    } else if (_radioMessage.msg.targetId == _myId) {
+      //message is for us
+      if ((_state != FS_PANIC) && (_state != FS_KILLED)) {
+        //we're allowed to listen.
+        switch (_radioMessage.msg.type) {
+          case RadioTypes::positionCommand:
+            _state = FS_FULLY_AUTONOMOUS;
+            break;
+          case RadioTypes::remoteControlAttitude:
+            _state = FS_JOYSTICK_ATT_CONTROL;
+            break;
+          case RadioTypes::externalRatesCmd:
+            _state = FS_EXTERNAL_RATES_CONTROL;
+            break;
+        }// switch (_radioMessage.msg.type)
+      }// if ((_state != FS_PANIC) && (_state != FS_KILLED))
     }
   }
 
@@ -402,8 +404,8 @@ void QuadcopterLogic::RunControllerJoystickAttitudeControl() {
 void QuadcopterLogic::RunControllerExternalRatesControl() {
   Vec3f const estAngVel = _kf.GetAngularVelocity();
 
-  float totalNormThrust  = _radioMessage.msg.floats[3];
-  Vec3f desAngVel = Vec3f(_radioMessage.msg.floats[0],_radioMessage.msg.floats[1],_radioMessage.msg.floats[2]);
+  float totalNormThrust  = _radioMessage.msg.floats[0];
+  Vec3f desAngVel = Vec3f(_radioMessage.msg.floats[1],_radioMessage.msg.floats[2],_radioMessage.msg.floats[3]);
 
   Vec3f const desTorque = _angVelCtrl.GetDesiredTorques(desAngVel, estAngVel);
 
@@ -413,6 +415,18 @@ void QuadcopterLogic::RunControllerExternalRatesControl() {
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(desMotorForces[i]);
   }
+
+  /*
+  printf("des motor forces: ");
+  for (int i = 0; i < 4; i++) {
+    printf("%.5f, ", desMotorForces[i]);
+  }
+  printf("\tdes motor speeds: ");
+  for (int i = 0; i < 4; i++) {
+    printf("%.5f, ", _desMotorSpeeds[i]);
+  }
+  printf("\n");
+  */
 
   return;
 }
