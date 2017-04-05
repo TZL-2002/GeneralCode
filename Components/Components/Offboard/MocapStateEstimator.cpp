@@ -90,9 +90,6 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
       or (distMeasAtt > _measRejectDistRotation)) {
     _numMeasRejected++;
   } else {
-    //good measurement, use it:
-    _lastGoodMeasUpdate.Reset();
-
     /////////Run the attitude estimate:
     double const dtMeas = _lastGoodMeasUpdate.GetSeconds<double>();
 
@@ -110,6 +107,9 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
     Vec3d measErr = measPos - _pos;
     _pos += _posGainPos * measErr;
     _vel += _posGainVel * measErr;
+
+    //good measurement, use it:
+    _lastGoodMeasUpdate.Reset();
   }
 
 }
