@@ -64,43 +64,41 @@ int main(int argc, char **argv) {
   ros::Rate loop_rate(mainLoopFrequency);
   while (ros::ok()) {
     ros::spinOnce();
-    Vec3d const predAcc(0, 0, 0);
-    Vec3d const predAngVel(0, 0, 0);
-    est->Predict(predAcc, predAngVel);
 
     //Publish estimator data:
     muellerlab_rostools::estimator_output estOutMsg;
     estOutMsg.header.stamp = ros::Time::now();
     estOutMsg.vehicleID = est->GetID();
 
-    estOutMsg.posx = est->GetPosition().x;
-    estOutMsg.posy = est->GetPosition().y;
-    estOutMsg.posz = est->GetPosition().z;
+    MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(0);
 
-    estOutMsg.velx = est->GetVelocity().x;
-    estOutMsg.vely = est->GetVelocity().y;
-    estOutMsg.velz = est->GetVelocity().z;
+    estOutMsg.posx = estState.pos.x;
+    estOutMsg.posy = estState.pos.y;
+    estOutMsg.posz = estState.pos.z;
 
-    estOutMsg.attq0 = est->GetAttitude()[0];
-    estOutMsg.attq1 = est->GetAttitude()[1];
-    estOutMsg.attq2 = est->GetAttitude()[2];
-    estOutMsg.attq3 = est->GetAttitude()[3];
+    estOutMsg.velx = estState.vel.x;
+    estOutMsg.vely = estState.vel.y;
+    estOutMsg.velz = estState.vel.z;
 
-    estOutMsg.attyaw = est->GetAttitude().ToEulerYPR().x;
-    estOutMsg.attpitch = est->GetAttitude().ToEulerYPR().y;
-    estOutMsg.attroll = est->GetAttitude().ToEulerYPR().z;
+    estOutMsg.attq0 = estState.att[0];
+    estOutMsg.attq1 = estState.att[1];
+    estOutMsg.attq2 = estState.att[2];
+    estOutMsg.attq3 = estState.att[3];
 
-    estOutMsg.angvelx = est->GetAngularVelocity().x;
-    estOutMsg.angvely = est->GetAngularVelocity().y;
-    estOutMsg.angvelz = est->GetAngularVelocity().z;
+    estOutMsg.attyaw = estState.att.ToEulerYPR().x;
+    estOutMsg.attpitch = estState.att.ToEulerYPR().y;
+    estOutMsg.attroll = estState.att.ToEulerYPR().z;
+
+    estOutMsg.angvelx = estState.angVel.x;
+    estOutMsg.angvely = estState.angVel.y;
+    estOutMsg.angvelz = estState.angVel.z;
 
     pubEstimate.publish(estOutMsg);
 
     Vec3d cmdAngVel;
     double cmdThrust;
-    ctrl.Run(est->GetPosition(), est->GetVelocity(), est->GetAttitude(),
-             desiredPosition, Vec3d(0, 0, 0), Vec3d(0, 0, 0), cmdAngVel,
-             cmdThrust);
+    ctrl.Run(estState.pos, estState.vel, estState.att, desiredPosition,
+             Vec3d(0, 0, 0), Vec3d(0, 0, 0), cmdAngVel, cmdThrust);
 
     //Publish the commands:
     muellerlab_rostools::radio_command cmdMsg;
