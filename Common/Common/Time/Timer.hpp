@@ -26,10 +26,10 @@ class __EXPORT Timer {
   template<typename Real>
   void AdjustTimeBySeconds(Real additionalSeconds){
     if(additionalSeconds > 0){
-      _lastResetTime_usec  += uint64_t(additionalSeconds*Real(1e6));
+      _lastResetTime_usec  -= uint64_t(additionalSeconds*Real(1e6));
     }
     else{
-      _lastResetTime_usec  -= uint64_t(additionalSeconds*Real(-1e6));
+      _lastResetTime_usec  += uint64_t(additionalSeconds*Real(-1e6));
     }
   }
 

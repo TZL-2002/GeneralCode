@@ -22,33 +22,20 @@ namespace Offboard {
  */
 class MocapStateEstimator {
  public:
+  struct MocapEstimatedState {
+    Vec3d pos, vel, angVel;
+    Rotationd att;
+  };
+
   MocapStateEstimator(BaseTimer* const masterTimer, unsigned const id);
 
-  unsigned GetID()const{
+  unsigned GetID() const {
     return _id;
   }
 
-  Vec3d GetPosition() const {
-    std::lock_guard<std::mutex> guard(_mutexEstimate);
-    return _pos;
-  }
+  MocapEstimatedState GetPrediction(double const dt) const;
 
-  Vec3d GetVelocity() const {
-    std::lock_guard<std::mutex> guard(_mutexEstimate);
-    return _vel;
-  }
-
-  Rotationd GetAttitude() const {
-    std::lock_guard<std::mutex> guard(_mutexEstimate);
-    return _att;
-  }
-
-  Vec3d GetAngularVelocity() const {
-    std::lock_guard<std::mutex> guard(_mutexEstimate);
-    return _angVel;
-  }
-
-  unsigned GetMeasurementRejectionCount() const{
+  unsigned GetPredictedMeasurementRejectionCount() const {
     std::lock_guard<std::mutex> guard(_mutexEstimate);
     return _numMeasRejected;
   }
@@ -73,9 +60,7 @@ class MocapStateEstimator {
     _angVel = in;
   }
 
-  void Predict(Vec3d const predAcc, Vec3d const predAngVel);//filter prediction step.
-  void UpdateWithMeasurement(Vec3d const position,
-                             Rotationd const attitude);
+  void UpdateWithMeasurement(Vec3d const position, Rotationd const attitude);
 
   uint64_t GetTimeSinceLastGoodMeasurement_us() const {
     return _lastGoodMeasUpdate.GetMicroSeconds();
@@ -85,24 +70,26 @@ class MocapStateEstimator {
     return _initialized;
   }
 
-  void Reset();//Hard reset of all internal states
+  void Reset();  //Hard reset of all internal states
 
  private:
+  //void PredictState(Vec3d const predAcc, Vec3d const predAngVel);//filter prediction step.
+
   unsigned _id;
-  Timer _estimateTimer;  //when our estimate is valid (used for computing time delta)
-  Timer _lastGoodMeasUpdate;
+  Timer _estimateTimer;  //time since we last updated our estimate (whether or not the meas was rejected)
+  Timer _lastGoodMeasUpdate;  //time since we last used a measurement
 
   bool _initialized;
 
-  //our current state estimate:
+  //our state estimate, updated with measurements, true at time _estimateTimer in the past:
   Vec3d _pos, _vel, _angVel;
   Rotationd _att;  //<vector in world frame> = _att*<vector in body frame>
 
   unsigned _numMeasRejected;
 
   //Constants:
-  double _lowPassFiltTimeConstEquivAttitude; //Equivalent cts-time first-order filter time constant for attitude [s]
-  double _posGainPos, _posGainVel; //gain values on the position
+  double _lowPassFiltTimeConstEquivAttitude;  //Equivalent cts-time first-order filter time constant for attitude [s]
+  double _posGainPos, _posGainVel;  //gain values on the position
   double _measRejectDistTranslation, _measRejectDistRotation;  //if the measurement is too far from where we expect, we reject it.
 
   //Thread safety:

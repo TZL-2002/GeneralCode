@@ -2,9 +2,10 @@
 
 using namespace Offboard;
 
-MocapStateEstimator::MocapStateEstimator(BaseTimer* const masterTimer, unsigned const id)
+MocapStateEstimator::MocapStateEstimator(BaseTimer* const masterTimer,
+                                         unsigned const id)
     : _id(id),
-        _estimateTimer(masterTimer),
+      _estimateTimer(masterTimer),
       _lastGoodMeasUpdate(masterTimer),
       _initialized(false) {
   _numMeasRejected = 0;
@@ -15,7 +16,7 @@ MocapStateEstimator::MocapStateEstimator(BaseTimer* const masterTimer, unsigned 
 
   _lowPassFiltTimeConstEquivAttitude = 0.1;
   //from the script "CreateMocapPositionKF.py"
-  _posGainPos = 0.181201093165 ;
+  _posGainPos = 0.181201093165;
   _posGainVel = 1.80975015606;
 }
 
@@ -32,28 +33,22 @@ void MocapStateEstimator::Reset() {
 
 }
 
-void MocapStateEstimator::Predict(Vec3d const predAcc, Vec3d const predAngVel) {
-  std::lock_guard<std::mutex> guard(_mutexEstimate);
-  if (!_initialized) {
-    //nothing to predict
-    Reset();
-    _estimateTimer.Reset();
-    return;
-  }
+MocapStateEstimator::MocapEstimatedState MocapStateEstimator::GetPrediction(
+    double const dt) const {
 
-  //time since last run:
-  float const dt = _estimateTimer.GetSeconds<float>();
-  _estimateTimer.Reset();
+  double dtPredict = dt + _estimateTimer.GetSeconds<double>();
 
-  Vec3d const pos(_pos);
-  Vec3d const vel(_vel);
-  Rotationd const att(_att);
-  Vec3d const angVel(_angVel);
+  MocapEstimatedState est;
+  //TODO should be stored, somehow.
+  Vec3d predAcc(0, 0, 0);
+  Vec3d predAngVel(0, 0, 0);
 
-  _pos = pos + vel * dt;
-  _vel = vel + predAcc * dt;
-  _att = att * Rotationd::FromRotationVector(angVel * dt);
-  _angVel = predAngVel;//assume no change here, either
+  est.pos = _pos + _vel * dtPredict;
+  est.vel = _vel + predAcc * dtPredict;
+  est.att = _att * Rotationd::FromRotationVector(_angVel * dtPredict);
+  est.angVel = predAngVel;  //assume no change here, either
+
+  return est;
 }
 
 void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
@@ -70,7 +65,23 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
     return;
   }
 
-  double const dtMeas = _lastGoodMeasUpdate.GetSeconds<double>();
+  double const dtPredict = _estimateTimer.GetSeconds<double>();
+  if (dtPredict > 0) {
+    Vec3d const pos(_pos);
+    Vec3d const vel(_vel);
+    Rotationd const att(_att);
+    Vec3d const angVel(_angVel);
+
+    //TODO should be stored, somehow.
+    Vec3d predAcc(0, 0, 0);
+    Vec3d predAngVel(0, 0, 0);
+
+    _pos = pos + vel * dtPredict;
+    _vel = vel + predAcc * dtPredict;
+    _att = att * Rotationd::FromRotationVector(angVel * dtPredict);
+    _angVel = predAngVel;  //assume no change here, either
+    _estimateTimer.Reset();
+  }
 
   //decide whether to reject the measurements:
   double const distMeasPos = (measPos - _pos).GetNorm2();
@@ -81,24 +92,25 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
   } else {
     //good measurement, use it:
     _lastGoodMeasUpdate.Reset();
+
+    /////////Run the attitude estimate:
+    double const dtMeas = _lastGoodMeasUpdate.GetSeconds<double>();
+
+    //compute discrete-time time constant:
+    double const c = exp(-dtMeas / _lowPassFiltTimeConstEquivAttitude);
+    /* attitude low-pass: note,
+     *   - if c=0, we get I*_att = _att
+     *   - if c=1, we get  measAtt*_att.Inverse()*_att = measAtt
+     * Everything in between is an interpolation.
+     */
+    _att = Rotationd::FromRotationVector(
+        c * (measAtt * _att.Inverse()).ToRotationVector()) * _att;
+
+    /////////Run the position estimate:
+    Vec3d measErr = measPos - _pos;
+    _pos += _posGainPos * measErr;
+    _vel += _posGainVel * measErr;
   }
-
-  /////////Run the attitude estimate:
-
-  //compute discrete-time time constant:
-  double const c = exp(-dtMeas / _lowPassFiltTimeConstEquivAttitude);
-  /* attitude low-pass: note,
-   *   - if c=0, we get I*_att = _att
-   *   - if c=1, we get  measAtt*_att.Inverse()*_att = measAtt
-   * Everything in between is an interpolation.
-   */
-  _att = Rotationd::FromRotationVector(
-      c * (measAtt * _att.Inverse()).ToRotationVector()) * _att;
-
-  /////////Run the position estimate:
-  Vec3d measErr = measPos - _pos;
-  _pos += _posGainPos*measErr;
-  _vel += _posGainVel*measErr;
 
 }
 
