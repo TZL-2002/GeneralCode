@@ -37,12 +37,12 @@ int main(int argc, char **argv) {
   ros::Publisher pubCmd = n
       .advertise<muellerlab_rostools::radio_command>("radio_command", 1000);
 
-  unsigned const vehicleID = 1;
+  unsigned const vehicleId = 1;
 
   //Set everything up.
   HardwareTimer timer;
 
-  est.reset(new MocapStateEstimator(&timer, vehicleID));
+  est.reset(new MocapStateEstimator(&timer, vehicleId));
   QuadcopterController ctrl;
 
   double const mainLoopFrequency = 50;  //Hz
@@ -105,10 +105,10 @@ int main(int argc, char **argv) {
     //Publish the commands:
     muellerlab_rostools::radio_command cmdMsg;
     cmdMsg.header.stamp = ros::Time::now();
-    cmdMsg.vehicleID = vehicleID;
+    cmdMsg.vehicleID = vehicleId;
     uint8_t rawMsg[32];
     /*
-    RadioTypes::RadioMessageDecoded::CreateRawLowLevelCommand(vehicleID, 0, float(cmdThrust), Vec3f(cmdAngVel), rawMsg);
+    RadioTypes::RadioMessageDecoded::CreateRawLowLevelCommand(vehicleId, 0, float(cmdThrust), Vec3f(cmdAngVel), rawMsg);
     for(int i=0; i<32; i++){
       cmdMsg.raw[i] = rawMsg[i];
     }
@@ -117,7 +117,7 @@ int main(int argc, char **argv) {
     cmdMsg.debugvals[2] = float(cmdAngVel.y);
     cmdMsg.debugvals[3] = float(cmdAngVel.z);
     */
-    RadioTypes::RadioMessageDecoded::CreateRawPositionCommand(vehicleID, 0, desiredPosition, rawMsg);
+    RadioTypes::RadioMessageDecoded::CreateRawPositionCommand(vehicleId, 0, desiredPosition, rawMsg);
     for(int i=0; i<32; i++){
       cmdMsg.raw[i] = rawMsg[i];
     }
