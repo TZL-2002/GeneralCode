@@ -1,4 +1,4 @@
-catkin build  --force-cmake -G"Eclipse CDT4 - Unix Makefiles"
+catkin build  --force-cmake -G"Eclipse CDT4 - Unix Makefiles" -D_ECLIPSE_VERSION=4.6 -DCMAKE_CXX_COMPILER_ARG1=-std=c++11
 
 ROOT=$PWD
 cd build
