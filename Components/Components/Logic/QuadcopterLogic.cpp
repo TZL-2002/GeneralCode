@@ -283,7 +283,7 @@ void QuadcopterLogic::RunControllerFullyAutonomous() {
 
   //read the radio:
   for (int i = 0; i < 3; i++) {
-    _desPos[i] = _radioMessage.msg.floats[i] * float(RadioTypes::RadioMessageDecoded::RADIO_POS_MSG_SCALE);
+    _desPos[i] = _radioMessage.msg.floats[i];
   }
 
   //Run the controller
@@ -554,7 +554,7 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   printf("\t\tcount = %d, type = %d, target = %d, flags = %d\n\t\t",
          _radioMessage.count, _radioMessage.msg.type,
          _radioMessage.msg.targetId, _radioMessage.msg.flags);
-  for (int i = 0; i < RadioTypes::NUM_RADIO_DATA_FIELDS; i++) {
+  for (int i = 0; i < RadioTypes::RadioMessageDecoded::NUM_RADIO_DATA_FIELDS; i++) {
     printf("%.3f, ", double(_radioMessage.msg.floats[i]));
   }
   printf("\n");

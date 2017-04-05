@@ -2,8 +2,9 @@
 
 using namespace Offboard;
 
-MocapStateEstimator::MocapStateEstimator(BaseTimer* const masterTimer)
-    : _estimateTimer(masterTimer),
+MocapStateEstimator::MocapStateEstimator(BaseTimer* const masterTimer, unsigned const id)
+    : _id(id),
+        _estimateTimer(masterTimer),
       _lastGoodMeasUpdate(masterTimer),
       _initialized(false) {
   _numMeasRejected = 0;

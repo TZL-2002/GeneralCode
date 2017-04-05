@@ -22,7 +22,11 @@ namespace Offboard {
  */
 class MocapStateEstimator {
  public:
-  MocapStateEstimator(BaseTimer* const masterTimer);
+  MocapStateEstimator(BaseTimer* const masterTimer, unsigned const id);
+
+  unsigned GetID()const{
+    return _id;
+  }
 
   Vec3d GetPosition() const {
     std::lock_guard<std::mutex> guard(_mutexEstimate);
@@ -84,6 +88,7 @@ class MocapStateEstimator {
   void Reset();//Hard reset of all internal states
 
  private:
+  unsigned _id;
   Timer _estimateTimer;  //when our estimate is valid (used for computing time delta)
   Timer _lastGoodMeasUpdate;
 

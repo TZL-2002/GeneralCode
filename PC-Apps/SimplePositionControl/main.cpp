@@ -16,10 +16,12 @@ using namespace std;
 using namespace Offboard;
 
 int main(void) {
+  return 0;
+#if 0
   //Set everything up.
   HardwareTimer timer;
 
-  MocapStateEstimator est(&timer);
+  MocapStateEstimator est(&timer, 1);
   QuadcopterController ctrl;
 
   double const mainLoopFrequency = 50; //Hz
@@ -65,5 +67,7 @@ int main(void) {
 
     //todo: transmit the commanded thrust, angular velocity
   }
+#endif
 }
+
 

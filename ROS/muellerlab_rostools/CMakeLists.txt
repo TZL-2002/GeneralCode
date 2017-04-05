@@ -53,11 +53,13 @@ include_directories(${EIGEN3_INCLUDE_DIR})
 ##   * add every package in MSG_DEP_SET to generate_messages(DEPENDENCIES ...)
 
 ## Generate messages in the 'msg' folder
+
 add_message_files(
   FILES
 	estimator_output.msg  
 	mocap_output.msg  
 	simulator_truth.msg
+	radio_command.msg
 )
 
 ## Generate services in the 'srv' folder
@@ -146,8 +148,8 @@ include_directories(
 add_executable(talker src/TalkerTest/main.cpp)
 target_link_libraries(talker ${catkin_LIBRARIES})
 
-add_executable(estimator_test src/EstimatorTest/main.cpp)
-target_link_libraries(estimator_test ${catkin_LIBRARIES})
+add_executable(simple_demo src/SimpleDemo/main.cpp)
+target_link_libraries(simple_demo ${catkin_LIBRARIES})
 
 add_executable(simulator src/Simulator/main.cpp)
 target_link_libraries(simulator ${catkin_LIBRARIES})

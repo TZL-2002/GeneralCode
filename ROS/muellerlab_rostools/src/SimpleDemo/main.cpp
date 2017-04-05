@@ -6,7 +6,9 @@
 
 #include "muellerlab_rostools/mocap_output.h"
 #include "muellerlab_rostools/estimator_output.h"
+#include "muellerlab_rostools/radio_command.h"
 
+#include "Common/DataTypes/RadioTypes.hpp"
 #include "Common/Time/HardwareTimer.hpp"
 #include "Components/Offboard/MocapStateEstimator.hpp"
 #include "Components/Offboard/QuadcopterController.hpp"
@@ -17,11 +19,11 @@ using namespace std;
 shared_ptr<MocapStateEstimator> est;
 
 void callback_estimator(const muellerlab_rostools::mocap_output& msg) {
-  if (!est){
-    return;
+  if (est->GetID() == msg.vehicleID) {
+    est->UpdateWithMeasurement(
+        Vec3d(msg.posx, msg.posy, msg.posz),
+        Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
   }
-
-  est->UpdateWithMeasurement(Vec3d(msg.posx, msg.posy, msg.posz), Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
 }
 
 int main(int argc, char **argv) {
@@ -32,11 +34,15 @@ int main(int argc, char **argv) {
                                          callback_estimator);
   ros::Publisher pubEstimate = n
       .advertise<muellerlab_rostools::estimator_output>("estimator", 1000);
+  ros::Publisher pubCmd = n
+      .advertise<muellerlab_rostools::radio_command>("simple_demo", 1000);
+
+  unsigned const vehicleID = 1;
 
   //Set everything up.
   HardwareTimer timer;
 
-  est.reset(new MocapStateEstimator(&timer));
+  est.reset(new MocapStateEstimator(&timer, vehicleID));
   QuadcopterController ctrl;
 
   double const mainLoopFrequency = 50;  //Hz
@@ -62,15 +68,10 @@ int main(int argc, char **argv) {
     Vec3d const predAngVel(0, 0, 0);
     est->Predict(predAcc, predAngVel);
 
-    Vec3d cmdAngVel;
-    double cmdThrust;
-    ctrl.Run(est->GetPosition(), est->GetVelocity(), est->GetAttitude(),
-             desiredPosition, Vec3d(0, 0, 0), Vec3d(0, 0, 0), cmdAngVel,
-             cmdThrust);
-
     //Publish estimator data:
     muellerlab_rostools::estimator_output estOutMsg;
     estOutMsg.header.stamp = ros::Time::now();
+    estOutMsg.vehicleID = est->GetID();
 
     estOutMsg.posx = est->GetPosition().x;
     estOutMsg.posy = est->GetPosition().y;
@@ -94,7 +95,28 @@ int main(int argc, char **argv) {
     estOutMsg.angvelz = est->GetAngularVelocity().z;
 
     pubEstimate.publish(estOutMsg);
-    //todo: transmit the commanded thrust, angular velocity
+
+    Vec3d cmdAngVel;
+    double cmdThrust;
+    ctrl.Run(est->GetPosition(), est->GetVelocity(), est->GetAttitude(),
+             desiredPosition, Vec3d(0, 0, 0), Vec3d(0, 0, 0), cmdAngVel,
+             cmdThrust);
+
+    //Publish the commands:
+    muellerlab_rostools::radio_command cmdMsg;
+    cmdMsg.header.stamp = ros::Time::now();
+    cmdMsg.vehicleID = vehicleID;
+    uint8_t rawMsg[32];
+    RadioTypes::RadioMessageDecoded::CreateRawLowLevelCommand(vehicleID, 0, float(cmdThrust), Vec3f(cmdAngVel), rawMsg);
+    for(int i=0; i<32; i++){
+      cmdMsg.raw[i] = rawMsg[i];
+    }
+    cmdMsg.debugvals[0] = float(cmdThrust);
+    cmdMsg.debugvals[1] = float(cmdAngVel.x);
+    cmdMsg.debugvals[2] = float(cmdAngVel.y);
+    cmdMsg.debugvals[3] = float(cmdAngVel.z);
+    pubCmd.publish(cmdMsg);
+
     loop_rate.sleep();
   }
 

@@ -3,6 +3,7 @@
  */
 
 #include <memory>
+#include <mutex>
 #include <Eigen/Dense>
 
 #include <ros/ros.h>
@@ -16,6 +17,23 @@
 
 #include "muellerlab_rostools/mocap_output.h"
 #include "muellerlab_rostools/simulator_truth.h"
+#include "muellerlab_rostools/radio_command.h"
+
+struct{
+  std::mutex mutex;//protect against concurrency problems
+  uint8_t raw[32];
+  bool isNew;
+} latestRadioCmdMessage;
+
+void callback_estimator(const muellerlab_rostools::radio_command& msg) {
+  std::lock_guard<std::mutex> guard(latestRadioCmdMessage.mutex);
+  latestRadioCmdMessage.isNew = true;
+
+  //todo: should be a nicer way to do this, using e.g. memcpy...
+  for(int i=0; i<32; i++){
+    latestRadioCmdMessage.raw[i] = msg.raw[i];
+  }
+}
 
 using namespace std;
 
@@ -41,8 +59,6 @@ int main(int argc, char **argv) {
   //Basic timing:
   const double simulationFrequency = 250.0;  //run the simulation at this rate
   const double mocapOuputFrequency = 100;//[s] Ideally, 1/mocapOuptputFreq is a constant multiple of 1/simulationFrequency.
-
-  double const commandRadioPeriod = 1.0/50.0;  //[s], Rate at which we send commands to the vehicle
 
   const double endTime = 10.0f;  //[s]
   HardwareTimer simTimer;
@@ -144,24 +160,31 @@ int main(int argc, char **argv) {
       cout << "Current sim time = " << t.GetSeconds<double>() << "; pos = <" << toCSV(quad->GetPosition()) << ">\n";
     }
 
-    if(cmdRadioTimer.GetSeconds<double>() > commandRadioPeriod ){
-      cmdRadioTimer.Reset();
-      RadioTypes::RadioMessageDecoded msg;
-      msg.targetId = quadId;
-      msg.type = RadioTypes::positionCommand;
-      msg.floats[0] = float(desPos[0])/float(RadioTypes::RadioMessageDecoded::RADIO_POS_MSG_SCALE);
-      msg.floats[1] = float(desPos[1])/float(RadioTypes::RadioMessageDecoded::RADIO_POS_MSG_SCALE);
-      msg.floats[2] = float(desPos[2])/float(RadioTypes::RadioMessageDecoded::RADIO_POS_MSG_SCALE);
-      msg.floats[3] = 0.0f;
-      msg.flags = 0;
-      quad->SetCommandRadioMsg(msg);
+    /*
+    {
+      //see if there are any new radio messages. We put this in {braces} for the scoped mutex trick
+      std::lock_guard<std::mutex> guard(latestRadioCmdMessage.mutex);
+      if(latestRadioCmdMessage.isNew){
+        quad->SetCommandRadioMsg(latestRadioCmdMessage.raw);
+      }
     }
+    */
+    if(cmdRadioTimer.GetSeconds<double>() > 1/50.0 ){
+      cmdRadioTimer.Reset();
+
+      uint8_t rawRadioMsg[32];
+      RadioTypes::RadioMessageDecoded::CreateRawDataPositionCommand(quadId, 0, Vec3f(desPos), rawRadioMsg);
+      quad->SetCommandRadioMsg(rawRadioMsg);
+    }
+
 
     if (t.GetSeconds<double>() > timePublishNextMocap) {
       timePublishNextMocap += 1/mocapOuputFrequency;
 
       muellerlab_rostools::mocap_output mocapOutMsg;
       mocapOutMsg.header.stamp = ros::Time::now();
+
+      mocapOutMsg.vehicleID = quadId;
 
       mocapOutMsg.posx = quad->GetPosition().x;
       mocapOutMsg.posy = quad->GetPosition().y;

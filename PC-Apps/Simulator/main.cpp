@@ -125,15 +125,9 @@ int main(void) {
 
     if(cmdRadioTimer.GetSeconds<double>() > commandRadioPeriod ){
       cmdRadioTimer.Reset();
-      RadioTypes::RadioMessageDecoded msg;
-      msg.targetId = quadId;
-      msg.type = RadioTypes::positionCommand;
-      msg.floats[0] = float(desPos[0])/float(RadioTypes::RadioMessageDecoded::RADIO_POS_MSG_SCALE);
-      msg.floats[1] = float(desPos[1])/float(RadioTypes::RadioMessageDecoded::RADIO_POS_MSG_SCALE);
-      msg.floats[2] = float(desPos[2])/float(RadioTypes::RadioMessageDecoded::RADIO_POS_MSG_SCALE);
-      msg.floats[3] = 0.0f;
-      msg.flags = 0;
-      quad->SetCommandRadioMsg(msg);
+      uint8_t rawRadioMsg[32];
+      RadioTypes::RadioMessageDecoded::CreateRawDataPositionCommand(quadId, 0, Vec3f(desPos), rawRadioMsg);
+      quad->SetCommandRadioMsg(rawRadioMsg);
     }
     //Write the simulation state to a file:
     logfile << t.GetSeconds<double>() << ",";
