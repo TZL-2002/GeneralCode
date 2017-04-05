@@ -186,20 +186,46 @@ int main(int argc, char **argv) {
 
       mocapOutMsg.vehicleID = quadId;
 
-      mocapOutMsg.posx = quad->GetPosition().x;
-      mocapOutMsg.posy = quad->GetPosition().y;
-      mocapOutMsg.posz = quad->GetPosition().z;
+      //TODO: noise!
+      Vec3d measPos = quad->GetPosition();
+      Rotationd measAtt = quad->GetAttitude();
 
-      mocapOutMsg.attq0 = quad->GetAttitude()[0];
-      mocapOutMsg.attq1 = quad->GetAttitude()[1];
-      mocapOutMsg.attq2 = quad->GetAttitude()[2];
-      mocapOutMsg.attq3 = quad->GetAttitude()[3];
+      mocapOutMsg.posx = measPos.x;
+      mocapOutMsg.posy = measPos.y;
+      mocapOutMsg.posz = measPos.z;
 
-      mocapOutMsg.attyaw = quad->GetAttitude().ToEulerYPR().x;
-      mocapOutMsg.attpitch = quad->GetAttitude().ToEulerYPR().y;
-      mocapOutMsg.attroll = quad->GetAttitude().ToEulerYPR().z;
+      mocapOutMsg.attq0 = measAtt[0];
+      mocapOutMsg.attq1 = measAtt[1];
+      mocapOutMsg.attq2 = measAtt[2];
+      mocapOutMsg.attq3 = measAtt[3];
+
+      measAtt.ToEulerYPR(mocapOutMsg.attyaw, mocapOutMsg.attpitch, mocapOutMsg.attroll);
 
       pubMoCap.publish(mocapOutMsg);
+
+      //Publish also the simulation truth:
+      muellerlab_rostools::simulator_truth simTruthMsg;
+      simTruthMsg.header.stamp = ros::Time::now();
+      simTruthMsg.posx = quad->GetPosition().x;
+      simTruthMsg.posy = quad->GetPosition().y;
+      simTruthMsg.posz = quad->GetPosition().z;
+
+      simTruthMsg.velx = quad->GetVelocity().x;
+      simTruthMsg.vely = quad->GetVelocity().y;
+      simTruthMsg.velz = quad->GetVelocity().z;
+
+      simTruthMsg.attq0 = quad->GetAttitude()[0];
+      simTruthMsg.attq1 = quad->GetAttitude()[1];
+      simTruthMsg.attq2 = quad->GetAttitude()[2];
+      simTruthMsg.attq3 = quad->GetAttitude()[3];
+      quad->GetAttitude().ToEulerYPR(simTruthMsg.attyaw, simTruthMsg.attpitch, simTruthMsg.attroll);
+
+
+      simTruthMsg.angvelx = quad->GetAngularVelocity().x;
+      simTruthMsg.angvely = quad->GetAngularVelocity().y;
+      simTruthMsg.angvelz = quad->GetAngularVelocity().z;
+
+      pubSimTruth.publish(simTruthMsg);
     }
 
     //Write the simulation state to a file:
