@@ -20,9 +20,20 @@ find_package(catkin REQUIRED COMPONENTS
 ## System dependencies are found with CMake's conventions
 # find_package(Boost REQUIRED COMPONENTS system)
 
+find_package(cmake_modules REQUIRED)
+
+
+LIST(APPEND CMAKE_MODULE_PATH /home/mark/Documents/Repos/LabCode/GeneralCode/ROS/muellerlab_hardware/src/cmake)
+
+# set(CMAKE_MODULE_PATH src/cmake)
 
 find_package(Eigen3 REQUIRED)
-include_directories(${EIGEN3_INCLUDE_DIR})
+find_package(LibUSB REQUIRED)
+
+include_directories(
+  ${EIGEN3_INCLUDE_DIR} 
+  ${LibUSB_INCLUDE_DIRS}
+)
 
 ## Uncomment this if the package has a setup.py. This macro ensures
 ## modules and global scripts declared therein get installed
@@ -55,13 +66,10 @@ include_directories(${EIGEN3_INCLUDE_DIR})
 
 ## Generate messages in the 'msg' folder
 
-add_message_files(
-  FILES
-	estimator_output.msg  
-	mocap_output.msg  
-	simulator_truth.msg
-	radio_command.msg
-)
+# add_message_files(
+# FILES
+# estimator_output.msg  
+# )
 
 ## Generate services in the 'srv' folder
 # add_service_files(
@@ -78,10 +86,11 @@ add_message_files(
 # )
 
 ## Generate added messages and services with any dependencies listed here
-generate_messages(
-  DEPENDENCIES
-	std_msgs  # Or other packages containing msgs
-)
+# generate_messages(
+# DEPENDENCIES
+# std_msgs  # Or other packages containing msgs
+# muellerlab_rostools
+# )
 
 ################################################
 ## Declare ROS dynamic reconfigure parameters ##
@@ -128,6 +137,7 @@ catkin_package(
 # include_directories(include)
 include_directories(
   ${catkin_INCLUDE_DIRS}
+  src/crazyradio
 )
 
 ## Declare a C++ library
@@ -146,22 +156,14 @@ include_directories(
 ## The recommended prefix ensures that target names across packages don't collide
 # add_executable(${PROJECT_NAME}_node src/muellerlab_hardware.cpp)
 
-add_executable(simple_demo src/SimpleDemo/main.cpp)
-target_link_libraries(simple_demo ${catkin_LIBRARIES})
-
-add_executable(simulator src/Simulator/main.cpp)
-target_link_libraries(simulator ${catkin_LIBRARIES})
-
-## Rename C++ executable without prefix
-## The above recommended prefix causes long target names, the following renames the
-## target back to the shorter version for ease of user use
-## e.g. "rosrun someones_pkg node" instead of "rosrun someones_pkg someones_pkg_node"
-# set_target_properties(${PROJECT_NAME}_node PROPERTIES OUTPUT_NAME node PREFIX "")
-
-## Add cmake target dependencies of the executable
-## same as for the library above
-add_dependencies(simulator ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
-add_dependencies(simple_demo ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+add_executable(crazyradio 
+  src/crazyradio/main.c 
+  src/crazyradio/client.c 
+  src/crazyradio/radio.c
+)
+  
+target_link_libraries(crazyradio ${catkin_LIBRARIES} ${LibUSB_LIBRARIES})
+add_dependencies(crazyradio ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
 ## Specify libraries to link a library or executable target against
 # target_link_libraries(${PROJECT_NAME}_node
