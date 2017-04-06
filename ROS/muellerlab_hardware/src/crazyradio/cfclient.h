@@ -21,8 +21,14 @@ typedef struct {
 } cfclient;
 
 
+#ifdef __cplusplus
+extern "C" {
+#endif
 int cfclient_open(cfclient *client);
 int cfclient_close(cfclient *client);
 
 int cfclient_buffer_empty(cfclient *client);
 crtp_message_t *cfclient_buffer_head(cfclient *client);
+#ifdef __cplusplus
+}
+#endif

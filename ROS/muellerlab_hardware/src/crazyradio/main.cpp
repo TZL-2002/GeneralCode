@@ -41,7 +41,7 @@ int handle_message(int status, crtp_message_t *msg) {
 		return 0;
 
 	// Forward to udp
-	sendto(client.netfd, &msg->data, msg->size - 1, 0, &client.client_addr, sizeof(client.client_addr));
+	sendto(client.netfd, &msg->data, msg->size - 1, 0, (const sockaddr*)(&client.client_addr), sizeof(client.client_addr));
 	return 1;
 }
 

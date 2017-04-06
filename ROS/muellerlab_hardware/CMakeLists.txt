@@ -157,7 +157,7 @@ include_directories(
 # add_executable(${PROJECT_NAME}_node src/muellerlab_hardware.cpp)
 
 add_executable(crazyradio 
-  src/crazyradio/main.c 
+  src/crazyradio/main.cpp
   src/crazyradio/client.c 
   src/crazyradio/radio.c
 )
