@@ -33,7 +33,6 @@
 
 #pragma once
 
-
 #include <stdint.h>
 
 #define CRTP_PORT_CONSOLE 0x00
@@ -55,23 +54,22 @@
 #define CRTP_MAX_DATA_SIZE 31
 
 typedef struct {
-	uint8_t size; // Total size of this message, including the header (placed here to overlap with syslink length field)
-	union {
-		uint8_t header;
-		struct {
-			uint8_t channel : 2;
-			uint8_t link : 2;
-			uint8_t port : 4;
-		};
-	};
+  uint8_t size;  // Total size of this message, including the header (placed here to overlap with syslink length field)
+  union {
+    uint8_t header;
+    struct {
+      uint8_t channel :2;
+      uint8_t link :2;
+      uint8_t port :4;
+    };
+  };
 
-	uint8_t data[CRTP_MAX_DATA_SIZE];
-} __attribute__((packed)) crtp_message_t;
-
+  uint8_t data[CRTP_MAX_DATA_SIZE];
+}__attribute__((packed)) crtp_message_t;
 
 typedef struct {
-	float roll; // -20 to 20
-	float pitch;
-	float yaw; // -150 to 150
-	uint16_t thrust;
+  float roll;  // -20 to 20
+  float pitch;
+  float yaw;  // -150 to 150
+  uint16_t thrust;
 } crtp_commander;
