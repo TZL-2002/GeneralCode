@@ -34,10 +34,12 @@ int main(int argc, char **argv) {
                                          callback_estimator);
   ros::Publisher pubEstimate = n
       .advertise<muellerlab_rostools::estimator_output>("estimator", 1000);
-  ros::Publisher pubCmd = n
-      .advertise<muellerlab_rostools::radio_command>("radio_command", 1000);
+  ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
+      "radio_command", 1000);
 
   unsigned const vehicleId = 1;
+
+  bool const useLowLevelCommands = true;
 
   //Set everything up.
   HardwareTimer timer;
@@ -49,7 +51,8 @@ int main(int argc, char **argv) {
 
   Vec3d desiredPosition(0, 0, 2.0);
 
-  cout << "Waiting for estimator initialization, id = [" << est->GetID() << "]...\n";
+  cout << "Waiting for estimator initialization, id = [" << est->GetID()
+       << "]...\n";
   while (ros::ok()) {
     if (est->GetIsInitialized()) {
       break;
@@ -104,26 +107,35 @@ int main(int argc, char **argv) {
     muellerlab_rostools::radio_command cmdMsg;
     cmdMsg.header.stamp = ros::Time::now();
     cmdMsg.vehicleID = vehicleId;
-    uint8_t rawMsg[32];
-    /*
-    RadioTypes::RadioMessageDecoded::CreateRawLowLevelCommand(vehicleId, 0, float(cmdThrust), Vec3f(cmdAngVel), rawMsg);
-    for(int i=0; i<32; i++){
-      cmdMsg.raw[i] = rawMsg[i];
+    uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
+    if (useLowLevelCommands) {
+      RadioTypes::RadioMessageDecoded::CreateRawLowLevelCommand(
+          vehicleId, 0, float(cmdThrust), Vec3f(cmdAngVel), rawMsg);
+      for (int i = 0;
+          i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
+        cmdMsg.raw[i] = rawMsg[i];
+      }
+      cmdMsg.debugvals[0] = float(cmdThrust);
+      cmdMsg.debugvals[1] = float(cmdAngVel.x);
+      cmdMsg.debugvals[2] = float(cmdAngVel.y);
+      cmdMsg.debugvals[3] = float(cmdAngVel.z);
+      pubCmd.publish(cmdMsg);
+
+      RadioTypes::RadioMessageDecoded sent(rawMsg);
+    } else {
+      RadioTypes::RadioMessageDecoded::CreateRawPositionCommand(vehicleId, 0,
+                                                                desiredPosition,
+                                                                rawMsg);
+      for (int i = 0;
+          i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
+        cmdMsg.raw[i] = rawMsg[i];
+      }
+      cmdMsg.debugvals[0] = float(desiredPosition.x);
+      cmdMsg.debugvals[1] = float(desiredPosition.y);
+      cmdMsg.debugvals[2] = float(desiredPosition.z);
+      cmdMsg.debugvals[3] = float(0);
+      pubCmd.publish(cmdMsg);
     }
-    cmdMsg.debugvals[0] = float(cmdThrust);
-    cmdMsg.debugvals[1] = float(cmdAngVel.x);
-    cmdMsg.debugvals[2] = float(cmdAngVel.y);
-    cmdMsg.debugvals[3] = float(cmdAngVel.z);
-    */
-    RadioTypes::RadioMessageDecoded::CreateRawPositionCommand(vehicleId, 0, desiredPosition, rawMsg);
-    for(int i=0; i<32; i++){
-      cmdMsg.raw[i] = rawMsg[i];
-    }
-    cmdMsg.debugvals[0] = float(desiredPosition.x);
-    cmdMsg.debugvals[1] = float(desiredPosition.y);
-    cmdMsg.debugvals[2] = float(desiredPosition.z);
-    cmdMsg.debugvals[3] = float(0);
-    pubCmd.publish(cmdMsg);
 
     loop_rate.sleep();
   }

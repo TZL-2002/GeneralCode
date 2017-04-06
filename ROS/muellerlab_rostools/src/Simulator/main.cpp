@@ -23,7 +23,7 @@ using namespace std;
 
 struct {
   mutex msgMutex;  //protect against concurrency problems
-  uint8_t raw[32];
+  uint8_t raw[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
   bool isNew;
 } latestRadioCmdMessage;
 
@@ -32,7 +32,7 @@ void callbackRadioCmd(const muellerlab_rostools::radio_command& msg) {
   latestRadioCmdMessage.isNew = true;
 
   //todo: should be a nicer way to do this, using e.g. memcpy...
-  for (int i = 0; i < 32; i++) {
+  for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
     latestRadioCmdMessage.raw[i] = msg.raw[i];
   }
 }
@@ -159,7 +159,6 @@ int main(int argc, char **argv) {
     desPos.x = posAmpl * sin(posFreq * t.GetSeconds<double>());
     quad->Run();
     uwbNetwork->Run();
-    // automatically advanced simTimer.AdvanceMicroSeconds(uint64_t(dt * 1e6));
 
     if (t.GetSeconds<double>() > timePrintNextInfo) {
       timePrintNextInfo += 1;
@@ -175,13 +174,6 @@ int main(int argc, char **argv) {
         quad->SetCommandRadioMsg(latestRadioCmdMessage.raw);
       }
     }
-//    if(cmdRadioTimer.GetSeconds<double>() > 1/50.0 ){
-//      cmdRadioTimer.Reset();
-//
-//      uint8_t rawRadioMsg[32];
-//      RadioTypes::RadioMessageDecoded::CreateRawDataPositionCommand(quadId, 0, Vec3f(desPos), rawRadioMsg);
-//      quad->SetCommandRadioMsg(rawRadioMsg);
-//    }
 
     if (t.GetSeconds<double>() > timePublishNextMocap) {
       timePublishNextMocap += 1 / mocapOuputFrequency;
