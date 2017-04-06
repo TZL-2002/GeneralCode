@@ -25,6 +25,39 @@ string toCSV(const Vec3<Real> v) {
 }
 
 int main(void) {
+
+  /*Test radio protocol:
+   float const increment = 1e-6;
+   float val = -RadioTypes::RadioMessageDecoded::MAX_VAL_CMD_ANG_RATES;
+   float maxErr = 0;
+   while(true){
+   uint8_t rawMsg[32];
+   RadioTypes::RadioMessageDecoded::CreateRawLowLevelCommand(0, 0,
+   float(0),
+   Vec3f(val, 0, 0),
+   rawMsg);
+
+
+   RadioTypes::RadioMessageDecoded decode = RadioTypes::RadioMessageDecoded(rawMsg);
+
+   float err = fabs(decode.floats[1] - val);
+   if(err > maxErr){
+   printf("val = %.5f -> %.5f, err = %.5f\n", val, decode.floats[1], err);
+   maxErr = err;
+   }
+
+   val += increment;
+
+   if(val > RadioTypes::RadioMessageDecoded::MAX_VAL_CMD_ANG_RATES){
+   break;
+   }
+   }
+   printf("Done.\n");
+   return 0;
+   */
+
+  ////////////////////////////////////////////
+
   //Basic timing:
   const double dt = 1.0 / 250.0;  //run the simulation at this rate
 
@@ -154,21 +187,23 @@ int main(void) {
       timerOffboardMainLoop.AdjustTimeBySeconds(-periodOffboardMainLoop);
 
       //Publish the commands:
-      uint8_t rawMsg[32];
+      uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
       if (useMocapEstimator) {
-        MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(0);
+        MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
+            0);
 
-        //FIXME: fake the estimator
-        estState.pos = quad->GetPosition();
-        estState.vel = quad->GetVelocity();
-        estState.att = quad->GetAttitude();
-        estState.angVel = quad->GetAngularVelocity();
+        if (0) {
+          //FIXME: fake the estimator
+          estState.pos = quad->GetPosition();
+          estState.vel = quad->GetVelocity();
+          estState.att = quad->GetAttitude();
+          estState.angVel = quad->GetAngularVelocity();
+        }
 
         Vec3d cmdAngVel;
         double cmdThrust;
         ctrl.Run(estState.pos, estState.vel, estState.att, desiredPosition,
                  Vec3d(0, 0, 0), Vec3d(0, 0, 0), cmdAngVel, cmdThrust);
-
 
         RadioTypes::RadioMessageDecoded::CreateRawLowLevelCommand(
             vehicleId, 0, float(cmdThrust), Vec3f(cmdAngVel), rawMsg);

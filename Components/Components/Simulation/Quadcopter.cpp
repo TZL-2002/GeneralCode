@@ -109,8 +109,6 @@ void Quadcopter::Run() {
   Vec3d acc = Vec3d(0, 0, -9.81);  //gravity
   acc += _att * totalForce_b / _mass;
 
-  //printf("acc = <%.3f, %.3f, %.3f>\n", acc.x, acc.y, acc.z);
-
   //temp variables
   Vec3d pos = _pos;
   Vec3d vel = _vel;

@@ -29,27 +29,47 @@ struct RadioMessageDecoded {
     IDX_TARGET_ID = IDX_TYPE + 1,
     IDX_FLAGS = IDX_TARGET_ID + 1,
     IDX_FLOATS = IDX_FLAGS + 1,
-    NUM_RADIO_DATA_FIELDS = 4,
+    RADIO_FLOAT_ENCODED_SIZE = 2,  //number of bytes we use to encode a float
+    RADIO_FLOAT_ENCODED_MAX = 1 << (RADIO_FLOAT_ENCODED_SIZE * 8),
+    RADIO_FLOAT_ENCODED_HALF = RADIO_FLOAT_ENCODED_MAX / 2,
+    NUM_RADIO_FLOAT_FIELDS = 4,
+    RAW_PACKET_SIZE = 32,  //Defined by the radio protocol (need this to be >= IDX_FLOATS + RADIO_FLOAT_ENCODED_SIZE * NUM_RADIO_FLOAT_FIELDS)
   };
 
   enum {
-    MAX_VAL_CMD_THRUST = 30,
-    MAX_VAL_CMD_ANG_RATES = 30,
-    MAX_VAL_POS_CMD = 10,
+    MAX_VAL_CMD_THRUST = 15,
+    MAX_VAL_CMD_ANG_RATES = 10,
+    MAX_VAL_CMD_POS = 10,
+    MAX_VAL_DEFAULT = 1,
   };
 
-  static uint8_t encodeToRadioByte(float const valIn, float const limit) {
-    int out = (valIn * 128 / limit) + 128;
+  static void encodeToRadioByte(float const valIn, float const limit,
+                                unsigned const indx,
+                                uint8_t bytes[RAW_PACKET_SIZE]) {
+    int out = int(valIn * RADIO_FLOAT_ENCODED_HALF / limit + 0.5f)
+        + RADIO_FLOAT_ENCODED_HALF;
     if (out < 0) {
-      return 0;
-    } else if (out > 255) {
-      return 255;
+      out = 0;
+    } else if (out >= RADIO_FLOAT_ENCODED_MAX) {
+      out = RADIO_FLOAT_ENCODED_MAX-1;
     }
-    return uint8_t(out);
+
+    //This is probably super non-portable, and a total hack...
+    for (int i = 0; i < RADIO_FLOAT_ENCODED_SIZE; i++) {
+      bytes[indx + i] = (out >> ((RADIO_FLOAT_ENCODED_SIZE - i - 1) * 8)) % 256;  //the last 8 bits.
+    }
+    return;
   }
 
-  static float decodeFromRadioByte(uint8_t const byteIn, float const limit) {
-    return limit * (byteIn - 128) / 128.0f;
+  static float decodeFromRadioBytes(uint8_t const bytesIn[RAW_PACKET_SIZE],
+                                    unsigned const indx, float const limit) {
+    int out = 0;
+    //This is probably super non-portable, and a total hack...
+    for (int i = 0; i < RADIO_FLOAT_ENCODED_SIZE; i++) {
+      out += bytesIn[indx + i] << ((RADIO_FLOAT_ENCODED_SIZE - 1 - i) * 8);
+    }
+    return limit * (out - RADIO_FLOAT_ENCODED_HALF)
+        / float(RADIO_FLOAT_ENCODED_HALF);
   }
 
   RadioMessageDecoded() {
@@ -59,32 +79,35 @@ struct RadioMessageDecoded {
   }
 
   static inline void CreateRawPositionCommand(uint8_t const targetId,
-                                                  uint8_t const flags,
-                                                  Vec3f const desPos,
-                                                  uint8_t rawOut[32]) {
+                                              uint8_t const flags,
+                                              Vec3f const desPos,
+                                              uint8_t rawOut[RAW_PACKET_SIZE]) {
     rawOut[IDX_TYPE] = positionCommand;
     rawOut[IDX_TARGET_ID] = targetId;
     rawOut[IDX_FLAGS] = flags;
     for (int i = 0; i < 3; i++) {
-      rawOut[IDX_FLOATS + i] = encodeToRadioByte(desPos[i], MAX_VAL_POS_CMD);
+      encodeToRadioByte(desPos[i], MAX_VAL_CMD_POS,
+                        IDX_FLOATS + i * RADIO_FLOAT_ENCODED_SIZE, rawOut);
     }
   }
 
   static inline void CreateRawLowLevelCommand(uint8_t const targetId,
-                                                  uint8_t const flags,
-                                                  float const desTotalThrust,
-                                                  Vec3f const desAngVel,
-                                                  uint8_t rawOut[32]) {
+                                              uint8_t const flags,
+                                              float const desTotalThrust,
+                                              Vec3f const desAngVel,
+                                              uint8_t rawOut[RAW_PACKET_SIZE]) {
     rawOut[IDX_TYPE] = externalRatesCmd;
     rawOut[IDX_TARGET_ID] = targetId;
     rawOut[IDX_FLAGS] = flags;
-    rawOut[IDX_FLOATS] = encodeToRadioByte(desTotalThrust, MAX_VAL_CMD_THRUST);
+    encodeToRadioByte(desTotalThrust, MAX_VAL_CMD_THRUST, IDX_FLOATS, rawOut);
     for (int i = 0; i < 3; i++) {
-      rawOut[IDX_FLOATS + i + 1] = encodeToRadioByte(desAngVel[i], MAX_VAL_CMD_ANG_RATES);
+      encodeToRadioByte(desAngVel[i], MAX_VAL_CMD_ANG_RATES,
+                        IDX_FLOATS + (i + 1) * RADIO_FLOAT_ENCODED_SIZE,
+                        rawOut);
     }
   }
 
-  inline RadioMessageDecoded(uint8_t const raw[32]) {
+  inline RadioMessageDecoded(uint8_t const raw[RAW_PACKET_SIZE]) {
     type = raw[IDX_TYPE];
     targetId = raw[IDX_TARGET_ID];
     flags = raw[IDX_FLAGS];
@@ -92,24 +115,27 @@ struct RadioMessageDecoded {
     //scale message:
     switch (type) {
       case positionCommand:
-        for (int i = 0; i < NUM_RADIO_DATA_FIELDS; i++) {
-          floats[i] = decodeFromRadioByte(raw[IDX_FLOATS + i], MAX_VAL_POS_CMD);
+        for (int i = 0; i < NUM_RADIO_FLOAT_FIELDS; i++) {
+          floats[i] = decodeFromRadioBytes(
+              raw, IDX_FLOATS + i * RADIO_FLOAT_ENCODED_SIZE, MAX_VAL_CMD_POS);
         }
         break;
 
       case externalRatesCmd:
-        floats[0] = decodeFromRadioByte(raw[IDX_FLOATS + 0],
-                                        MAX_VAL_CMD_THRUST);
-        for (int i = 1; i < NUM_RADIO_DATA_FIELDS; i++) {
-          floats[i] = decodeFromRadioByte(raw[IDX_FLOATS + i],
-                                          MAX_VAL_CMD_ANG_RATES);
+        floats[0] = decodeFromRadioBytes(
+            raw, IDX_FLOATS + 0 * RADIO_FLOAT_ENCODED_SIZE, MAX_VAL_CMD_THRUST);
+        for (int i = 1; i < NUM_RADIO_FLOAT_FIELDS; i++) {
+          floats[i] = decodeFromRadioBytes(
+              raw, IDX_FLOATS + i * RADIO_FLOAT_ENCODED_SIZE,
+              MAX_VAL_CMD_ANG_RATES);
         }
         break;
 
       case remoteControlAttitude:
       default:  //if you're sending some other type of radio command
-        for (int i = 0; i < NUM_RADIO_DATA_FIELDS; i++) {
-          floats[i] = decodeFromRadioByte(raw[IDX_FLOATS + i], 1.0);
+        for (int i = 0; i < NUM_RADIO_FLOAT_FIELDS; i++) {
+          floats[i] = decodeFromRadioBytes(
+              raw, IDX_FLOATS + i * RADIO_FLOAT_ENCODED_SIZE, MAX_VAL_DEFAULT);
         }
         break;
 
@@ -119,7 +145,7 @@ struct RadioMessageDecoded {
   uint8_t type;
   uint8_t targetId;
   uint8_t flags;
-  float floats[NUM_RADIO_DATA_FIELDS];
+  float floats[NUM_RADIO_FLOAT_FIELDS];
  private:
 };
 

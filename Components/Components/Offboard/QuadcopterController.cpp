@@ -4,7 +4,7 @@ using namespace Offboard;
 
 QuadcopterController::QuadcopterController() {
   //control (tuning) parameters:
-  const float posControl_natFreq = 2.0f;
+  const float posControl_natFreq = 1.0f;
   const float posControl_damping = 0.7f;
 
   const float attControl_timeConst_xy = 0.300f;
@@ -30,7 +30,7 @@ void QuadcopterController::Run(Vec3d const curPos, Vec3d const curVel,
   Vec3f const cmdThrustDir = cmdProperAcc / normCmdProperAcc;
 
   //this ensures that we always produce the required z-acceleration (up to some maximum)
-  float const MIN_THRUST_CORR_FAC = 1.00f;
+  float const MIN_THRUST_CORR_FAC = 0.80f;
   float const thrustCorrFactor = (Rotationf(curAtt) * Vec3f(0, 0, 1)).z;
   float const thrustCorrFactorSaturated =
       thrustCorrFactor < MIN_THRUST_CORR_FAC ?
@@ -43,9 +43,9 @@ void QuadcopterController::Run(Vec3d const curPos, Vec3d const curVel,
   Vec3f const e3(0, 0, 1);
   const float cosAngle = cmdThrustDir.Dot(e3);
   float angle;
-  if (cosAngle > 0.9999f) {
+  if (cosAngle >= (1-1e-12f)) {
     angle = 0;
-  } else if (cosAngle < -0.9999f) {
+  } else if (cosAngle <= -(1-1e-12f)) {
     angle = float(M_PI);
   } else {
     angle = acosf(cosAngle);  //magnitude of desired rotation

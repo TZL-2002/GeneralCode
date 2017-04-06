@@ -401,6 +401,7 @@ void QuadcopterLogic::RunControllerJoystickAttitudeControl() {
   return;
 }
 
+
 void QuadcopterLogic::RunControllerExternalRatesControl() {
   Vec3f const estAngVel = _kf.GetAngularVelocity();
 
@@ -415,18 +416,6 @@ void QuadcopterLogic::RunControllerExternalRatesControl() {
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(desMotorForces[i]);
   }
-
-  /*
-  printf("des motor forces: ");
-  for (int i = 0; i < 4; i++) {
-    printf("%.5f, ", desMotorForces[i]);
-  }
-  printf("\tdes motor speeds: ");
-  for (int i = 0; i < 4; i++) {
-    printf("%.5f, ", _desMotorSpeeds[i]);
-  }
-  printf("\n");
-  */
 
   return;
 }
@@ -568,7 +557,7 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   printf("\t\tcount = %d, type = %d, target = %d, flags = %d\n\t\t",
          _radioMessage.count, _radioMessage.msg.type,
          _radioMessage.msg.targetId, _radioMessage.msg.flags);
-  for (int i = 0; i < RadioTypes::RadioMessageDecoded::NUM_RADIO_DATA_FIELDS; i++) {
+  for (int i = 0; i < RadioTypes::RadioMessageDecoded::NUM_RADIO_FLOAT_FIELDS; i++) {
     printf("%.3f, ", double(_radioMessage.msg.floats[i]));
   }
   printf("\n");
