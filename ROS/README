@@ -1,5 +1,11 @@
 
 How to set up: 
+
+First, set up your ROS system, following the tutorial here: 
+  * http://wiki.ros.org/ROS/Tutorials/InstallingandConfiguringROSEnvironment
+Then, make sure you have the python catkin tools installed:
+  * `sudo apt install python-catkin-tools`
+
 `cd` into your ROS ws folder 
 
 Then, make the needed symlinks: For me, it was
