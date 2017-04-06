@@ -5,6 +5,9 @@ First, set up your ROS system, following the tutorial here:
   * http://wiki.ros.org/ROS/Tutorials/InstallingandConfiguringROSEnvironment
 Then, make sure you have the python catkin tools installed:
   * `sudo apt install python-catkin-tools`
+  
+Note, if you want to use "pyqtgraph" for plotting in rqt, install it from here: 
+ http://www.pyqtgraph.org/ (don't do apt-get install)
 
 `cd` into your ROS ws folder 
 
