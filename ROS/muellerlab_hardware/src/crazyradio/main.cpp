@@ -9,7 +9,6 @@
 #include <memory>
 #include <mutex>
 
-#include "cfclient.h"
 #include "cfradio.h"
 
 #include <ros/ros.h>
@@ -21,7 +20,7 @@ static libusb_context *ctx;
 static bool running;
 
 static cfradio radio;
-//static cfclient client;
+static_assert(RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE <= CRTP_MAX_DATA_SIZE, "Cannot have radio packets larger than CRTP_MAX_DATA_SIZE");
 
 struct {
   crtp_message_t buf[1];  // Messages received from GCS which should be sent to usb
@@ -127,8 +126,6 @@ int main(int argc, char *argv[]) {
   struct timeval tv;
   memset(&tv, 0, sizeof(tv));
 
-  char *buf = (char *) malloc(512);  // Received from socket
-
   printf("Waiting for messages...\n");
 
   //Start ROS spinner:
@@ -184,8 +181,6 @@ int main(int argc, char *argv[]) {
   }
 
   printf("Releasing...\n");
-
-  free(buf);
 
   cfradio_close(&radio);
 
