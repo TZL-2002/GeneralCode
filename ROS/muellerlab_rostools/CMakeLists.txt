@@ -147,9 +147,15 @@ include_directories(
 
 add_executable(simple_demo src/SimpleDemo/main.cpp)
 target_link_libraries(simple_demo ${catkin_LIBRARIES})
+add_dependencies(simple_demo ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
 add_executable(simulator src/Simulator/main.cpp)
 target_link_libraries(simulator ${catkin_LIBRARIES})
+add_dependencies(simulator ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
+add_executable(testMotors src/TestMotors/main.cpp)
+target_link_libraries(testMotors ${catkin_LIBRARIES})
+add_dependencies(simulator ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
 ## Rename C++ executable without prefix
 ## The above recommended prefix causes long target names, the following renames the
@@ -159,8 +165,6 @@ target_link_libraries(simulator ${catkin_LIBRARIES})
 
 ## Add cmake target dependencies of the executable
 ## same as for the library above
-add_dependencies(simulator ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
-add_dependencies(simple_demo ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
 ## Specify libraries to link a library or executable target against
 # target_link_libraries(${PROJECT_NAME}_node
