@@ -29,11 +29,11 @@ struct RadioMessageDecoded {
     IDX_TARGET_ID = IDX_TYPE + 1,
     IDX_FLAGS = IDX_TARGET_ID + 1,
     IDX_FLOATS = IDX_FLAGS + 1,
-    RADIO_FLOAT_ENCODED_SIZE = 2,  //number of bytes we use to encode a float
+    RADIO_FLOAT_ENCODED_SIZE = 1,  //number of bytes we use to encode a float
     RADIO_FLOAT_ENCODED_MAX = 1 << (RADIO_FLOAT_ENCODED_SIZE * 8),
     RADIO_FLOAT_ENCODED_HALF = RADIO_FLOAT_ENCODED_MAX / 2,
     NUM_RADIO_FLOAT_FIELDS = 4,
-    RAW_PACKET_SIZE = 32,  //Defined by the radio protocol (need this to be >= IDX_FLOATS + RADIO_FLOAT_ENCODED_SIZE * NUM_RADIO_FLOAT_FIELDS)
+    RAW_PACKET_SIZE = IDX_FLOATS + RADIO_FLOAT_ENCODED_SIZE * NUM_RADIO_FLOAT_FIELDS,
   };
 
   enum {

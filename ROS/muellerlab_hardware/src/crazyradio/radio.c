@@ -110,6 +110,7 @@ int cfradio_notify(cfradio *radio) {
 
   if (radio->fetcher(&radio->outbuf)) {
     //printf("send %d\n", radio->outbuf.size);
+    //mwm: this actually sends out a msg over the radio
     submit_transfer(radio, LIBUSB_ENDPOINT_OUT);
   } else {
     submit_null(radio);
