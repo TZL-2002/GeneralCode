@@ -67,7 +67,8 @@ void QuadcopterLogic::Initialise() {
   const float attControl_timeConst_z = 2 * angVelControl_timeConst_z;
 
   //physical constants:
-  _mass = 0.032f;  //CF
+//  _mass = 0.032f;  //CF
+  _mass = 0.038f;  //CF + markers
   const float angVelControl_inertia_xx = 29e-6f;  //CF
   const float angVelControl_inertia_zz = 58e-6f;  //CF
 

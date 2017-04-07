@@ -27,7 +27,7 @@ void callback_estimator(const muellerlab_rostools::mocap_output& msg) {
 }
 
 int main(int argc, char **argv) {
-  ros::init(argc, argv, "estimator_test");
+  ros::init(argc, argv, "simple_demo");
 
   ros::NodeHandle n;
   ros::Subscriber subMocap = n.subscribe("mocap_output", 1000,
@@ -49,7 +49,7 @@ int main(int argc, char **argv) {
 
   double const mainLoopFrequency = 50;  //Hz
 
-  Vec3d desiredPosition(0, 0, 2.0);
+  Vec3d desiredPosition(1, 0, 2.0);
 
   cout << "Waiting for estimator initialization, id = [" << est->GetID()
        << "]...\n";

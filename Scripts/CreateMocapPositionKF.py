@@ -6,7 +6,7 @@ from __future__ import print_function, division #use newer syntax in Python2
 import controlpy  # you'll need this, get it here: https://github.com/markwmuller/controlpy
 import numpy as np
 
-measFreq = 100 #[Hz]
+measFreq = 200 #[Hz]
 accNoiseStd  = 10  #tuning factor, size of "continuous time" acceleration noise, [m/s**2]
 measNoiseStd = 0.05 #std dev in [m]
 

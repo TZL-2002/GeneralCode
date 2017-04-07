@@ -16,8 +16,8 @@ MocapStateEstimator::MocapStateEstimator(BaseTimer* const masterTimer,
 
   _lowPassFiltTimeConstEquivAttitude = 0.1;
   //from the script "CreateMocapPositionKF.py"
-  _posGainPos = 0.181201093165;
-  _posGainVel = 1.80975015606;
+  _posGainPos = 0.0951531591751;
+  _posGainVel = 0.951234377441;
 }
 
 void MocapStateEstimator::Reset() {
