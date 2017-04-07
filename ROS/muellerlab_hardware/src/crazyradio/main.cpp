@@ -21,7 +21,12 @@ static libusb_context *ctx;
 static bool running;
 
 static cfradio radio;
-static cfclient client;
+//static cfclient client;
+
+struct {
+  crtp_message_t buf[1];  // Messages received from GCS which should be sent to usb
+  bool volatile haveMsg;
+} messageToBeTx;
 
 using namespace std;
 
@@ -54,14 +59,15 @@ void signal_sigint(int s) {
 
 // Grabs a message from the client buffer if there are any
 int fetch_message(crtp_message_t *buf) {
-  if (cfclient_buffer_empty(&client))
+//  if (cfclient_buffer_empty (&client)) {
+  if (!messageToBeTx.haveMsg) {
     return 0;
+  }
 
-  crtp_message_t *msg = cfclient_buffer_head(&client);
-  client.buf_size--;
-
+  crtp_message_t *msg = messageToBeTx.buf;
   // TODO: This could be more efficient
   memcpy(buf, msg, sizeof(crtp_message_t));
+  messageToBeTx.haveMsg = false;
   return 1;
 }
 
@@ -70,9 +76,10 @@ int handle_message(int status, crtp_message_t *msg) {
     return 0;
 
   // Forward to udp
-  /*mwm: TODO: do something here...*/
+  /*mwm: TODO: do something here...
   sendto(client.netfd, &msg->data, msg->size - 1, 0,
          (const sockaddr*) (&client.client_addr), sizeof(client.client_addr));
+         */
   return 1;
 }
 
@@ -101,16 +108,12 @@ int main(int argc, char *argv[]) {
     return 1;
   }
 
-  if (cfclient_open(&client) != 0) {
-    return 1;
-  }
-
   struct pollfd fds[16];  // TODO: We won't need all of them, but I don't know how many libusb needs
-  int nfds = 1;
+  int nfds = 0;
 
   // First descriptor for udp socket
-  fds[0].fd = client.netfd;
-  fds[0].events = POLLIN;  // TODO: Set netfd to non-blocking and allow the OS to buffer the sendto if needed
+//  fds[0].fd = client.netfd;
+//  fds[0].events = POLLIN;  // TODO: Set netfd to non-blocking and allow the OS to buffer the sendto if needed
 
   // Rest for usb
   const struct libusb_pollfd **usbfds = libusb_get_pollfds(ctx);
@@ -152,8 +155,7 @@ int main(int argc, char *argv[]) {
         int size = MIN(CRTP_MAX_DATA_SIZE,
                        RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE);
 
-//        TODO: This shouldn't be using whatever client buf is!
-        crtp_message_t *msg = &client.buf[client.buf_i];
+        crtp_message_t *msg = messageToBeTx.buf;
         msg->size = size + 1;
         msg->header = 0;
         msg->port = CRTP_PORT_MAVLINK;
@@ -169,10 +171,7 @@ int main(int argc, char *argv[]) {
           printf("\n");
         }
 
-        client.buf_i = (client.buf_i + 1) % CFCLIENT_MAX_BUFFERSIZE;
-        if (client.buf_size < CFCLIENT_MAX_BUFFERSIZE) {
-          client.buf_size++;
-        }
+        messageToBeTx.haveMsg = true;
 
         cfradio_notify(&radio);
       }
@@ -187,8 +186,6 @@ int main(int argc, char *argv[]) {
   printf("Releasing...\n");
 
   free(buf);
-
-  cfclient_close(&client);
 
   cfradio_close(&radio);
 

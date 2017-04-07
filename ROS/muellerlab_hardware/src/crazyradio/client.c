@@ -1,3 +1,5 @@
+#if 0
+//mwm: we don't need this, but won't delete it yet (may be useful for telemetry)
 #include "cfclient.h"
 
 #include <stdio.h>
@@ -57,3 +59,5 @@ crtp_message_t *cfclient_buffer_head(cfclient *client) {
       % CFCLIENT_MAX_BUFFERSIZE;
   return &client->buf[i];
 }
+
+#endif

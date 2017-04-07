@@ -1,3 +1,5 @@
+#if 0
+//mwm: we don't need this, but won't delete it yet (may be useful for telemetry)
 #include <stdint.h>
 #include <sys/socket.h>
 #include <netinet/ip.h>
@@ -28,4 +30,6 @@ int cfclient_buffer_empty(cfclient *client);
 crtp_message_t *cfclient_buffer_head(cfclient *client);
 #ifdef __cplusplus
 }
+#endif
+
 #endif
