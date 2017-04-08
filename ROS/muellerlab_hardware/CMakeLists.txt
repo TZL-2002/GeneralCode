@@ -7,14 +7,7 @@ add_definitions(-std=c++11)
 ## Find catkin macros and libraries
 ## if COMPONENTS list like find_package(catkin REQUIRED COMPONENTS xyz)
 ## is used, also find other catkin packages
-find_package(catkin REQUIRED COMPONENTS
-  muellerlab_common
-  muellerlab_components
-  muellerlab_rostools
-  roscpp
-  rospy
-  message_generation
-  std_msgs  
+find_package(catkin REQUIRED COMPONENTS muellerlab_common muellerlab_components muellerlab_rostools roscpp rospy message_generation std_msgs  geometry_msgs tf roslaunch 
 )
 
 ## System dependencies are found with CMake's conventions
@@ -66,10 +59,12 @@ include_directories(
 
 ## Generate messages in the 'msg' folder
 
-# add_message_files(
-# FILES
-# estimator_output.msg  
-# )
+add_message_files(
+  FILES
+	PoseEulerStamped.msg 
+)
+
+
 
 ## Generate services in the 'srv' folder
 # add_service_files(
@@ -86,11 +81,9 @@ include_directories(
 # )
 
 ## Generate added messages and services with any dependencies listed here
-# generate_messages(
-# DEPENDENCIES
-# std_msgs  # Or other packages containing msgs
-# muellerlab_rostools
-# )
+generate_messages(
+  DEPENDENCIES muellerlab_rostools roscpp std_msgs geometry_msgs tf
+)
 
 ################################################
 ## Declare ROS dynamic reconfigure parameters ##
@@ -124,7 +117,13 @@ include_directories(
 catkin_package(
 #  INCLUDE_DIRS include
 #  LIBRARIES muellerlab_hardware
-  CATKIN_DEPENDS muellerlab_common muellerlab_components muellerlab_rostools roscpp rospy message_runtime
+  CATKIN_DEPENDS 
+  	muellerlab_common 
+  	muellerlab_components 
+  	muellerlab_rostools 
+  	roscpp 
+  	rospy 
+  	message_runtime
 #  DEPENDS system_lib
 )
 
@@ -138,6 +137,7 @@ catkin_package(
 include_directories(
   ${catkin_INCLUDE_DIRS}
   src/crazyradio
+  src/mocap_optitrack/include
 )
 
 ## Declare a C++ library
@@ -161,9 +161,17 @@ add_executable(crazyradio
   src/crazyradio/client.c 
   src/crazyradio/radio.c
 )
-  
 target_link_libraries(crazyradio ${catkin_LIBRARIES} ${LibUSB_LIBRARIES})
 add_dependencies(crazyradio ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+  
+add_executable(mocap_optitrack 
+  src/mocap_optitrack/src/mocap_config.cpp
+  src/mocap_optitrack/src/mocap_datapackets.cpp
+  src/mocap_optitrack/src/mocap_node.cpp
+  src/mocap_optitrack/src/socket.cpp
+)
+target_link_libraries(mocap_optitrack ${catkin_LIBRARIES} ${LibUSB_LIBRARIES})
+add_dependencies(mocap_optitrack  ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
 ## Specify libraries to link a library or executable target against
 # target_link_libraries(${PROJECT_NAME}_node
@@ -217,3 +225,5 @@ add_dependencies(crazyradio ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTE
 
 ## Add folders to be run by python nosetests
 # catkin_add_nosetests(test)
+
+roslaunch_add_file_check(src/mocap_optitrack/launch)
