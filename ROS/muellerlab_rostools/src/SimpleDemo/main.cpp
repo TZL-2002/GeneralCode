@@ -2,7 +2,6 @@
 #include <thread>
 
 #include "ros/ros.h"
-#include "std_msgs/String.h"
 
 #include "muellerlab_rostools/mocap_output.h"
 #include "muellerlab_rostools/estimator_output.h"
@@ -109,7 +108,7 @@ int main(int argc, char **argv) {
     cmdMsg.vehicleID = vehicleId;
     uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
     if (useLowLevelCommands) {
-      RadioTypes::RadioMessageDecoded::CreateRawLowLevelCommand(
+      RadioTypes::RadioMessageDecoded::CreateLowLevelCommand(
           vehicleId, 0, float(cmdThrust), Vec3f(cmdAngVel), rawMsg);
       for (int i = 0;
           i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
@@ -120,10 +119,8 @@ int main(int argc, char **argv) {
       cmdMsg.debugvals[2] = float(cmdAngVel.y);
       cmdMsg.debugvals[3] = float(cmdAngVel.z);
       pubCmd.publish(cmdMsg);
-
-      RadioTypes::RadioMessageDecoded sent(rawMsg);
     } else {
-      RadioTypes::RadioMessageDecoded::CreateRawPositionCommand(vehicleId, 0,
+      RadioTypes::RadioMessageDecoded::CreatePositionCommand(vehicleId, 0,
                                                                 desiredPosition,
                                                                 rawMsg);
       for (int i = 0;

@@ -32,7 +32,7 @@ int main(void) {
    float maxErr = 0;
    while(true){
    uint8_t rawMsg[32];
-   RadioTypes::RadioMessageDecoded::CreateRawLowLevelCommand(0, 0,
+   RadioTypes::RadioMessageDecoded::CreateLowLevelCommand(0, 0,
    float(0),
    Vec3f(val, 0, 0),
    rawMsg);
@@ -205,10 +205,10 @@ int main(void) {
         ctrl.Run(estState.pos, estState.vel, estState.att, desiredPosition,
                  Vec3d(0, 0, 0), Vec3d(0, 0, 0), cmdAngVel, cmdThrust);
 
-        RadioTypes::RadioMessageDecoded::CreateRawLowLevelCommand(
+        RadioTypes::RadioMessageDecoded::CreateLowLevelCommand(
             vehicleId, 0, float(cmdThrust), Vec3f(cmdAngVel), rawMsg);
       } else {
-        RadioTypes::RadioMessageDecoded::CreateRawPositionCommand(
+        RadioTypes::RadioMessageDecoded::CreatePositionCommand(
             vehicleId, 0, desiredPosition, rawMsg);
       }
       quad->SetCommandRadioMsg(rawMsg);

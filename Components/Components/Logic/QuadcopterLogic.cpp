@@ -162,6 +162,9 @@ void QuadcopterLogic::Run() {
       if ((_state != FS_PANIC) && (_state != FS_KILLED)) {
         //we're allowed to listen.
         switch (_radioMessage.msg.type) {
+          case RadioTypes::emergencyKillOne:
+            _state = FS_KILLED;
+            break;
           case RadioTypes::positionCommand:
             _state = FS_FULLY_AUTONOMOUS;
             break;

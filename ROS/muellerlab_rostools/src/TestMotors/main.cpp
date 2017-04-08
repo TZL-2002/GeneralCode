@@ -14,7 +14,7 @@
 
 using namespace std;
 
-double const CMD_THRUST_VAL = 9.81/2;
+double const CMD_THRUST_VAL = 9.81 / 2;
 
 int main(int argc, char **argv) {
   ros::init(argc, argv, "estimator_test");
@@ -36,13 +36,13 @@ int main(int argc, char **argv) {
   while (ros::ok()) {
     ros::spinOnce();
 
-    Vec3d cmdAngVel(0,0,0);
+    Vec3d cmdAngVel(0, 0, 0);
     double cmdThrust(CMD_THRUST_VAL);
     uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
-    RadioTypes::RadioMessageDecoded::CreateRawLowLevelCommand(vehicleId, 0,
-                                                              float(cmdThrust),
-                                                              Vec3f(cmdAngVel),
-                                                              rawMsg);
+    RadioTypes::RadioMessageDecoded::CreateLowLevelCommand(vehicleId, 0,
+                                                           float(cmdThrust),
+                                                           Vec3f(cmdAngVel),
+                                                           rawMsg);
 
     muellerlab_rostools::radio_command cmdMsg;
     cmdMsg.header.stamp = ros::Time::now();
