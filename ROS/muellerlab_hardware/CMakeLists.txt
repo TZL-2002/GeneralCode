@@ -16,7 +16,8 @@ find_package(catkin REQUIRED COMPONENTS muellerlab_common muellerlab_components 
 find_package(cmake_modules REQUIRED)
 
 
-LIST(APPEND CMAKE_MODULE_PATH /home/mark/Documents/Repos/LabCode/GeneralCode/ROS/muellerlab_hardware/src/cmake)
+# This is a bit of a hack, but I'm not sure how to make this more "catkin-y"
+LIST(APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/src/cmake)
 
 # set(CMAKE_MODULE_PATH src/cmake)
 
