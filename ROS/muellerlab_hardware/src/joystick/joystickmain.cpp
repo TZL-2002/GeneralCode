@@ -20,6 +20,9 @@
 
 using namespace std;
 double const mainLoopFrequency = 50;  //Hz
+float const JS_THRUST_SCALE = 1.5f * 9.81f;
+float const JS_LATERAL_ACC_SCALE = 1.5f * 9.81f;
+float const JS_YAW_RATE_SCALE = 3.0f;
 
 //identified with the joystick_identification program (just compile & run that)
 enum XBOX360 {
@@ -55,6 +58,7 @@ void readJSThread(int joy_fd, js_event js, int num_of_axis,
 
   while (!shouldExit) {
     // read the joystick state
+    //TODO: more elegant would be a poll(.) call...
     read(joy_fd, &js, sizeof(struct js_event));
 
     /* see what to do with the event */
@@ -86,6 +90,7 @@ void readJSThread(int joy_fd, js_event js, int num_of_axis,
       currentJS.jsValues.buttonStop = buttonStop;
     }
 
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
   }
 }
 
@@ -115,13 +120,11 @@ int main(int argc, char **argv) {
 
   fcntl(joy_fd, F_SETFL, O_NONBLOCK); /* use non-blocking mode */
 
-//  readJSThread(int joy_fd, js_event js, int num_of_axis,
-//                  int num_of_buttons) {
   thread threadJS(readJSThread, joy_fd, js, num_of_axis, num_of_buttons);
 
   ros::Rate loop_rate(mainLoopFrequency);
   Timer tPrint(new HardwareTimer);
-  double printPeriod = 0.1;
+  double printPeriod = 0.05;
   while (ros::ok()) {
     //normalize all axes to [-1,1]
 
@@ -138,10 +141,20 @@ int main(int argc, char **argv) {
       buttonStop = currentJS.jsValues.buttonStop;
     }
 
+    Vec3f desAcc = Vec3f(pitch * fabsf(pitch) * JS_LATERAL_ACC_SCALE,
+                         -roll * fabsf(roll) * JS_LATERAL_ACC_SCALE,
+                         thrust * JS_THRUST_SCALE - 9.81f);
+
+    float desYawRate = yaw * JS_YAW_RATE_SCALE;
+
     if (tPrint.GetSeconds<double>() > printPeriod) {
       tPrint.Reset();
-      printf("T = %.3f, Y=%.3f, P=%.3f, R=%.3f, Start = %d, Stop = %d\n",
-             thrust, yaw, pitch, roll, buttonStart, buttonStop);
+      printf(
+          "T = %02.03f, Y=%02.03f, P=%02.03f, R=%02.03f, Start=%d, Stop=%d; acc = <%02.03f, %02.03f, %02.03f>        \r",
+          thrust, yaw, pitch, roll, buttonStart, buttonStop, desAcc.x, desAcc.y,
+          desAcc.z);
+
+      fflush(stdout);
     }
 
     //Publish the commands:
@@ -154,18 +167,21 @@ int main(int argc, char **argv) {
       RadioTypes::RadioMessageDecoded::CreateKillOneCommand(vehicleId, 0,
                                                             rawMsg);
     } else {
-      RadioTypes::RadioMessageDecoded::CreateJoystickCommand(vehicleId, 0,
-                                                             thrust, yaw, pitch,
-                                                             roll, rawMsg);
-      for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE;
-          i++) {
-        cmdMsg.raw[i] = rawMsg[i];
-      }
-      cmdMsg.debugvals[0] = float(thrust);
-      cmdMsg.debugvals[1] = float(yaw);
-      cmdMsg.debugvals[2] = float(pitch);
-      cmdMsg.debugvals[3] = float(roll);
+
+      RadioTypes::RadioMessageDecoded::CreateAccelerationCommand(vehicleId, 0,
+                                                                 desAcc,
+                                                                 desYawRate,
+                                                                 rawMsg);
     }
+
+    for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
+      cmdMsg.raw[i] = rawMsg[i];
+    }
+    cmdMsg.debugvals[0] = float(thrust);
+    cmdMsg.debugvals[1] = float(yaw);
+    cmdMsg.debugvals[2] = float(pitch);
+    cmdMsg.debugvals[3] = float(roll);
+
     pubCmd.publish(cmdMsg);
     loop_rate.sleep();
   }

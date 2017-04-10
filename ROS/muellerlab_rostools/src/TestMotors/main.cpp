@@ -25,8 +25,6 @@ int main(int argc, char **argv) {
 
   unsigned const vehicleId = 1;
 
-//  bool const useLowLevelCommands = true;
-
 //Set everything up.
   HardwareTimer timer;
 
@@ -39,10 +37,10 @@ int main(int argc, char **argv) {
     Vec3d cmdAngVel(0, 0, 0);
     double cmdThrust(CMD_THRUST_VAL);
     uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
-    RadioTypes::RadioMessageDecoded::CreateLowLevelCommand(vehicleId, 0,
-                                                           float(cmdThrust),
-                                                           Vec3f(cmdAngVel),
-                                                           rawMsg);
+    RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
+                                                        float(cmdThrust),
+                                                        Vec3f(cmdAngVel),
+                                                        rawMsg);
 
     muellerlab_rostools::radio_command cmdMsg;
     cmdMsg.header.stamp = ros::Time::now();

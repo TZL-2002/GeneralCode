@@ -90,7 +90,7 @@ class QuadcopterLogic {
     FS_FULLY_AUTONOMOUS,
     FS_PANIC,  //sink, motors always remain off
     FS_KILLED,  //sink, motors always remain off
-    FS_JOYSTICK_ATT_CONTROL,
+    FS_EXTERNAL_ACCELERATION_CONTROL,
     FS_EXTERNAL_RATES_CONTROL,
   };
 
@@ -156,13 +156,14 @@ class QuadcopterLogic {
     }
   }
 
-  void RunControllerFullyAutonomous();
-  void RunControllerJoystickAttitudeControl();
-  void RunControllerExternalRatesControl();
+  void RunControllerFullyAutonomous(float const timeSinceLastRun);
+  void RunControllerExternalAcceleration(float const timeSinceLastRun);
+  void RunControllerExternalRatesControl(float const timeSinceLastRun);
 
   FlightState _state;
 
   Timer _timer;
+  Timer _timerControlLoop;
 
   unsigned _cycleCounter;  //how many times has Run() been called?
 
@@ -177,6 +178,7 @@ class QuadcopterLogic {
 
   //desired position:
   Vec3f _desPos;
+  float _desYawAngle;
 
   float _desMotorSpeeds[4];
   float _mass;  //[kg]

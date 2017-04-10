@@ -10,7 +10,7 @@
 #include "Common/DataTypes/RadioTypes.hpp"
 #include "Common/Time/HardwareTimer.hpp"
 #include "Components/Offboard/MocapStateEstimator.hpp"
-#include "Components/Offboard/QuadcopterController.hpp"
+#include "Components/Logic/QuadcopterPositionController.hpp"
 
 using namespace Offboard;
 using namespace std;
@@ -26,7 +26,7 @@ void callback_estimator(const muellerlab_rostools::mocap_output& msg) {
 }
 
 int main(int argc, char **argv) {
-  ros::init(argc, argv, "simple_demo");
+  ros::init(argc, argv, "quad_mocap_acceleration_control");
 
   ros::NodeHandle n;
   ros::Subscriber subMocap = n.subscribe("mocap_output", 1000,
@@ -38,13 +38,15 @@ int main(int argc, char **argv) {
 
   unsigned const vehicleId = 1;
 
-  bool const useLowLevelCommands = true;
-
   //Set everything up.
   HardwareTimer timer;
 
   est.reset(new MocapStateEstimator(&timer, vehicleId));
-  QuadcopterController ctrl;
+  Onboard::QuadcopterPositionController ctrl;
+
+  const float posControl_natFreq = 1.0f;
+  const float posControl_damping = 0.7f;
+  ctrl.SetParameters(posControl_natFreq, posControl_damping);
 
   double const mainLoopFrequency = 50;  //Hz
 
@@ -97,42 +99,31 @@ int main(int argc, char **argv) {
 
     pubEstimate.publish(estOutMsg);
 
-    Vec3d cmdAngVel;
-    double cmdThrust;
-    ctrl.Run(estState.pos, estState.vel, estState.att, desiredPosition,
-             Vec3d(0, 0, 0), Vec3d(0, 0, 0), cmdAngVel, cmdThrust);
+    Vec3f const cmdAcc = ctrl.GetDesAcceleration(Vec3f(estState.pos),
+                                                 Vec3f(estState.vel),
+                                                 Vec3f(desiredPosition),
+                                                 Vec3f(0, 0, 0),
+                                                 Vec3f(0, 0, 0));
+
+    float const desYawRate = 0;  //TODO: could use yaw meas to do this...
 
     //Publish the commands:
     muellerlab_rostools::radio_command cmdMsg;
     cmdMsg.header.stamp = ros::Time::now();
     cmdMsg.vehicleID = vehicleId;
     uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
-    if (useLowLevelCommands) {
-      RadioTypes::RadioMessageDecoded::CreateLowLevelCommand(
-          vehicleId, 0, float(cmdThrust), Vec3f(cmdAngVel), rawMsg);
-      for (int i = 0;
-          i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
-        cmdMsg.raw[i] = rawMsg[i];
-      }
-      cmdMsg.debugvals[0] = float(cmdThrust);
-      cmdMsg.debugvals[1] = float(cmdAngVel.x);
-      cmdMsg.debugvals[2] = float(cmdAngVel.y);
-      cmdMsg.debugvals[3] = float(cmdAngVel.z);
-      pubCmd.publish(cmdMsg);
-    } else {
-      RadioTypes::RadioMessageDecoded::CreatePositionCommand(vehicleId, 0,
-                                                                desiredPosition,
-                                                                rawMsg);
-      for (int i = 0;
-          i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
-        cmdMsg.raw[i] = rawMsg[i];
-      }
-      cmdMsg.debugvals[0] = float(desiredPosition.x);
-      cmdMsg.debugvals[1] = float(desiredPosition.y);
-      cmdMsg.debugvals[2] = float(desiredPosition.z);
-      cmdMsg.debugvals[3] = float(0);
-      pubCmd.publish(cmdMsg);
+    RadioTypes::RadioMessageDecoded::CreateAccelerationCommand(vehicleId, 0,
+                                                               cmdAcc,
+                                                               desYawRate,
+                                                               rawMsg);
+    for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
+      cmdMsg.raw[i] = rawMsg[i];
     }
+    cmdMsg.debugvals[0] = float(cmdAcc.x);
+    cmdMsg.debugvals[1] = float(cmdAcc.y);
+    cmdMsg.debugvals[2] = float(cmdAcc.z);
+    cmdMsg.debugvals[3] = float(desYawRate);
+    pubCmd.publish(cmdMsg);
 
     loop_rate.sleep();
   }

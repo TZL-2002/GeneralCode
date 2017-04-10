@@ -145,9 +145,13 @@ include_directories(
 ## The recommended prefix ensures that target names across packages don't collide
 # add_executable(${PROJECT_NAME}_node src/muellerlab_rostools_node.cpp)
 
-add_executable(simple_demo src/SimpleDemo/main.cpp)
-target_link_libraries(simple_demo ${catkin_LIBRARIES})
-add_dependencies(simple_demo ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+add_executable(quad_mocap_rates_control src/QuadMocapRatesControl/main.cpp)
+target_link_libraries(quad_mocap_rates_control ${catkin_LIBRARIES})
+add_dependencies(quad_mocap_rates_control ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
+add_executable(quad_mocap_acceleration_control src/QuadMocapAccelerationControl/main.cpp)
+target_link_libraries(quad_mocap_acceleration_control ${catkin_LIBRARIES})
+add_dependencies(quad_mocap_acceleration_control ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
 add_executable(simulator src/Simulator/main.cpp)
 target_link_libraries(simulator ${catkin_LIBRARIES})

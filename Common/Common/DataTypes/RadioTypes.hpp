@@ -18,8 +18,8 @@ enum Type {
   invalid = 0,
   emergencyKillAll = 1,
   emergencyKillOne = 2,
-  remoteControlAttitude = 3,
-  positionCommand = 4,
+  positionCommand = 3,
+  externalAccelerationCmd = 4,
   externalRatesCmd = 5,
 };
 
@@ -42,11 +42,11 @@ struct RadioMessageDecoded {
     MAX_VAL_CMD_THRUST = 15,
     MAX_VAL_CMD_ANG_RATES = 10,
     MAX_VAL_CMD_POS = 10,
-    MAX_VAL_CMD_JOYSTICK = 1,
+    MAX_VAL_CMD_ACCELERATION = 30,
     MAX_VAL_DEFAULT = 1,
   };
 
-  struct RawMessage{
+  struct RawMessage {
     uint8_t raw[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
   };
 
@@ -121,11 +121,11 @@ struct RadioMessageDecoded {
     }
   }
 
-  static inline void CreateLowLevelCommand(uint8_t const targetId,
-                                           uint8_t const flags,
-                                           float const desTotalThrust,
-                                           Vec3f const desAngVel,
-                                           uint8_t rawOut[RAW_PACKET_SIZE]) {
+  static inline void CreateRatesCommand(uint8_t const targetId,
+                                        uint8_t const flags,
+                                        float const desTotalThrust,
+                                        Vec3f const desAngVel,
+                                        uint8_t rawOut[RAW_PACKET_SIZE]) {
     rawOut[IDX_TYPE] = externalRatesCmd;
     rawOut[IDX_TARGET_ID] = targetId;
     rawOut[IDX_FLAGS] = flags;
@@ -137,23 +137,19 @@ struct RadioMessageDecoded {
     }
   }
 
-  static inline void CreateJoystickCommand(uint8_t const targetId,
-                                           uint8_t const flags,
-                                           float const jsThrust,
-                                           float const jsYaw,
-                                           float const jsPitch,
-                                           float const jsRoll,
-                                           uint8_t rawOut[RAW_PACKET_SIZE]) {
-    rawOut[IDX_TYPE] = remoteControlAttitude;
+  static inline void CreateAccelerationCommand(
+      uint8_t const targetId, uint8_t const flags, Vec3f const acc,
+      float const yawRate, uint8_t rawOut[RAW_PACKET_SIZE]) {
+    rawOut[IDX_TYPE] = externalAccelerationCmd;
     rawOut[IDX_TARGET_ID] = targetId;
     rawOut[IDX_FLAGS] = flags;
-    encodeToRadioByte(jsThrust, MAX_VAL_CMD_JOYSTICK,
+    encodeToRadioByte(acc.x, MAX_VAL_CMD_ACCELERATION,
                       IDX_FLOATS + 0 * RADIO_FLOAT_ENCODED_SIZE, rawOut);
-    encodeToRadioByte(jsYaw, MAX_VAL_CMD_JOYSTICK,
+    encodeToRadioByte(acc.y, MAX_VAL_CMD_ACCELERATION,
                       IDX_FLOATS + 1 * RADIO_FLOAT_ENCODED_SIZE, rawOut);
-    encodeToRadioByte(jsPitch, MAX_VAL_CMD_JOYSTICK,
+    encodeToRadioByte(acc.z, MAX_VAL_CMD_ACCELERATION,
                       IDX_FLOATS + 2 * RADIO_FLOAT_ENCODED_SIZE, rawOut);
-    encodeToRadioByte(jsRoll, MAX_VAL_CMD_JOYSTICK,
+    encodeToRadioByte(yawRate, MAX_VAL_CMD_ANG_RATES,
                       IDX_FLOATS + 3 * RADIO_FLOAT_ENCODED_SIZE, rawOut);
   }
 
@@ -181,11 +177,15 @@ struct RadioMessageDecoded {
         }
         break;
 
-      case remoteControlAttitude:
-        for (int i = 0; i < NUM_RADIO_FLOAT_FIELDS; i++) {
+      case externalAccelerationCmd:
+        for (int i = 0; i < 3; i++) {
           floats[i] = decodeFromRadioBytes(
-              raw, IDX_FLOATS + i * RADIO_FLOAT_ENCODED_SIZE, MAX_VAL_CMD_JOYSTICK);
+              raw, IDX_FLOATS + i * RADIO_FLOAT_ENCODED_SIZE,
+              MAX_VAL_CMD_ACCELERATION);
         }
+        floats[3] = decodeFromRadioBytes(
+            raw, IDX_FLOATS + 3 * RADIO_FLOAT_ENCODED_SIZE,
+            MAX_VAL_CMD_ANG_RATES);
         break;
 
       default:  //if you're sending some other type of radio command
