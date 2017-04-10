@@ -12,6 +12,7 @@
 #include "Common/Time/HardwareTimer.hpp"
 #include "Components/Simulation/Quadcopter.hpp"
 #include "Components/Simulation/UWBNetwork.hpp"
+#include "Components/Simulation/CommunicationsDelay.hpp"
 
 #include <fstream>
 
@@ -23,18 +24,20 @@ using namespace std;
 
 struct {
   mutex msgMutex;  //protect against concurrency problems
-  uint8_t raw[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
-  bool isNew;
-} latestRadioCmdMessage;
+  shared_ptr<
+      Simulation::CommunicationsDelay<
+          RadioTypes::RadioMessageDecoded::RawMessage> > queue;
+} cmdRadioChannel;
 
 void callbackRadioCmd(const muellerlab_rostools::radio_command& msg) {
-  std::lock_guard<std::mutex> guard(latestRadioCmdMessage.msgMutex);
-  latestRadioCmdMessage.isNew = true;
+  std::lock_guard<std::mutex> guard(cmdRadioChannel.msgMutex);
 
   //todo: should be a nicer way to do this, using e.g. memcpy...
+  RadioTypes::RadioMessageDecoded::RawMessage rawMsg;
   for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
-    latestRadioCmdMessage.raw[i] = msg.raw[i];
+    rawMsg.raw[i] = msg.raw[i];
   }
+  cmdRadioChannel.queue->AddMessage(rawMsg);
 }
 
 template<typename Real>
@@ -51,7 +54,7 @@ int main(int argc, char **argv) {
   ros::init(argc, argv, "simulator");
   ros::NodeHandle n;
   ros::Subscriber subRadioCmd = n.subscribe("radio_command", 1000,
-                                         callbackRadioCmd);
+                                            callbackRadioCmd);
   ros::Publisher pubSimTruth =
       n.advertise<muellerlab_rostools::simulator_truth>("simulator_truth",
                                                         1000);
@@ -98,12 +101,20 @@ int main(int argc, char **argv) {
                                  propThrustFromSpeedSqr, propTorqueFromSpeedSqr,
                                  motorTimeConst, motorInertia, quadId));
 
+  //The communication transport delay:
+  double const timeDelayOffboardControlLoop = 0.10;  //[s] TODO: we should measure this!
+
   //create an initial error:
   Vec3d const initErrPos = Vec3d(0, 0, 0);
   Rotationd const initErrAtt = Rotationd::FromEulerYPR(0 * M_PI / 180.0,
                                                        0 * M_PI / 180.0, 0);
   quad->SetPosition(initErrPos);
   quad->SetAttitude(initErrAtt);
+
+  cmdRadioChannel.queue.reset(
+      new Simulation::CommunicationsDelay<
+          RadioTypes::RadioMessageDecoded::RawMessage>(
+          &simTimer, timeDelayOffboardControlLoop));
 
   //Create other UWB objects:
   double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.
@@ -168,10 +179,10 @@ int main(int argc, char **argv) {
 
     {
       //see if there are any new radio messages. We put this in {braces} for the scoped mutex trick
-      std::lock_guard<std::mutex> guard(latestRadioCmdMessage.msgMutex);
-      if (latestRadioCmdMessage.isNew) {
-        latestRadioCmdMessage.isNew = false;
-        quad->SetCommandRadioMsg(latestRadioCmdMessage.raw);
+      std::lock_guard<std::mutex> guard(cmdRadioChannel.msgMutex);
+
+      if (cmdRadioChannel.queue->HaveNewMessage()) {
+        quad->SetCommandRadioMsg(cmdRadioChannel.queue->GetMessage());
       }
     }
 

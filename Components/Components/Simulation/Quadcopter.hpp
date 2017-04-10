@@ -85,8 +85,8 @@ class Quadcopter : public SimulationObject {
     _logic.AddRangingTargetId(id, pos);
   }
 
-  void SetCommandRadioMsg(uint8_t const raw[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE]) {
-    RadioTypes::RadioMessageDecoded msg = RadioTypes::RadioMessageDecoded(raw);
+  void SetCommandRadioMsg(RadioTypes::RadioMessageDecoded::RawMessage const raw) {
+    RadioTypes::RadioMessageDecoded msg = RadioTypes::RadioMessageDecoded(raw.raw);
     _logic.SetRadioMessage(msg);
   }
 

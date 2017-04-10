@@ -8,6 +8,7 @@
 #include "Common/Time/ManualTimer.hpp"
 #include "Components/Simulation/Quadcopter.hpp"
 #include "Components/Simulation/UWBNetwork.hpp"
+#include "Components/Simulation/CommunicationsDelay.hpp"
 
 #include "Components/Offboard/MocapStateEstimator.hpp"
 #include "Components/Offboard/QuadcopterController.hpp"
@@ -57,7 +58,6 @@ int main(void) {
    */
 
   ////////////////////////////////////////////
-
   //Basic timing:
   const double dt = 1.0 / 250.0;  //run the simulation at this rate
 
@@ -79,12 +79,11 @@ int main(void) {
 
   uint8_t vehicleId = 1;  //For UWB network, commands, etc.
 
-  //Command radio msgs
-//  double const commandRadioPeriod = 1.0/50.0;  //[s], Rate at which we send commands to the vehicle
-
   //Mocap system:
   double const periodMocapSystem = 1.0 / 100.0;  //[s] time between mocap measurments
   double const periodOffboardMainLoop = 1.0 / 50.0;  //[s] time between offboard main loop runs
+
+  double const timeDelayOffboardControlLoop = 0.10;  //[s] TODO: we should measure this!
 
   //noise in the UWB system:
   double uwbNoiseStdDev = 50e-3;  //[m]
@@ -158,10 +157,13 @@ int main(void) {
   quad->SetPosition(initErrPos);
   quad->SetAttitude(initErrAtt);
 
-  Timer timerCmdRadio(&simTimer);
+  Simulation::CommunicationsDelay<RadioTypes::RadioMessageDecoded::RawMessage> cmdRadioChannel(
+      &simTimer, timeDelayOffboardControlLoop);
+
   Timer timerPrint(&simTimer);
   Timer timerMocap(&simTimer);
   Timer timerOffboardMainLoop(&simTimer);
+
   while (t.GetSeconds<double>() < endTime) {
     //want to fly a sinusoid:
     desiredPosition.x = posAmpl * sin(posFreq * t.GetSeconds<double>());
@@ -187,7 +189,7 @@ int main(void) {
       timerOffboardMainLoop.AdjustTimeBySeconds(-periodOffboardMainLoop);
 
       //Publish the commands:
-      uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
+      RadioTypes::RadioMessageDecoded::RawMessage rawMsg;
       if (useMocapEstimator) {
         MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
             0);
@@ -205,13 +207,22 @@ int main(void) {
         ctrl.Run(estState.pos, estState.vel, estState.att, desiredPosition,
                  Vec3d(0, 0, 0), Vec3d(0, 0, 0), cmdAngVel, cmdThrust);
 
-        RadioTypes::RadioMessageDecoded::CreateLowLevelCommand(
-            vehicleId, 0, float(cmdThrust), Vec3f(cmdAngVel), rawMsg);
+        RadioTypes::RadioMessageDecoded::CreateLowLevelCommand(vehicleId, 0,
+                                                               float(cmdThrust),
+                                                               Vec3f(cmdAngVel),
+                                                               rawMsg.raw);
       } else {
-        RadioTypes::RadioMessageDecoded::CreatePositionCommand(
-            vehicleId, 0, desiredPosition, rawMsg);
+        RadioTypes::RadioMessageDecoded::CreatePositionCommand(vehicleId, 0,
+                                                               desiredPosition,
+                                                               rawMsg.raw);
       }
-      quad->SetCommandRadioMsg(rawMsg);
+      //add message to command radio queue
+      cmdRadioChannel.AddMessage(rawMsg);
+    }
+
+    //Check if we have a new message to transmit:
+    if (cmdRadioChannel.HaveNewMessage()) {
+      quad->SetCommandRadioMsg(cmdRadioChannel.GetMessage());
     }
 
     //Write the simulation state to a file:

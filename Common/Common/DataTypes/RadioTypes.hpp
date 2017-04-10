@@ -46,6 +46,10 @@ struct RadioMessageDecoded {
     MAX_VAL_DEFAULT = 1,
   };
 
+  struct RawMessage{
+    uint8_t raw[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
+  };
+
   static void encodeToRadioByte(float const valIn, float const limit,
                                 unsigned const indx,
                                 uint8_t bytes[RAW_PACKET_SIZE]) {
