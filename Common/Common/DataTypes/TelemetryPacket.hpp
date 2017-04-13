@@ -102,14 +102,15 @@ inline void EncodeTelemetryPacket(telemetryPacket &src, data_packet_t &out) {
 inline void DecodeTelemetryPacket(data_packet_t &out, telemetryPacket &src) {
   src.type = out.type;
   src.id = out.id;
-  uint8_t seqNum = out.id % 2;
-  if (seqNum == 0) {
+  src.seqNum = out.id % 2;
+  if (src.seqNum == 0) {
     for (int i = 0; i < 3; i++) {
       src.accel[i] = MapToAB(DecodeOnesRange(out.data[i]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
       src.gyro[i] = MapToAB(DecodeOnesRange(out.data[i+3]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
     }
-  } else if (seqNum == 1) {
+  } else if (src.seqNum == 1) {
     for (int i = 0; i < 3; i++) {
+      src.accel[i] = 42.0;
       src.position[i] = MapToAB(DecodeOnesRange(out.data[i]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
       src.velocity[i] = MapToAB(DecodeOnesRange(out.data[i+3]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
       src.attitude[i] = MapToAB(DecodeOnesRange(out.data[i+6]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);

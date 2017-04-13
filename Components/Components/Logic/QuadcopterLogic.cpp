@@ -408,7 +408,7 @@ int QuadcopterLogic::GetRangingTargetPosition(uint8_t const id, Vec3f &posOut) {
 void QuadcopterLogic::GetTelemetryDataPackets(TelemetryPacket::data_packet_t &dataPacket1, TelemetryPacket::data_packet_t &dataPacket2) {
   // Packet 1
   _telemetryPacket.type = TelemetryPacket::telemetry_packet_type;
-  _telemetryPacket.id = _telPacketCounter;
+  _telemetryPacket.id = (_telPacketCounter << 1) + 0; // See telemetryPacket struct defn in TelemetryPacket.hpp for reasoning
   _telemetryPacket.seqNum = 0;
 
   _telemetryPacket.accel[0] = _imuAccelerometer.meas.x;
@@ -422,6 +422,7 @@ void QuadcopterLogic::GetTelemetryDataPackets(TelemetryPacket::data_packet_t &da
   EncodeTelemetryPacket(_telemetryPacket, dataPacket1);
 
   // Packet 2
+  _telemetryPacket.id = (_telPacketCounter << 1) + 1; // See telemetryPacket struct defn in TelemetryPacket.hpp for reasoning
   _telemetryPacket.seqNum = 1;
 
   _telemetryPacket.position[0] = double(_kf.GetPosition().x);
