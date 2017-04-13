@@ -1,10 +1,7 @@
 #pragma once
 
 #include "Common/Time/Timer.hpp"
-
-/* commented out broken (mwm)
 #include "Common/DataTypes/TelemetryPacket.hpp"
- */
 #include "Common/DataTypes/RadioTypes.hpp"
 
 #include "Components/Logic/QuadcopterPositionController.hpp"
@@ -114,9 +111,7 @@ class QuadcopterLogic {
 
   }
 
-  /* commented out broken (mwm)
-  void GetTelemetryPacket(telemetry_packet_t* telPacket1, telemetry_packet_t* telPacket2);
-  */
+  void GetTelemetryDataPackets(TelemetryPacket::data_packet_t &dataPacket1, TelemetryPacket::data_packet_t &dataPacket2);
 
   void PrintStatus() const;
 
@@ -239,9 +234,7 @@ class QuadcopterLogic {
 
   uint8_t _myId;//each vehicle should have a unique identifier.
 
-  /* commenting out broken (mwm)
-  telemetry_packet_t _telemetryPacket; // telemetry packet
-  */
+  TelemetryPacket::telemetryPacket _telemetryPacket; // telemetry packet
   uint8_t _telPacketCounter;
 };
 
