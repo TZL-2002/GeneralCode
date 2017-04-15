@@ -140,7 +140,6 @@ int handle_message(int status, crtp_message_t *msg) {
           latestTelemetry.telMsgOut.attitudeYPR[i] = attYPR[i];
 
         }
-        printf("%.3f, %.3f, %.3f\n", latestTelemetry.telMsgOut.accelerometer[0], latestTelemetry.telMsgOut.accelerometer[1], latestTelemetry.telMsgOut.accelerometer[2]);
         latestTelemetry.telMsgOut.panicReason = src.panicReason;
 
         latestTelemetry.telMsgOut.header.stamp = ros::Time::now();
