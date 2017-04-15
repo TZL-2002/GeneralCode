@@ -78,7 +78,7 @@ int main() {
         } else {
 
             data_packet_t data = *((data_packet_t *) buffer);
-            if (data.type == telemetry_packet_type) {
+            if (data.type == telemetryPacketType) {
                 telemetryPacket src;
                 DecodeTelemetryPacket(data, src);
 
@@ -104,7 +104,7 @@ int main() {
                     myfile << src.position[0] << "," << src.position[1] << "," << src.position[2] << "\n";
                 }
 
-            } else if (data.type == float_packet_type) {
+            } else if (data.type == floatPacketType) {
                 // Hardcoding number of packets as maximum number allowed (14)
                 float floats[14];
                 DecodeFloatPacket(data, floats, 14);

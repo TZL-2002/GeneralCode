@@ -407,7 +407,7 @@ int QuadcopterLogic::GetRangingTargetPosition(uint8_t const id, Vec3f &posOut) {
 /* Constructs a telemetry packet using currently stored data */
 void QuadcopterLogic::GetTelemetryDataPackets(TelemetryPacket::data_packet_t &dataPacket1, TelemetryPacket::data_packet_t &dataPacket2) {
   // Packet 1
-  _telemetryPacket.type = TelemetryPacket::telemetry_packet_type;
+  _telemetryPacket.type = TelemetryPacket::telemetryPacketType;
   _telemetryPacket.id = (_telPacketCounter << 1) + 0; // See telemetryPacket struct defn in TelemetryPacket.hpp for reasoning
   _telemetryPacket.seqNum = 0;
 
@@ -425,19 +425,18 @@ void QuadcopterLogic::GetTelemetryDataPackets(TelemetryPacket::data_packet_t &da
   _telemetryPacket.id = (_telPacketCounter << 1) + 1; // See telemetryPacket struct defn in TelemetryPacket.hpp for reasoning
   _telemetryPacket.seqNum = 1;
 
-  _telemetryPacket.position[0] = double(_kf.GetPosition().x);
-  _telemetryPacket.position[1] = double(_kf.GetPosition().y);
-  _telemetryPacket.position[2] = double(_kf.GetPosition().z);
+  _telemetryPacket.position[0] = _kf.GetPosition().x;
+  _telemetryPacket.position[1] = _kf.GetPosition().y;
+  _telemetryPacket.position[2] = _kf.GetPosition().z;
 
-  _telemetryPacket.attitude[0] = double(_kf.GetVelocity().x);
-  _telemetryPacket.attitude[1] = double(_kf.GetVelocity().y);
-  _telemetryPacket.attitude[2] = double(_kf.GetVelocity().z);
+  _telemetryPacket.velocity[0] = _kf.GetVelocity().x;
+  _telemetryPacket.velocity[1] = _kf.GetVelocity().y;
+  _telemetryPacket.velocity[2] = _kf.GetVelocity().z;
 
-  float y, p, r;
-  _kf.GetAttitude().ToEulerYPR(y, p, r);
-  _telemetryPacket.velocity[0] = double(y);
-  _telemetryPacket.velocity[1] = double(p);
-  _telemetryPacket.velocity[2] = double(r);
+  Vec3f att = _kf.GetAttitude().ToVectorPartOfQuaternion();
+  _telemetryPacket.attitude[0] = att.x;
+  _telemetryPacket.attitude[1] = att.y;
+  _telemetryPacket.attitude[2] = att.z;
   
   _telemetryPacket.panicReason = _firstPanicReason;
 

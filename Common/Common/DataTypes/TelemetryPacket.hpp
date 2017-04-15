@@ -5,14 +5,15 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <limits>
 
 namespace TelemetryPacket {
 /********************************
 ** GENERAL METHODS/DEFINITIONS **
 ********************************/
 enum PacketType {
-  telemetry_packet_type = 0,
-  float_packet_type = 1
+  telemetryPacketType = 0,
+  floatPacketType = 1
 };
 
 struct data_packet_t { // Used for sending the packet to the radio
@@ -32,22 +33,28 @@ inline double MapToAB(double x, double a, double b) {
   return ((x + 1) / 2) * (b - a) + a;
 }
 
-/* Encode values from range [-1,1] into 2 bytes
+/* Encode values from range [-1,1] into 2 bytes.
+   Input t is mapped to 0 iff t is outside of [-1,1].
 
    Maximum value of 2 byte uint is 2^16 - 1 = 65535.
    To encode a float from [-1,1], we scale the range up to
-   [-2^15, 2^15] and then offset by +2^15 (since uints are non-negative).
+   [-2^15-1, 2^15-1] and then offset by +2^15 (since uints are non-negative).
    */
-template <typename T>
-inline uint16_t EncodeOnesRange(T t) {
-  uint16_t out = 32768 + 32768 * t;
-  if (out < 0) out = 0;
-  else if (out > 65535) out = 65535;
+inline uint16_t EncodeOnesRange(float t) {
+  uint16_t out;
+  if (t < -1 || t > 1) {
+    out = 0;
+  } else {
+    out = 32768 + 32767 * t;
+  }
   return out;
 }
 
 /* Decode above encoding */
 inline float DecodeOnesRange(uint16_t t) {
+  if (t == 0) {
+    return std::numeric_limits<float>::quiet_NaN();
+  }
   return (t - 32768) / 32768.0;
 }
 
@@ -55,6 +62,10 @@ inline float DecodeOnesRange(uint16_t t) {
 /**********************
 ** TELEMETRY PACKETS **
 **********************/
+/* Range limits for packets used in QuadcopterLogic.cpp
+   These limits are needed to perform the encoding/decoding from floats to ints
+    (see MapToOnesRange, EncodeOnesRange above)
+   Limits were determined empirically. */
 const int TELEMETRY_RANGE_LOWER = -30;
 const int TELEMETRY_RANGE_UPPER = 30;
 
@@ -110,7 +121,6 @@ inline void DecodeTelemetryPacket(data_packet_t &out, telemetryPacket &src) {
     }
   } else if (src.seqNum == 1) {
     for (int i = 0; i < 3; i++) {
-      src.accel[i] = 42.0;
       src.position[i] = MapToAB(DecodeOnesRange(out.data[i]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
       src.velocity[i] = MapToAB(DecodeOnesRange(out.data[i+3]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
       src.attitude[i] = MapToAB(DecodeOnesRange(out.data[i+6]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
@@ -125,17 +135,16 @@ inline void DecodeTelemetryPacket(data_packet_t &out, telemetryPacket &src) {
 ** FLOAT PACKETS **
 ******************/
 /* Reverts uints to floats in range [-1,1] */
-inline float* DecodeFloatPacket(data_packet_t &packet, float out[], int numFloats) {
+inline void DecodeFloatPacket(data_packet_t &packet, float out[], int numFloats) {
   for (int i = 0; i < numFloats; i++) {
     if (i >= 14) break;
     out[i] = DecodeOnesRange(packet.data[i]);
   }
-  return out;
 }
 
 /* Assume floats in range [-1,1] */
 inline void EncodeFloatPacket(data_packet_t &packet, float floats[], int numFloats) {
-  packet.type = float_packet_type;
+  packet.type = floatPacketType;
 
   int i;
   for (i = 0; i < numFloats; i++) {
