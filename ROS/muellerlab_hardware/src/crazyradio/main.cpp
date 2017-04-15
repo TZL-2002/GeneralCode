@@ -14,6 +14,9 @@
 #include <ros/ros.h>
 #include "muellerlab_rostools/radio_command.h"
 #include "Common/DataTypes/RadioTypes.hpp"
+#include "Common/DataTypes/TelemetryPacket.hpp"
+
+using namespace TelemetryPacket;
 
 static libusb_context *ctx;
 
@@ -37,7 +40,7 @@ struct {
 
 void callbackRadioCmd(const muellerlab_rostools::radio_command& msg) {
 
-  std::lock_guard < std::mutex > guard(latestRadioCmdMessage.msgMutex);
+  std::lock_guard<std::mutex> guard(latestRadioCmdMessage.msgMutex);
   latestRadioCmdMessage.isNew = true;
 
   //todo: should be a nicer way to do this, using e.g. memcpy...
@@ -74,11 +77,77 @@ int handle_message(int status, crtp_message_t *msg) {
   if (msg->port != CRTP_PORT_MAVLINK)
     return 0;
 
+  static bool firstHandleMessage = true;
+  if (firstHandleMessage) {
+    firstHandleMessage = false;
+    printf("Got firstHandleMessage!\n");
+  }
+
+  int bytes_received = msg->size;
+#define BUFFER_SIZE 32//magic number!
+
+  if (bytes_received < 0) {
+    printf("recvfrom() failed\n");
+    return 0;
+  } else if (bytes_received == 0) {
+    std::cout << "No bytes received.\n";
+  } else {
+
+    data_packet_t data = *((data_packet_t *) msg->data);
+    if (data.type == telemetry_packet_type) {
+      telemetryPacket src;
+      DecodeTelemetryPacket(data, src);
+
+      /* Do something of interest here. For now, just printing variable values. */
+
+      printf("Type: %d\n", src.type);
+      printf("ID: %d\n", src.id);
+      printf("SeqNum: %d\n", src.seqNum);
+      if (src.seqNum == 0) {
+        printf("\tAccelerometer:\n");
+        printf("\t\tacc   = (%.3f, %.3f, %.3f)m/s**2\n", src.accel[0],
+               src.accel[1], src.accel[2]);
+        printf("\tRate gyro:\n");
+        printf("\t\tgyro  = (%.3f, %.3f, %.3f)rad/s\n", src.gyro[0],
+               src.gyro[1], src.gyro[2]);
+      } else if (src.seqNum == 1) {
+        printf("\tEstimator:\n");
+        printf("\t\tpos    = (%.3f, %.3f, %.3f)m\n", src.position[0],
+               src.position[1], src.position[2]);
+        printf("\t\tvel    = (%.3f, %.3f, %.3f)m/s\n", src.velocity[0],
+               src.velocity[1], src.velocity[2]);
+        printf("\t\tatt    = (%.3f, %.3f, %.3f)rad\n", src.attitude[0],
+               src.attitude[1], src.attitude[2]);
+        printf("\t\tpanicReason = %d\n", src.panicReason);
+        printf("\n");
+
+      }
+
+    } else if (data.type == float_packet_type) {
+      // Hardcoding number of packets as maximum number allowed (14)
+      float floats[14];
+      DecodeFloatPacket(data, floats, 14);
+
+      /* Hardcoding limits on floats as a,b here. Depending on what data
+       was originally sent, this may not be valid to do. */
+      double a = -10;
+      double b = 10;
+
+      printf("Type: %d\n", data.type);
+      printf("ID: %d\n", data.id);
+
+      for (int i = 0; i < 14; i++) {
+        printf("f%d: %.3f\n", i, MapToAB(floats[i], a, b));
+      }
+      printf("\n");
+    }
+  }
+
   // Forward to udp
   /*mwm: TODO: do something here...
-  sendto(client.netfd, &msg->data, msg->size - 1, 0,
-         (const sockaddr*) (&client.client_addr), sizeof(client.client_addr));
-         */
+   sendto(client.netfd, &msg->data, msg->size - 1, 0,
+   (const sockaddr*) (&client.client_addr), sizeof(client.client_addr));
+   */
   return 1;
 }
 
@@ -144,7 +213,7 @@ int main(int argc, char *argv[]) {
     }
 
     {
-      std::lock_guard < std::mutex > guard(latestRadioCmdMessage.msgMutex);
+      std::lock_guard<std::mutex> guard(latestRadioCmdMessage.msgMutex);
       if (latestRadioCmdMessage.isNew) {
         latestRadioCmdMessage.isNew = false;
 
@@ -176,6 +245,11 @@ int main(int argc, char *argv[]) {
 
     // The rest must be usb fds
     if (res > 0) {
+      static bool firstTelemetryMsg = true;
+      if (firstTelemetryMsg) {
+        firstTelemetryMsg = false;
+        printf("Got a telemetry!\n");
+      }
       libusb_handle_events_timeout_completed(ctx, &tv, NULL);
     }
   }
