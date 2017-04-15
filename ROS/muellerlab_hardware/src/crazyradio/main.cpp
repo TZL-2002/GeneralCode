@@ -94,7 +94,7 @@ int handle_message(int status, crtp_message_t *msg) {
   } else {
 
     data_packet_t data = *((data_packet_t *) msg->data);
-    if (data.type == telemetry_packet_type) {
+    if (data.type == telemetryPacketType ) {
       telemetryPacket src;
       DecodeTelemetryPacket(data, src);
 
@@ -123,7 +123,7 @@ int handle_message(int status, crtp_message_t *msg) {
 
       }
 
-    } else if (data.type == float_packet_type) {
+    } else if (data.type == floatPacketType ) {
       // Hardcoding number of packets as maximum number allowed (14)
       float floats[14];
       DecodeFloatPacket(data, floats, 14);
