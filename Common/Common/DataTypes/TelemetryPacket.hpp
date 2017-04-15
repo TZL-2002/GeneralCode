@@ -24,12 +24,12 @@ struct data_packet_t { // Used for sending the packet to the radio
 
 
 /* Map x from [a,b] to [-1,1] */
-inline double MapToOnesRange(double x, double a, double b) {
+inline float MapToOnesRange(float x, float a, float b) {
   return ((x - a) / (b - a)) * 2 - 1;
 }
 
 /* Map x from [-1,1] to [a,b] */
-inline double MapToAB(double x, double a, double b) {
+inline float MapToAB(float x, float a, float b) {
   return ((x + 1) / 2) * (b - a) + a;
 }
 
@@ -153,7 +153,7 @@ inline void EncodeFloatPacket(data_packet_t &packet, float floats[], int numFloa
   }
 
   for (; i < 14; i++) {
-    packet.data[i] = EncodeOnesRange(0.0);
+    packet.data[i] = EncodeOnesRange(0);
   }
 }
 
