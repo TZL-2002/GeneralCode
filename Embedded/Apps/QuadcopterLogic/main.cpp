@@ -202,15 +202,15 @@ int logicThread(int argc, char *argv[]) {
 
   // Telemetry
   TelemetryPacket::data_packet_t dataPacket1, dataPacket2;
-  
+
   /* Check syslink_ready here since syslink publishes ready status on startup,
-     but checking if the topic has been updated below will yield false */
+   but checking if the topic has been updated below will yield false */
   if (!syslink_ready) {
     memset(&rsReady, 0, sizeof(rsReady));
     orb_copy(ORB_ID(radio_send_ready), orb_sub_radioSendReady, &rsReady);
     syslink_ready = rsReady.is_ready;
   }
-  
+
   const unsigned GYRO_CALIB_TIME_us = 1 * 1000 * 1000;  //[us]
   Timer gyroCalibTimer(&hwtimer);
 
@@ -282,19 +282,6 @@ int logicThread(int argc, char *argv[]) {
     // Telemetry
     logic.GetTelemetryDataPackets(dataPacket1, dataPacket2);
 
-    /* numPackets = number of packets to be grouped together in a single transmission
-       For the telemetry, we send two packets. The first contains imu data (accel and gyro)
-       and the second contains estimator states. Packets are grouped together to ensure that
-       the uwb radio ATTEMPTS to send the whole group one after the other.
-       Note: this does not ensure receival of the entire group, as individual packets can still
-       get dropped. */
-    radio_send.numPackets = 2;
-    memset(radio_send.data1, 0, sizeof(radio_send.data1));
-    memcpy(radio_send.data1, &dataPacket1, sizeof(TelemetryPacket::data_packet_t));
-    memset(radio_send.data2, 0, sizeof(radio_send.data2));
-    memcpy(radio_send.data2, &dataPacket2, sizeof(TelemetryPacket::data_packet_t));
-    
-
     //do the uORB stuff
     bool orbErr = false;
     orbErr |= orb_publish(ORB_ID(actuator_direct), orb_pub_actuatorCmds,
@@ -313,6 +300,19 @@ int logicThread(int argc, char *argv[]) {
       syslink_ready = rsReady.is_ready;
     }
     if (syslink_ready) {
+      /* numPackets = number of packets to be grouped together in a single transmission
+       For the telemetry, we send two packets. The first contains imu data (accel and gyro)
+       and the second contains estimator states. Packets are grouped together to ensure that
+       the uwb radio ATTEMPTS to send the whole group one after the other.
+       Note: this does not ensure receival of the entire group, as individual packets can still
+       get dropped. */
+      radio_send.numPackets = 2;
+      memset(radio_send.data1, 0, sizeof(radio_send.data1));
+      memcpy(radio_send.data1, &dataPacket1,
+             sizeof(TelemetryPacket::data_packet_t));
+      memset(radio_send.data2, 0, sizeof(radio_send.data2));
+      memcpy(radio_send.data2, &dataPacket2,
+             sizeof(TelemetryPacket::data_packet_t));
       orbErr |= orb_publish(ORB_ID(radio_send), orb_pub_radioSend, &radio_send);
     }
 
@@ -357,8 +357,8 @@ int quad_main(int argc, char *argv[]) {
     logic.Initialise();
 
     daemon_task = px4_task_spawn_cmd("logic_quad", SCHED_DEFAULT,
-                                     SCHED_PRIORITY_DEFAULT, 4096, logicThread,
-                                     (char * const *) NULL);
+    SCHED_PRIORITY_DEFAULT,
+                                     4096, logicThread, (char * const *) NULL);
 
     printf("Started\n");
     return 0;
@@ -371,7 +371,7 @@ int quad_main(int argc, char *argv[]) {
     }
 
     int takeoffDelay = 3;
-    if(argc > 2){
+    if (argc > 2) {
       takeoffDelay = atoi(argv[2]);
     }
     printf("Will take off in %d seconds:\n", takeoffDelay);

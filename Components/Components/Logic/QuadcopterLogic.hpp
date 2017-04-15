@@ -10,7 +10,6 @@
 #include "Components/Logic/QuadcopterMixer.hpp"
 #include "Components/Logic/KalmanFilter6DOF.hpp"
 
-
 namespace Onboard {
 class QuadcopterLogic {
  public:
@@ -112,7 +111,8 @@ class QuadcopterLogic {
 
   }
 
-  void GetTelemetryDataPackets(TelemetryPacket::data_packet_t &dataPacket1, TelemetryPacket::data_packet_t &dataPacket2);
+  void GetTelemetryDataPackets(TelemetryPacket::data_packet_t &dataPacket1,
+                               TelemetryPacket::data_packet_t &dataPacket2);
 
   void PrintStatus() const;
 
@@ -139,8 +139,8 @@ class QuadcopterLogic {
 
   int GetRangingTargetPosition(const uint8_t id, Vec3f &posOut);
 
-  bool AreInSafetyCriticalFlightState(){//Use this for safety checks, for example
-    switch(_state){
+  bool AreInSafetyCriticalFlightState() {  //Use this for safety checks, for example
+    switch (_state) {
       case FS_UNINITIALIZED:
       case FS_IDLE:
       case FS_PANIC:
@@ -231,7 +231,7 @@ class QuadcopterLogic {
 
   int _firstPanicReason;
 
-  uint8_t _myId;//each vehicle should have a unique identifier.
+  uint8_t _myId;  //each vehicle should have a unique identifier.
 
   uint32_t _telPacketCounter;
 };

@@ -85,9 +85,17 @@ class Quadcopter : public SimulationObject {
     _logic.AddRangingTargetId(id, pos);
   }
 
-  void SetCommandRadioMsg(RadioTypes::RadioMessageDecoded::RawMessage const raw) {
-    RadioTypes::RadioMessageDecoded msg = RadioTypes::RadioMessageDecoded(raw.raw);
+  void SetCommandRadioMsg(
+      RadioTypes::RadioMessageDecoded::RawMessage const raw) {
+    RadioTypes::RadioMessageDecoded msg = RadioTypes::RadioMessageDecoded(
+        raw.raw);
     _logic.SetRadioMessage(msg);
+  }
+
+  void GetTelemetryDataPackets(TelemetryPacket::data_packet_t &dataPacket1,
+                               TelemetryPacket::data_packet_t &dataPacket2) {
+    _logic.GetTelemetryDataPackets(dataPacket1, dataPacket2);
+    return;
   }
 
  private:

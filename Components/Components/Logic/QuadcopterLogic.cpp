@@ -287,7 +287,7 @@ void QuadcopterLogic::Run() {
 
 void QuadcopterLogic::RunControllerFullyAutonomous(
     float const timeSinceLastRun) {
-  (void) timeSinceLastRun;//remove unused parameter warning, since we don't use this argument to the function
+  (void) timeSinceLastRun;  //remove unused parameter warning, since we don't use this argument to the function
 
   Vec3f const estPos = _kf.GetPosition();
   Vec3f const estVel = _kf.GetVelocity();
@@ -370,11 +370,10 @@ void QuadcopterLogic::RunControllerExternalAcceleration(
 
   _desYawAngle -= desYawRate * timeSinceLastRun;
 
-  if(_desYawAngle > float(M_PI)){
-    _desYawAngle -= 2*float(M_PI);
-  }
-  else if(_desYawAngle < -float(M_PI)){
-    _desYawAngle += 2*float(M_PI);
+  if (_desYawAngle > float(M_PI)) {
+    _desYawAngle -= 2 * float(M_PI);
+  } else if (_desYawAngle < -float(M_PI)) {
+    _desYawAngle += 2 * float(M_PI);
   }
 
   //Run the controller
@@ -426,7 +425,7 @@ void QuadcopterLogic::RunControllerExternalAcceleration(
 
 void QuadcopterLogic::RunControllerExternalRatesControl(
     float const timeSinceLastRun) {
-  (void) timeSinceLastRun;//remove unused parameter warning, since we don't use this argument to the function
+  (void) timeSinceLastRun;  //remove unused parameter warning, since we don't use this argument to the function
 
   Vec3f const estAngVel = _kf.GetAngularVelocity();
 
@@ -459,13 +458,14 @@ int QuadcopterLogic::GetRangingTargetPosition(uint8_t const id, Vec3f &posOut) {
   return -1;
 }
 
-
 /* Constructs a telemetry packet using currently stored data */
-void QuadcopterLogic::GetTelemetryDataPackets(TelemetryPacket::data_packet_t &dataPacket1, TelemetryPacket::data_packet_t &dataPacket2) {
+void QuadcopterLogic::GetTelemetryDataPackets(
+    TelemetryPacket::data_packet_t &dataPacket1,
+    TelemetryPacket::data_packet_t &dataPacket2) {
   // Packet 1
-  TelemetryPacket::TelemetryPacket telemetryPacket; // telemetry packet
+  TelemetryPacket::TelemetryPacket telemetryPacket;  // telemetry packet
   telemetryPacket.type = TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT1;
-  telemetryPacket.id = _telPacketCounter%256;//mod to fit in uint8
+  telemetryPacket.packetNumber = _telPacketCounter % 256;  //mod to fit in uint8
 
   telemetryPacket.accel[0] = _imuAccelerometer.meas.x;
   telemetryPacket.accel[1] = _imuAccelerometer.meas.y;
@@ -479,7 +479,7 @@ void QuadcopterLogic::GetTelemetryDataPackets(TelemetryPacket::data_packet_t &da
 
   // Packet 2
   telemetryPacket.type = TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT2;
-  telemetryPacket.id = _telPacketCounter%256;//mod for uint8
+  telemetryPacket.packetNumber = _telPacketCounter % 256;  //mod for uint8
 
   telemetryPacket.position[0] = _kf.GetPosition().x;
   telemetryPacket.position[1] = _kf.GetPosition().y;
@@ -493,7 +493,7 @@ void QuadcopterLogic::GetTelemetryDataPackets(TelemetryPacket::data_packet_t &da
   telemetryPacket.attitude[0] = att.x;
   telemetryPacket.attitude[1] = att.y;
   telemetryPacket.attitude[2] = att.z;
-  
+
   telemetryPacket.panicReason = _firstPanicReason;
 
   EncodeTelemetryPacket(telemetryPacket, dataPacket2);

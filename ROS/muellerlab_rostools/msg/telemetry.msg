@@ -1,7 +1,7 @@
 Header header
 uint8 vehicleID
 uint8 type
-uint8 id
+uint8 packetNumber
 uint8 seqNum
 float64[3] accelerometer
 float64[3] rateGyro

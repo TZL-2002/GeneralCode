@@ -112,7 +112,7 @@ int handle_message(int status, crtp_message_t *msg) {
       std::lock_guard<std::mutex> guard(latestTelemetry.telMutex);
 
       //first in a sequence of packets.
-      latestTelemetry.telMsgOut.id = src.id;
+      latestTelemetry.telMsgOut.packetNumber = src.packetNumber;
       for (int i = 0; i < 3; i++) {
         latestTelemetry.telMsgOut.accelerometer[i] = src.accel[i];
         latestTelemetry.telMsgOut.rateGyro[i] = src.gyro[i];
@@ -124,9 +124,9 @@ int handle_message(int status, crtp_message_t *msg) {
 
       std::lock_guard<std::mutex> guard(latestTelemetry.telMutex);
 
-      if (src.id != latestTelemetry.telMsgOut.id) {
-        printf("Telemetry packet Rx ID error, old | new: id %d | %d\n",
-               latestTelemetry.telMsgOut.id, src.id);
+      if (src.packetNumber != latestTelemetry.telMsgOut.packetNumber) {
+        printf("Telemetry packet Rx ID error, old | new: packetNumber %d | %d\n",
+               latestTelemetry.telMsgOut.packetNumber, src.packetNumber);
         //nothing to do, though
       } else {
         //packet OK!
@@ -156,7 +156,7 @@ int handle_message(int status, crtp_message_t *msg) {
       double b = 10;
 
       printf("Type: %d\n", data.type);
-      printf("ID: %d\n", data.id);
+      printf("ID: %d\n", data.packetNumber);
 
       for (int i = 0; i < 14; i++) {
         printf("f%d: %.3f\n", i, TelemetryPacket::MapToAB(floats[i], a, b));

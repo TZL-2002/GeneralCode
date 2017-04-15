@@ -20,7 +20,7 @@ enum PacketType {
 
 struct data_packet_t { // Used for sending the packet to the radio
   uint8_t type;
-  uint8_t id;
+  uint8_t packetNumber;
   uint16_t data[14];
 }__attribute__((packed));
 
@@ -86,7 +86,7 @@ enum TelemetryRanges{
 struct TelemetryPacket {
   // Header Info
   uint8_t type;
-  uint8_t id; // The ID of the packet, is shared amongst all sub-packets.
+  uint8_t packetNumber; // The ID of the packet, is shared amongst all sub-packets.
   /* seqNum = 0 -> packet includes accel, gyro */
   float accel[3];
   float gyro[3];
@@ -101,7 +101,7 @@ struct TelemetryPacket {
 /* Encode a TelemetryPacket into a data_packet_t */
 inline void EncodeTelemetryPacket(TelemetryPacket &src, data_packet_t &out) {
   out.type = src.type;
-  out.id = src.id;
+  out.packetNumber = src.packetNumber;
   if (out.type == PACKET_TYPE_QUAD_TELEMETRY_PT1) {
     for (int i = 0; i < 3; i++) {
       out.data[i+0] = EncodeOnesRange(MapToOnesRange(src.accel[i], TEL_RANGE_ACC_MIN, TEL_RANGE_ACC_MAX));
@@ -121,7 +121,7 @@ inline void EncodeTelemetryPacket(TelemetryPacket &src, data_packet_t &out) {
 /* Decode a data_packet_t into a TelemetryPacket */
 inline void DecodeTelemetryPacket(data_packet_t &out, TelemetryPacket &src) {
   src.type = out.type;
-  src.id = out.id;
+  src.packetNumber = out.packetNumber;
   if (src.type == PACKET_TYPE_QUAD_TELEMETRY_PT1) {
     for (int i = 0; i < 3; i++) {
       src.accel[i] = MapToAB(DecodeOnesRange(out.data[i+0]), TEL_RANGE_ACC_MIN, TEL_RANGE_ACC_MAX);

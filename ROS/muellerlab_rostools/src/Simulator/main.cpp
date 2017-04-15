@@ -19,6 +19,7 @@
 #include "muellerlab_rostools/mocap_output.h"
 #include "muellerlab_rostools/simulator_truth.h"
 #include "muellerlab_rostools/radio_command.h"
+#include "muellerlab_rostools/telemetry.h"
 
 using namespace std;
 
@@ -60,13 +61,16 @@ int main(int argc, char **argv) {
                                                         1000);
   ros::Publisher pubMoCap = n.advertise<muellerlab_rostools::mocap_output>(
       "mocap_output", 1000);
+  ros::Publisher pubTelemetry = n.advertise<muellerlab_rostools::telemetry>(
+      "telemetry", 1000);
 
   ////////////////////////////////////////////////////////////////
   //Simulator setup
   ////////////////////////////////////////////////////////////////
   //Basic timing:
-  const double simulationFrequency = 250.0;  //run the simulation at this rate
-  const double mocapOuputFrequency = 100;  //[s] Ideally, 1/mocapOuptputFreq is a constant multiple of 1/simulationFrequency.
+  const double frequencySimulation = 250.0;  //run the simulation at this rate
+  const double frequencyMocapOutput = 100;  //[s] Ideally, 1/mocapOuptputFreq is a constant multiple of 1/frequencySimulation.
+  const double frequencyTelemetry = 100;  //[s] Ideally, 1/mocapOuptputFreq is a constant multiple of 1/frequencySimulation.
 
   const double endTime = 10.0f;  //[s]
   HardwareTimer simTimer;
@@ -151,17 +155,14 @@ int main(int argc, char **argv) {
   double posAmpl = 1.0;  //[m]
   double posFreq = 0.0;  //[rad/s]
 
-  //file for logging:
-  ofstream logfile;
-  logfile.open("Logs/Simulation.csv");
-
   printf("Starting simulation\n");
   Timer t(&simTimer);
   double timePrintNextInfo = 0;
 
   double timePublishNextMocap = 0;
+  double timePublishNextTelemetry = 0;
 
-  ros::Rate loop_rate(simulationFrequency);
+  ros::Rate loop_rate(frequencySimulation);
 
   Timer cmdRadioTimer(&simTimer);
   while (ros::ok()) {
@@ -187,7 +188,7 @@ int main(int argc, char **argv) {
     }
 
     if (t.GetSeconds<double>() > timePublishNextMocap) {
-      timePublishNextMocap += 1 / mocapOuputFrequency;
+      timePublishNextMocap += 1 / frequencyMocapOutput;
 
       muellerlab_rostools::mocap_output mocapOutMsg;
       mocapOutMsg.header.stamp = ros::Time::now();
@@ -237,36 +238,45 @@ int main(int argc, char **argv) {
       pubSimTruth.publish(simTruthMsg);
     }
 
-    //Write the simulation state to a file:
-    logfile << t.GetSeconds<double>() << ",";
-    logfile << toCSV(quad->GetPosition());
-    logfile << toCSV(quad->GetVelocity());
-    logfile << toCSV(quad->GetAttitude().ToEulerYPR());
-    logfile << toCSV(quad->GetAngularVelocity());
-    logfile << quad->GetMotorForce(0) << ",";
-    logfile << quad->GetMotorForce(1) << ",";
-    logfile << quad->GetMotorForce(2) << ",";
-    logfile << quad->GetMotorForce(3) << ",";
+    if (t.GetSeconds<double>() > timePublishNextTelemetry) {
+      //Telemetry message
+      timePublishNextTelemetry += 1 / frequencyTelemetry;
 
-    //estimator state:
-    Vec3f pos;
-    Vec3f vel;
-    Rotationf att;
-    Vec3f angVel;
-    quad->GetEstimate(pos, vel, att, angVel);
-    logfile << toCSV(pos);
-    logfile << toCSV(vel);
-    logfile << toCSV(att.ToEulerYPR());
-    logfile << toCSV(angVel);
+      muellerlab_rostools::telemetry telMsgOut;
+      //Fill out the telemetry package
+      TelemetryPacket::data_packet_t dataPacketRaw1, dataPacketRaw2;
+      quad->GetTelemetryDataPackets(dataPacketRaw1, dataPacketRaw2);
 
-    //desired position:
-    logfile << toCSV(desPos);
+      TelemetryPacket::TelemetryPacket dataPacket1, dataPacket2;
+      TelemetryPacket::DecodeTelemetryPacket(dataPacketRaw1, dataPacket1);
+      TelemetryPacket::DecodeTelemetryPacket(dataPacketRaw2, dataPacket2);
 
-    logfile << "\n";
+      telMsgOut.packetNumber = dataPacket1.packetNumber;
+      for (int i = 0; i < 3; i++) {
+        telMsgOut.accelerometer[i] = dataPacket1.accel[i];
+        telMsgOut.rateGyro[i] = dataPacket1.gyro[i];
+      }
+
+      Vec3f attYPR =
+          Rotationf::FromVectorPartOfQuaternion(
+              Vec3f(dataPacket2.attitude[0], dataPacket2.attitude[1], dataPacket2.attitude[2]))
+              .ToEulerYPR();
+      for (int i = 0; i < 3; i++) {
+        telMsgOut.position[i] = dataPacket2.position[i];
+        telMsgOut.velocity[i] = dataPacket2.velocity[i];
+        telMsgOut.attitude[i] = dataPacket2.attitude[i];
+        telMsgOut.attitudeYPR[i] = attYPR[i];
+
+      }
+      telMsgOut.panicReason = dataPacket2.panicReason;
+
+      telMsgOut.header.stamp = ros::Time::now();
+
+      pubTelemetry.publish(telMsgOut);
+    }
 
     loop_rate.sleep();
   }
   printf("Done.\n");
-  logfile.close();
 }
 
