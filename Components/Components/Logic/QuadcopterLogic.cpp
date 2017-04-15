@@ -60,9 +60,9 @@ void QuadcopterLogic::Initialise() {
   const float posControl_damping = 0.7f;
 
   const float angVelControl_timeConst_xy = 0.120f;  //60ms,80ms -> oscillates & unstable; 120ms -> oscillates, but stable; 150ms works well
-  const float attControl_timeConst_xy = 0.300f;
-
   const float angVelControl_timeConst_z = 0.300f;  //TODO??
+
+  const float attControl_timeConst_xy = 0.300f;
   const float attControl_timeConst_z = 2 * angVelControl_timeConst_z;
 
   //physical constants:
@@ -463,7 +463,7 @@ int QuadcopterLogic::GetRangingTargetPosition(uint8_t const id, Vec3f &posOut) {
 /* Constructs a telemetry packet using currently stored data */
 void QuadcopterLogic::GetTelemetryDataPackets(TelemetryPacket::data_packet_t &dataPacket1, TelemetryPacket::data_packet_t &dataPacket2) {
   // Packet 1
-  TelemetryPacket::telemetryPacket telemetryPacket; // telemetry packet
+  TelemetryPacket::TelemetryPacket telemetryPacket; // telemetry packet
   telemetryPacket.type = TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT1;
   telemetryPacket.id = _telPacketCounter%256;//mod to fit in uint8
 

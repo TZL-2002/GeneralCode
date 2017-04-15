@@ -57,7 +57,7 @@ inline float DecodeOnesRange(uint16_t t) {
   if (t == 0) {
     return std::numeric_limits<float>::quiet_NaN();
   }
-  return (t - 32768) / 32768.0;
+  return (t - 32768) / float(32768);
 }
 
 
@@ -68,11 +68,22 @@ inline float DecodeOnesRange(uint16_t t) {
    These limits are needed to perform the encoding/decoding from floats to ints
     (see MapToOnesRange, EncodeOnesRange above)
    Limits were determined empirically. */
-const int TELEMETRY_RANGE_LOWER = -30;
-const int TELEMETRY_RANGE_UPPER = 30;
+enum TelemetryRanges{
+  TEL_RANGE_ACC_MAX = 30,
+  TEL_RANGE_ACC_MIN = -TEL_RANGE_ACC_MAX  ,
+  TEL_RANGE_GYRO_MAX = 35,
+  TEL_RANGE_GYRO_MIN = -TEL_RANGE_GYRO_MAX  ,
+  TEL_RANGE_POS_MAX = 30,
+  TEL_RANGE_POS_MIN = -TEL_RANGE_POS_MAX  ,
+  TEL_RANGE_VEL_MAX = 30,
+  TEL_RANGE_VEL_MIN = -TEL_RANGE_VEL_MAX  ,
+  TEL_RANGE_ATT_MAX = 1,
+  TEL_RANGE_ATT_MIN = -TEL_RANGE_ATT_MAX  ,
+  TEL_RANGE_GENERIC_MAX = 1,
+  TEL_RANGE_GENERIC_MIN = -TEL_RANGE_GENERIC_MAX  ,
+};
 
-
-struct telemetryPacket {
+struct TelemetryPacket {
   // Header Info
   uint8_t type;
   uint8_t id; // The ID of the packet, is shared amongst all sub-packets.
@@ -87,40 +98,40 @@ struct telemetryPacket {
 };
 
 
-/* Encode a telemetryPacket into a data_packet_t */
-inline void EncodeTelemetryPacket(telemetryPacket &src, data_packet_t &out) {
+/* Encode a TelemetryPacket into a data_packet_t */
+inline void EncodeTelemetryPacket(TelemetryPacket &src, data_packet_t &out) {
   out.type = src.type;
   out.id = src.id;
   if (out.type == PACKET_TYPE_QUAD_TELEMETRY_PT1) {
     for (int i = 0; i < 3; i++) {
-      out.data[i] = EncodeOnesRange(MapToOnesRange(src.accel[i], TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
-      out.data[i+3] = EncodeOnesRange(MapToOnesRange(src.gyro[i], TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
+      out.data[i+0] = EncodeOnesRange(MapToOnesRange(src.accel[i], TEL_RANGE_ACC_MIN, TEL_RANGE_ACC_MAX));
+      out.data[i+3] = EncodeOnesRange(MapToOnesRange(src.gyro[i], TEL_RANGE_GYRO_MIN, TEL_RANGE_GYRO_MAX));
     }
   } else if (out.type == PACKET_TYPE_QUAD_TELEMETRY_PT2) {
     for (int i = 0; i < 3; i++) {
-      out.data[i] = EncodeOnesRange(MapToOnesRange(src.position[i], TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
-      out.data[i+3] = EncodeOnesRange(MapToOnesRange(src.attitude[i], TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
-      out.data[i+6] = EncodeOnesRange(MapToOnesRange(src.velocity[i], TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
+      out.data[i+0] = EncodeOnesRange(MapToOnesRange(src.position[i], TEL_RANGE_POS_MIN, TEL_RANGE_POS_MAX));
+      out.data[i+3] = EncodeOnesRange(MapToOnesRange(src.velocity[i], TEL_RANGE_VEL_MIN, TEL_RANGE_VEL_MAX));
+      out.data[i+6] = EncodeOnesRange(MapToOnesRange(src.attitude[i], TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MIN));
     }
     memset(&out.data[10], (int) src.panicReason, 1);
   }
   return;
 }
 
-/* Decode a data_packet_t into a telemetryPacket */
-inline void DecodeTelemetryPacket(data_packet_t &out, telemetryPacket &src) {
+/* Decode a data_packet_t into a TelemetryPacket */
+inline void DecodeTelemetryPacket(data_packet_t &out, TelemetryPacket &src) {
   src.type = out.type;
   src.id = out.id;
   if (src.type == PACKET_TYPE_QUAD_TELEMETRY_PT1) {
     for (int i = 0; i < 3; i++) {
-      src.accel[i] = MapToAB(DecodeOnesRange(out.data[i]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
-      src.gyro[i] = MapToAB(DecodeOnesRange(out.data[i+3]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
+      src.accel[i] = MapToAB(DecodeOnesRange(out.data[i+0]), TEL_RANGE_ACC_MIN, TEL_RANGE_ACC_MAX);
+      src.gyro[i] = MapToAB(DecodeOnesRange(out.data[i+3]), TEL_RANGE_GYRO_MIN, TEL_RANGE_GYRO_MAX);
     }
   } else if (src.type == PACKET_TYPE_QUAD_TELEMETRY_PT2) {
     for (int i = 0; i < 3; i++) {
-      src.position[i] = MapToAB(DecodeOnesRange(out.data[i]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
-      src.velocity[i] = MapToAB(DecodeOnesRange(out.data[i+3]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
-      src.attitude[i] = MapToAB(DecodeOnesRange(out.data[i+6]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
+      src.position[i] = MapToAB(DecodeOnesRange(out.data[i+0]), TEL_RANGE_POS_MIN, TEL_RANGE_POS_MAX);
+      src.velocity[i] = MapToAB(DecodeOnesRange(out.data[i+3]), TEL_RANGE_VEL_MIN, TEL_RANGE_VEL_MAX);
+      src.attitude[i] = MapToAB(DecodeOnesRange(out.data[i+6]), TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX);
     }
     memcpy(&src.panicReason, &out.data[10], 1);
   }

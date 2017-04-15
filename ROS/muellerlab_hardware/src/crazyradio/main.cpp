@@ -43,7 +43,6 @@ struct {
 
 struct {
   mutex telMutex;  //protect against concurrency problems
-//  TelemetryPacket::telemetryPacket packet;
   muellerlab_rostools::telemetry telMsgOut;
 } latestTelemetry;
 
@@ -107,7 +106,7 @@ int handle_message(int status, crtp_message_t *msg) {
 
     if (data.type == TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT1) {
       //new packet!
-      TelemetryPacket::telemetryPacket src;
+      TelemetryPacket::TelemetryPacket src;
       TelemetryPacket::DecodeTelemetryPacket(data, src);
 
       std::lock_guard<std::mutex> guard(latestTelemetry.telMutex);
@@ -120,7 +119,7 @@ int handle_message(int status, crtp_message_t *msg) {
       }
     } else if (data.type == TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT2) {
       //expect a continuation
-      TelemetryPacket::telemetryPacket src;
+      TelemetryPacket::TelemetryPacket src;
       TelemetryPacket::DecodeTelemetryPacket(data, src);
 
       std::lock_guard<std::mutex> guard(latestTelemetry.telMutex);
