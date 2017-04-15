@@ -1,0 +1,12 @@
+Header header
+uint8 vehicleID
+uint8 type
+uint8 id
+uint8 seqNum
+float64[3] accelerometer
+float64[3] rateGyro
+float64[3] position
+float64[3] attitude
+float64[3] velocity
+float64[3] attitudeYPR
+uint8 panicReason

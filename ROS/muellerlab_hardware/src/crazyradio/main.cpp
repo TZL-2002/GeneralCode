@@ -13,10 +13,15 @@
 
 #include <ros/ros.h>
 #include "muellerlab_rostools/radio_command.h"
+#include "muellerlab_rostools/telemetry.h"
+
 #include "Common/DataTypes/RadioTypes.hpp"
 #include "Common/DataTypes/TelemetryPacket.hpp"
+#include "Common/Math/Rotation.hpp"
 
-using namespace TelemetryPacket;
+using namespace std;
+
+ros::Publisher pubTelemetry;
 
 static libusb_context *ctx;
 
@@ -30,13 +35,17 @@ struct {
   bool volatile haveMsg;
 } messageToBeTx;
 
-using namespace std;
-
 struct {
   mutex msgMutex;  //protect against concurrency problems
   uint8_t raw[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
   volatile bool isNew;
 } latestRadioCmdMessage;
+
+struct {
+  mutex telMutex;  //protect against concurrency problems
+//  TelemetryPacket::telemetryPacket packet;
+  muellerlab_rostools::telemetry telMsgOut;
+} latestTelemetry;
 
 void callbackRadioCmd(const muellerlab_rostools::radio_command& msg) {
 
@@ -93,40 +102,55 @@ int handle_message(int status, crtp_message_t *msg) {
     std::cout << "No bytes received.\n";
   } else {
 
-    data_packet_t data = *((data_packet_t *) msg->data);
-    if (data.type == telemetryPacketType ) {
-      telemetryPacket src;
-      DecodeTelemetryPacket(data, src);
+    TelemetryPacket::data_packet_t data =
+        *((TelemetryPacket::data_packet_t *) msg->data);
 
-      /* Do something of interest here. For now, just printing variable values. */
+    if (data.type == TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT1) {
+      //new packet!
+      TelemetryPacket::telemetryPacket src;
+      TelemetryPacket::DecodeTelemetryPacket(data, src);
 
-      printf("Type: %d\n", src.type);
-      printf("ID: %d\n", src.id);
-      printf("SeqNum: %d\n", src.seqNum);
-      if (src.seqNum == 0) {
-        printf("\tAccelerometer:\n");
-        printf("\t\tacc   = (%.3f, %.3f, %.3f)m/s**2\n", src.accel[0],
-               src.accel[1], src.accel[2]);
-        printf("\tRate gyro:\n");
-        printf("\t\tgyro  = (%.3f, %.3f, %.3f)rad/s\n", src.gyro[0],
-               src.gyro[1], src.gyro[2]);
-      } else if (src.seqNum == 1) {
-        printf("\tEstimator:\n");
-        printf("\t\tpos    = (%.3f, %.3f, %.3f)m\n", src.position[0],
-               src.position[1], src.position[2]);
-        printf("\t\tvel    = (%.3f, %.3f, %.3f)m/s\n", src.velocity[0],
-               src.velocity[1], src.velocity[2]);
-        printf("\t\tatt    = (%.3f, %.3f, %.3f)rad\n", src.attitude[0],
-               src.attitude[1], src.attitude[2]);
-        printf("\t\tpanicReason = %d\n", src.panicReason);
-        printf("\n");
+      std::lock_guard<std::mutex> guard(latestTelemetry.telMutex);
 
+      //first in a sequence of packets.
+      latestTelemetry.telMsgOut.id = src.id;
+      for (int i = 0; i < 3; i++) {
+        latestTelemetry.telMsgOut.accelerometer[i] = src.accel[i];
+        latestTelemetry.telMsgOut.rateGyro[i] = src.gyro[i];
+      }
+    } else if (data.type == TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT2) {
+      //expect a continuation
+      TelemetryPacket::telemetryPacket src;
+      TelemetryPacket::DecodeTelemetryPacket(data, src);
+
+      std::lock_guard<std::mutex> guard(latestTelemetry.telMutex);
+
+      if (src.id != latestTelemetry.telMsgOut.id) {
+        printf("Telemetry packet Rx ID error, old | new: id %d | %d\n",
+               latestTelemetry.telMsgOut.id, src.id);
+        //nothing to do, though
+      } else {
+        //packet OK!
+        Vec3f attYPR = Rotationf::FromVectorPartOfQuaternion(
+            Vec3f(src.attitude[0], src.attitude[1], src.attitude[2])).ToEulerYPR();
+        for (int i = 0; i < 3; i++) {
+          latestTelemetry.telMsgOut.position[i] = src.position[i];
+          latestTelemetry.telMsgOut.velocity[i] = src.velocity[i];
+          latestTelemetry.telMsgOut.attitude[i] = src.attitude[i];
+          latestTelemetry.telMsgOut.attitudeYPR[i] = attYPR[i];
+
+        }
+        printf("%.3f, %.3f, %.3f\n", latestTelemetry.telMsgOut.accelerometer[0], latestTelemetry.telMsgOut.accelerometer[1], latestTelemetry.telMsgOut.accelerometer[2]);
+        latestTelemetry.telMsgOut.panicReason = src.panicReason;
+
+        latestTelemetry.telMsgOut.header.stamp = ros::Time::now();
+        pubTelemetry.publish(latestTelemetry.telMsgOut);
       }
 
-    } else if (data.type == floatPacketType ) {
+    } else if (data.type == TelemetryPacket::PACKET_TYPE_GENERIC_FLOAT) {
       // Hardcoding number of packets as maximum number allowed (14)
       float floats[14];
-      DecodeFloatPacket(data, floats, 14);
+      TelemetryPacket::DecodeFloatPacket(data, floats, 14);
 
       /* Hardcoding limits on floats as a,b here. Depending on what data
        was originally sent, this may not be valid to do. */
@@ -137,7 +161,7 @@ int handle_message(int status, crtp_message_t *msg) {
       printf("ID: %d\n", data.id);
 
       for (int i = 0; i < 14; i++) {
-        printf("f%d: %.3f\n", i, MapToAB(floats[i], a, b));
+        printf("f%d: %.3f\n", i, TelemetryPacket::MapToAB(floats[i], a, b));
       }
       printf("\n");
     }
@@ -161,6 +185,7 @@ int main(int argc, char *argv[]) {
   ros::NodeHandle n;
   ros::Subscriber subRadioCmd = n.subscribe("radio_command", 1000,
                                             callbackRadioCmd);
+  pubTelemetry = n.advertise<muellerlab_rostools::telemetry>("telemetry", 1000);
 
   ////////////////////////////////////////////////////////////////
   //USB setup
@@ -183,7 +208,7 @@ int main(int argc, char *argv[]) {
 //  fds[0].fd = client.netfd;
 //  fds[0].events = POLLIN;  // TODO: Set netfd to non-blocking and allow the OS to buffer the sendto if needed
 
-  // Rest for usb
+// Rest for usb
   const struct libusb_pollfd **usbfds = libusb_get_pollfds(ctx);
   for (int i = 0; usbfds[i] != NULL; i++) {
     fds[nfds].fd = usbfds[i]->fd;
@@ -243,13 +268,8 @@ int main(int argc, char *argv[]) {
       }
     }
 
-    // The rest must be usb fds
+// The rest must be usb fds
     if (res > 0) {
-      static bool firstTelemetryMsg = true;
-      if (firstTelemetryMsg) {
-        firstTelemetryMsg = false;
-        printf("Got a telemetry!\n");
-      }
       libusb_handle_events_timeout_completed(ctx, &tv, NULL);
     }
   }

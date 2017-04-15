@@ -12,9 +12,11 @@ namespace TelemetryPacket {
 ** GENERAL METHODS/DEFINITIONS **
 ********************************/
 enum PacketType {
-  telemetryPacketType = 0,
-  floatPacketType = 1
+  PACKET_TYPE_QUAD_TELEMETRY_PT1 = 0,
+  PACKET_TYPE_QUAD_TELEMETRY_PT2 = 1,
+  PACKET_TYPE_GENERIC_FLOAT = 100
 };
+
 
 struct data_packet_t { // Used for sending the packet to the radio
   uint8_t type;
@@ -73,10 +75,7 @@ const int TELEMETRY_RANGE_UPPER = 30;
 struct telemetryPacket {
   // Header Info
   uint8_t type;
-  uint8_t id; /* Defined for telemetryPackets as 2*count + seqNum.
-  This works if there are at most 2 subtypes of telemetryPackets. If additional
-  subtypes are to be introduced, this id scheme will need to be changed. */
-  uint8_t seqNum; // Determines contents of packet, either 0 or 1
+  uint8_t id; // The ID of the packet, is shared amongst all sub-packets.
   /* seqNum = 0 -> packet includes accel, gyro */
   float accel[3];
   float gyro[3];
@@ -92,13 +91,12 @@ struct telemetryPacket {
 inline void EncodeTelemetryPacket(telemetryPacket &src, data_packet_t &out) {
   out.type = src.type;
   out.id = src.id;
-  uint8_t seqNum = src.id % 2;
-  if (seqNum == 0) {
+  if (out.type == PACKET_TYPE_QUAD_TELEMETRY_PT1) {
     for (int i = 0; i < 3; i++) {
       out.data[i] = EncodeOnesRange(MapToOnesRange(src.accel[i], TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
       out.data[i+3] = EncodeOnesRange(MapToOnesRange(src.gyro[i], TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
     }
-  } else if (seqNum == 1) {
+  } else if (out.type == PACKET_TYPE_QUAD_TELEMETRY_PT2) {
     for (int i = 0; i < 3; i++) {
       out.data[i] = EncodeOnesRange(MapToOnesRange(src.position[i], TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
       out.data[i+3] = EncodeOnesRange(MapToOnesRange(src.attitude[i], TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
@@ -113,13 +111,12 @@ inline void EncodeTelemetryPacket(telemetryPacket &src, data_packet_t &out) {
 inline void DecodeTelemetryPacket(data_packet_t &out, telemetryPacket &src) {
   src.type = out.type;
   src.id = out.id;
-  src.seqNum = out.id % 2;
-  if (src.seqNum == 0) {
+  if (src.type == PACKET_TYPE_QUAD_TELEMETRY_PT1) {
     for (int i = 0; i < 3; i++) {
       src.accel[i] = MapToAB(DecodeOnesRange(out.data[i]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
       src.gyro[i] = MapToAB(DecodeOnesRange(out.data[i+3]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
     }
-  } else if (src.seqNum == 1) {
+  } else if (src.type == PACKET_TYPE_QUAD_TELEMETRY_PT2) {
     for (int i = 0; i < 3; i++) {
       src.position[i] = MapToAB(DecodeOnesRange(out.data[i]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
       src.velocity[i] = MapToAB(DecodeOnesRange(out.data[i+3]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
@@ -144,7 +141,7 @@ inline void DecodeFloatPacket(data_packet_t &packet, float out[], int numFloats)
 
 /* Assume floats in range [-1,1] */
 inline void EncodeFloatPacket(data_packet_t &packet, float floats[], int numFloats) {
-  packet.type = floatPacketType;
+  packet.type = PACKET_TYPE_GENERIC_FLOAT;
 
   int i;
   for (i = 0; i < numFloats; i++) {

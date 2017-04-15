@@ -49,7 +49,6 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
 
   _myId = 1;  //TODO, FIXME: for now, all vehicles share a number
 
-  _telemetryPacket = {}; // used to set up data_packets for telemetry
   _telPacketCounter = 0;
 
   ResetGyroCalibration();
@@ -464,40 +463,40 @@ int QuadcopterLogic::GetRangingTargetPosition(uint8_t const id, Vec3f &posOut) {
 /* Constructs a telemetry packet using currently stored data */
 void QuadcopterLogic::GetTelemetryDataPackets(TelemetryPacket::data_packet_t &dataPacket1, TelemetryPacket::data_packet_t &dataPacket2) {
   // Packet 1
-  _telemetryPacket.type = TelemetryPacket::telemetryPacketType;
-  _telemetryPacket.id = (_telPacketCounter << 1) + 0; // See telemetryPacket struct defn in TelemetryPacket.hpp for reasoning
-  _telemetryPacket.seqNum = 0;
+  TelemetryPacket::telemetryPacket telemetryPacket; // telemetry packet
+  telemetryPacket.type = TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT1;
+  telemetryPacket.id = _telPacketCounter%256;//mod to fit in uint8
 
-  _telemetryPacket.accel[0] = _imuAccelerometer.meas.x;
-  _telemetryPacket.accel[1] = _imuAccelerometer.meas.y;
-  _telemetryPacket.accel[2] = _imuAccelerometer.meas.z;
+  telemetryPacket.accel[0] = _imuAccelerometer.meas.x;
+  telemetryPacket.accel[1] = _imuAccelerometer.meas.y;
+  telemetryPacket.accel[2] = _imuAccelerometer.meas.z;
 
-  _telemetryPacket.gyro[0] = _imuRateGyro.meas.x;
-  _telemetryPacket.gyro[1] = _imuRateGyro.meas.y;
-  _telemetryPacket.gyro[2] = _imuRateGyro.meas.z;
+  telemetryPacket.gyro[0] = _imuRateGyro.meas.x;
+  telemetryPacket.gyro[1] = _imuRateGyro.meas.y;
+  telemetryPacket.gyro[2] = _imuRateGyro.meas.z;
 
-  EncodeTelemetryPacket(_telemetryPacket, dataPacket1);
+  EncodeTelemetryPacket(telemetryPacket, dataPacket1);
 
   // Packet 2
-  _telemetryPacket.id = (_telPacketCounter << 1) + 1; // See telemetryPacket struct defn in TelemetryPacket.hpp for reasoning
-  _telemetryPacket.seqNum = 1;
+  telemetryPacket.type = TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT2;
+  telemetryPacket.id = _telPacketCounter%256;//mod for uint8
 
-  _telemetryPacket.position[0] = _kf.GetPosition().x;
-  _telemetryPacket.position[1] = _kf.GetPosition().y;
-  _telemetryPacket.position[2] = _kf.GetPosition().z;
+  telemetryPacket.position[0] = _kf.GetPosition().x;
+  telemetryPacket.position[1] = _kf.GetPosition().y;
+  telemetryPacket.position[2] = _kf.GetPosition().z;
 
-  _telemetryPacket.velocity[0] = _kf.GetVelocity().x;
-  _telemetryPacket.velocity[1] = _kf.GetVelocity().y;
-  _telemetryPacket.velocity[2] = _kf.GetVelocity().z;
+  telemetryPacket.velocity[0] = _kf.GetVelocity().x;
+  telemetryPacket.velocity[1] = _kf.GetVelocity().y;
+  telemetryPacket.velocity[2] = _kf.GetVelocity().z;
 
   Vec3f att = _kf.GetAttitude().ToVectorPartOfQuaternion();
-  _telemetryPacket.attitude[0] = att.x;
-  _telemetryPacket.attitude[1] = att.y;
-  _telemetryPacket.attitude[2] = att.z;
+  telemetryPacket.attitude[0] = att.x;
+  telemetryPacket.attitude[1] = att.y;
+  telemetryPacket.attitude[2] = att.z;
   
-  _telemetryPacket.panicReason = _firstPanicReason;
+  telemetryPacket.panicReason = _firstPanicReason;
 
-  EncodeTelemetryPacket(_telemetryPacket, dataPacket2);
+  EncodeTelemetryPacket(telemetryPacket, dataPacket2);
 
   // Increment counter for next packet
   _telPacketCounter++;

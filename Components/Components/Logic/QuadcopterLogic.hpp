@@ -233,8 +233,7 @@ class QuadcopterLogic {
 
   uint8_t _myId;//each vehicle should have a unique identifier.
 
-  TelemetryPacket::telemetryPacket _telemetryPacket; // telemetry packet
-  uint8_t _telPacketCounter;
+  uint32_t _telPacketCounter;
 };
 
 }  // namespace Onboard

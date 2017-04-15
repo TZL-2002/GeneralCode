@@ -60,6 +60,7 @@ add_message_files(
 	mocap_output.msg  
 	simulator_truth.msg
 	radio_command.msg
+	telemetry.msg
 )
 
 ## Generate services in the 'srv' folder

@@ -28,6 +28,7 @@ void my_handler(int s) {
 }
 
 int main() {
+#if 0
   // Set up signal handler
   struct sigaction sigIntHandler;
 
@@ -78,7 +79,7 @@ int main() {
     } else {
 
       data_packet_t data = *((data_packet_t *) buffer);
-      if (data.type == telemetryPacketType) {
+      if (data.type == PACKET_TYPE_QUAD_TELEMETRY) {
         telemetryPacket src;
         DecodeTelemetryPacket(data, src);
 
@@ -110,7 +111,7 @@ int main() {
                  << src.position[2] << "\n";
         }
 
-      } else if (data.type == floatPacketType) {
+      } else if (data.type == PACKET_TYPE_GENERIC_FLOAT) {
         // Hardcoding number of packets as maximum number allowed (14)
         float floats[14];
         DecodeFloatPacket(data, floats, 14);
@@ -130,6 +131,7 @@ int main() {
       }
     }
   }
+#endif
   return 0;
 }
 
