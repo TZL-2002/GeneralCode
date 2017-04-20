@@ -1,11 +1,12 @@
 # read the simulation log, and make a couple of plots
-
+import sys
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.pyplot import axis
 
+sys.dont_write_bytecode = True
 # read the data:
-fname = '/home/saman/catkin_ws/src/Scripts/IMU/topic_telemetry.csv'
+fname = '../Logs/topic_telemetry.csv'
 data = np.genfromtxt(fname, delimiter=',')
 
 timestp = data[1:, 5]

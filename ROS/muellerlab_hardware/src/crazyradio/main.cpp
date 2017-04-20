@@ -212,7 +212,7 @@ int main(int argc, char *argv[]) {
     return 1;
   }
   //open bag file:
-  bag.open("/home/saman/Documents/bagfiles/IMUbag.bag", rosbag::bagmode::Write);
+  bag.open("/home/saman/Documents/Repos/LabCode/GeneralCode/Logs/Telemetry.bag", rosbag::bagmode::Write);
 
   struct pollfd fds[16];  // TODO: We won't need all of them, but I don't know how many libusb needs
   int nfds = 0;
