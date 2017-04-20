@@ -7,7 +7,7 @@ add_definitions(-std=c++11)
 ## Find catkin macros and libraries
 ## if COMPONENTS list like find_package(catkin REQUIRED COMPONENTS xyz)
 ## is used, also find other catkin packages
-find_package(catkin REQUIRED COMPONENTS muellerlab_common muellerlab_components muellerlab_rostools roscpp rospy message_generation std_msgs  geometry_msgs tf roslaunch 
+find_package(catkin REQUIRED COMPONENTS muellerlab_common muellerlab_components muellerlab_rostools roscpp rospy message_generation std_msgs  geometry_msgs tf roslaunch rosbag 
 )
 
 ## System dependencies are found with CMake's conventions
