@@ -1,5 +1,5 @@
 '''
-This script saves each topic in a bagfile as a csv.
+This script saves each topic in a telemetry bagfile(with specific message type) as a csv.
 '''
 import rosbag, sys, csv
 import time
@@ -7,7 +7,9 @@ import string
 
 sys.dont_write_bytecode = True
 
-bagFile = sys.argv[1]
+#bagFile = sys.argv[1]
+bagFile = '../Logs/Telemetry.bag'
+
 numberOfFiles = "1"
 print "reading only 1 bagfile: " + str(bagFile)
 

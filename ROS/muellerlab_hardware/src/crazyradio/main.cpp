@@ -23,12 +23,6 @@
 
 using namespace std;
 
-string toCSV(float v[3]) {
-  stringstream ss;
-  ss << v[0] << "," << v[1] << "," << v[2] << ",";
-  return ss.str();
-}
-
 ros::Publisher pubTelemetry;
 // bag file
 rosbag::Bag bag;
