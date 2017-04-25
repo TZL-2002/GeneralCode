@@ -32,7 +32,7 @@ class MocapStateEstimator {
   unsigned GetID() const {
     return _id;
   }
-
+  // This just predicts the states by running the dynamic for the dt second latency between estimator & controller.
   MocapEstimatedState GetPrediction(double const dt) const;
 
   unsigned GetPredictedMeasurementRejectionCount() const {
@@ -59,7 +59,7 @@ class MocapStateEstimator {
     std::lock_guard<std::mutex> guard(_mutexEstimate);
     _angVel = in;
   }
-
+  // This is the whole process of state estimation including initialization, prediction, and measurement update.
   void UpdateWithMeasurement(Vec3d const position, Rotationd const attitude);
 
   uint64_t GetTimeSinceLastGoodMeasurement_us() const {
