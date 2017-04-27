@@ -12,7 +12,7 @@
 #include "cfradio.h"
 
 #include <ros/ros.h>
-#include <rosbag/bag.h>
+//#include <rosbag/bag.h>
 
 #include "muellerlab_rostools/radio_command.h"
 #include "muellerlab_rostools/telemetry.h"
@@ -25,7 +25,7 @@ using namespace std;
 
 ros::Publisher pubTelemetry;
 // bag file
-rosbag::Bag bag;
+//rosbag::Bag bag;
 
 static libusb_context *ctx;
 
@@ -149,7 +149,7 @@ int handle_message(int status, crtp_message_t *msg) {
         pubTelemetry.publish(latestTelemetry.telMsgOut);
 
         // write on bag file
-        bag.write("/telemetry", latestTelemetry.telMsgOut.header.stamp, latestTelemetry.telMsgOut);
+        //bag.write("/telemetry", latestTelemetry.telMsgOut.header.stamp, latestTelemetry.telMsgOut);
       }
 
     } else if (data.type == TelemetryPacket::PACKET_TYPE_GENERIC_FLOAT) {
@@ -206,7 +206,7 @@ int main(int argc, char *argv[]) {
     return 1;
   }
   //open bag file:
-  bag.open("/home/saman/Documents/Repos/LabCode/GeneralCode/Logs/Telemetry.bag", rosbag::bagmode::Write);
+  //bag.open("/home/saman/Documents/Repos/LabCode/GeneralCode/Logs/Telemetry.bag", rosbag::bagmode::Write);
 
   struct pollfd fds[16];  // TODO: We won't need all of them, but I don't know how many libusb needs
   int nfds = 0;
@@ -284,7 +284,7 @@ int main(int argc, char *argv[]) {
   printf("Releasing...\n");
   cfradio_close(&radio);
   // close bag file
-  bag.close();
+  //bag.close();
 
 //	libusb_exit(ctx);
   printf("Done!\n");
