@@ -10,7 +10,8 @@
 #include "Common/DataTypes/RadioTypes.hpp"
 #include "Common/Time/HardwareTimer.hpp"
 #include "Components/Offboard/MocapStateEstimator.hpp"
-#include "Components/Logic/QuadcopterPositionController.hpp"
+//#include "Components/Logic/QuadcopterPositionController.hpp"
+#include "Components/Offboard/QuadcopterController.hpp"
 
 using namespace Offboard;
 using namespace std;
@@ -42,11 +43,13 @@ int main(int argc, char **argv) {
   HardwareTimer timer;
 
   est.reset(new MocapStateEstimator(&timer, vehicleId));
-  Onboard::QuadcopterPositionController ctrl;
+//  Onboard::QuadcopterPositionController ctrl;
+  Offboard::QuadcopterPositionControllerWIntegral  ctrl;
 
   const float posControl_natFreq = 1.0f;
   const float posControl_damping = 0.7f;
-  ctrl.SetParameters(posControl_natFreq, posControl_damping);
+  const float posControl_integralGain = 0.5f;
+  ctrl.SetParameters(posControl_natFreq, posControl_damping, posControl_integralGain);
 
   double const mainLoopFrequency = 50;  //Hz
 
@@ -99,7 +102,7 @@ int main(int argc, char **argv) {
 
     pubEstimate.publish(estOutMsg);
 
-    Vec3f const cmdAcc = ctrl.GetDesAcceleration(Vec3f(estState.pos),
+    Vec3f const cmdAcc = ctrl.GetDesAcceleration(float(1.0/mainLoopFrequency), Vec3f(estState.pos),
                                                  Vec3f(estState.vel),
                                                  Vec3f(desiredPosition),
                                                  Vec3f(0, 0, 0),

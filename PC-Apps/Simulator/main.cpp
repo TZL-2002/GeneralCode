@@ -204,7 +204,7 @@ int main(void) {
 
         Vec3d cmdAngVel;
         double cmdThrust;
-        ctrl.Run(estState.pos, estState.vel, estState.att, desiredPosition,
+        ctrl.Run(float(periodOffboardMainLoop), estState.pos, estState.vel, estState.att, desiredPosition,
                  Vec3d(0, 0, 0), Vec3d(0, 0, 0), cmdAngVel, cmdThrust);
 
         RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
