@@ -5,11 +5,13 @@ import matplotlib.pyplot as plt
 from matplotlib.pyplot import axis
 sys.dont_write_bytecode = True
 # this saves the topic in the bagfile into a csv file in Logs folder named topic_telemetry.csv 
-#import bag_to_csv
+import bag_to_csv
 
 # read the topic telemetry log, and make a couple of plots
 # read the data:
-fnamelist = ['../Logs/topic_telemetry.csv', '../Logs/topic_estimator.csv', '../Logs/topic_mocap_output.csv']
+fnamelist = ['../Logs/topic_telemetry.csv', '../Logs/topic_estimator.csv', '../Logs/topic_mocap_output.csv',] 
+# for simulator
+#'../Logs/topic_simulator_truth.csv'
 for fname in fnamelist:
     # t = np.array([0.0])
     # for tmst, k in zip(timestp[2:], range(len(timestp)-2)):
@@ -99,5 +101,31 @@ for fname in fnamelist:
         fig.axes[0].set_ylabel('position [m]')
         fig.axes[1].set_ylabel('AttitudeYPR [deg]')
         
-
+    elif string.replace(fname, '../Logs/topic_', '') == 'simulator_truth.csv':
+        timestp = data[1:, 5]
+        pos = data[1:, 8:11]
+        velocity = data[1:, 11:14]
+        attYPR = data[1:, 14:17]
+        attQuat = data[1:, 17:21]
+        angvel = data[1:, 21:24]
+        
+        t = range(len(timestp))
+        n = 3  # num sub-plots
+        fig.add_subplot(n, 1, 1)
+        plt.title('simulator truth')
+        for i in range(2, n + 1):
+            fig.add_subplot(n, 1, i, sharex=fig.axes[0])
+        for i in range(3):  # over each spatial axis:
+            fig.axes[0].plot(t, pos[:, i], colours[i], label=dim[i])
+            fig.axes[1].plot(t, velocity[:, i], colours[i], label=dim[i])
+            fig.axes[2].plot(t, attYPR[:, i] / np.pi * 180, colours[i], label=angle[i])  # convert to degrees
+    
+        for a in fig.axes[0:n]:
+            a.legend()
+        
+        fig.axes[-1].set_xlabel('Time [s]')
+        fig.axes[0].set_ylabel('position [m]')
+        fig.axes[1].set_ylabel('velocity [m/s]')
+        fig.axes[2].set_ylabel('AttitudeYPR [deg]')
+        
 plt.show()

@@ -8,7 +8,7 @@ import string
 sys.dont_write_bytecode = True
 
 #bagFile = sys.argv[1]
-bagFile = '../Logs/2017-04-26-18-59-27.bag'
+bagFile = '../Logs/ctrlLog.bag'
 
 numberOfFiles = "1"
 print "reading only 1 bagfile: " + str(bagFile)
@@ -73,10 +73,6 @@ for topicName in listOfTopics:
                             headers.append("ypr2")     
                         else:
                             headers.append(pair[0])
-                    elif subtopic == "/mocap_output":
-                        headers.append(pair[0])
-                    elif subtopic == "/estimator":
-                        headers.append(pair[0])
                     else:
                         headers.append(pair[0])
                 filewriter.writerow(headers)
@@ -93,12 +89,8 @@ for topicName in listOfTopics:
                                 values.append(vs)
                         else:
                             values.append(pair[1])
-                    elif subtopic == "/mocap_output":
-                        values.append(pair[1])
-                    elif subtopic == "/estimator":
-                        values.append(pair[1])
                     else:
-                        headers.append(pair[1])
+                        values.append(pair[1])
             filewriter.writerow(values)
 bag.close()
 print "Done reading all " + numberOfFiles + " bag files."
