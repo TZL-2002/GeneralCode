@@ -48,12 +48,12 @@ int main(int argc, char **argv) {
 
   const float posControl_natFreq = 1.0f;
   const float posControl_damping = 0.7f;
-  const float posControl_integralGain = 0.5f;
+  const float posControl_integralGain = 0.1f;
   ctrl.SetParameters(posControl_natFreq, posControl_damping, posControl_integralGain);
 
   double const mainLoopFrequency = 50;  //Hz
 
-  Vec3d desiredPosition(1, 0, 2.0);
+  Vec3d desiredPosition(1.0, 0.0, 2.0);
 
   cout << "Waiting for estimator initialization, id = [" << est->GetID()
        << "]...\n";

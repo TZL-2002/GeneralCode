@@ -17,7 +17,7 @@ for fname in fnamelist:
     # for tmst, k in zip(timestp[2:], range(len(timestp)-2)):
     #     t = np.append(t, (tmst - t[k])*10e9)
     # plot the data:
-    fig = plt.figure()    
+    fig = plt.figure()
     colours = 'rgb'
     dim = 'xyz'
     angle = 'YPR'
@@ -44,7 +44,7 @@ for fname in fnamelist:
             fig.axes[2].plot(t, attYPR[:, i] / np.pi * 180, colours[i], label=angle[i])  # convert to degrees
     
         for a in fig.axes[0:n]:
-            a.legend()
+            a.legend(loc='best')
         
         fig.axes[-1].set_xlabel('Time [s]')
         fig.axes[0].set_ylabel('accelerometer [m/s^2]')
@@ -71,7 +71,7 @@ for fname in fnamelist:
             fig.axes[2].plot(t, attYPR[:, i] / np.pi * 180, colours[i], label=angle[i])  # convert to degrees
     
         for a in fig.axes[0:n]:
-            a.legend()
+            a.legend(loc='best')
         
         fig.axes[-1].set_xlabel('Time [s]')
         fig.axes[0].set_ylabel('position [m]')
@@ -95,7 +95,7 @@ for fname in fnamelist:
             fig.axes[1].plot(t, attYPR[:, i] / np.pi * 180, colours[i], label=angle[i])  # convert to degrees
     
         for a in fig.axes[0:n]:
-            a.legend()
+            a.legend(loc='best')
         
         fig.axes[-1].set_xlabel('Time [s]')
         fig.axes[0].set_ylabel('position [m]')
@@ -121,7 +121,7 @@ for fname in fnamelist:
             fig.axes[2].plot(t, attYPR[:, i] / np.pi * 180, colours[i], label=angle[i])  # convert to degrees
     
         for a in fig.axes[0:n]:
-            a.legend()
+            a.legend(loc='best')
         
         fig.axes[-1].set_xlabel('Time [s]')
         fig.axes[0].set_ylabel('position [m]')
