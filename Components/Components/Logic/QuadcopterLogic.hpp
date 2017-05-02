@@ -38,12 +38,21 @@ class QuadcopterLogic {
     _imuAccelerometer.meas = Vec3f(x, y, z);
   }
 
-  void SetUWBMeasurement(float const range, uint8_t const responderId) {
+  void SetUWBMeasurement(float const range, uint8_t const responderId, bool const failure) {
     //TODO, nicer logic here
     _timeSinceLastUwb.Reset();
     _uwbRangeMeas.isNew = true;
     _uwbRangeMeas.targetId = responderId;
     _uwbRangeMeas.range = range;
+    _uwbRangeMeas.failure = failure;
+  }
+
+  int GetCycleCounter(){
+    return _cycleCounter;
+  }
+
+  int GetMeasurementCounter(){
+    return _uwbRangeMeas.count;
   }
 
   void SetRadioMessage(RadioTypes::RadioMessageDecoded const msg) {
@@ -103,12 +112,19 @@ class QuadcopterLogic {
     return _desMotorSpeeds[i];
   }
 
+  bool ShouldStartNewUWBConversation(void) const {
+    return _shouldStartNewUWBConversation;
+  }
+
   uint8_t GetNextUWBRangingTarget(void) const {
     if (!_numRangingTargets) {
       return 0;
     }
     return _rangingTargetIds[_nextRangingTargetIdx];
+  }
 
+  uint8_t GetCurrentUWBRangingTarget(void) const {  // saman
+    return _uwbRangeMeas.targetId;
   }
 
   void GetTelemetryDataPackets(TelemetryPacket::data_packet_t &dataPacket1,
@@ -133,6 +149,10 @@ class QuadcopterLogic {
   void TestMotors(bool in, float thrustFrac) {
     _testMotorsOn = in;
     _testMotorsThrustFrac = thrustFrac;
+  }
+
+  int LogicRunNumber(){
+    return _cycleCounter;
   }
 
  private:
@@ -199,8 +219,10 @@ class QuadcopterLogic {
     unsigned count;
     uint8_t targetId;
     float range;
+    bool failure;
   } _uwbRangeMeas;
   Timer _timeSinceLastUwb;
+  bool _shouldStartNewUWBConversation;
 
   struct {
     bool isNew;
