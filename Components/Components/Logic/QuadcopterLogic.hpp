@@ -55,7 +55,7 @@ class QuadcopterLogic {
 
   void SetGyroCalibration(bool flag) {
     if (_gyroCalibrationEnabled && !flag) {
-      //we disable the calibration:
+      //end of calibration: we disable the calibration
       if (_gyroCalibrationNumSamples) {
         _gyroCalibrationBias = _gyroCalibrationAccumulated
             / float(_gyroCalibrationNumSamples);
