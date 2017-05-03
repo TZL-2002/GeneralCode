@@ -471,9 +471,10 @@ void QuadcopterLogic::GetTelemetryDataPackets(
   telemetryPacket.accel[1] = _imuAccelerometer.meas.y;
   telemetryPacket.accel[2] = _imuAccelerometer.meas.z;
 
-  telemetryPacket.gyro[0] = _imuRateGyro.meas.x;
-  telemetryPacket.gyro[1] = _imuRateGyro.meas.y;
-  telemetryPacket.gyro[2] = _imuRateGyro.meas.z;
+  //use the bias corrected value:
+  telemetryPacket.gyro[0] = _imuRateGyro.meas.x - _gyroCalibrationBias.x;
+  telemetryPacket.gyro[1] = _imuRateGyro.meas.y - _gyroCalibrationBias.y;
+  telemetryPacket.gyro[2] = _imuRateGyro.meas.z - _gyroCalibrationBias.z;
 
   EncodeTelemetryPacket(telemetryPacket, dataPacket1);
 
@@ -504,7 +505,7 @@ void QuadcopterLogic::GetTelemetryDataPackets(
 
 void QuadcopterLogic::PrintStatus() const  //for debugging purposes
 {
-  printf("Quad logic debugging status, over %d cycles\n", _cycleCounter);
+   ("Quad logic debugging status, over %d cycles\n", _cycleCounter);
   printf("\tState = ");
   switch (_state) {
     case FS_FULLY_AUTONOMOUS:
@@ -537,10 +538,14 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)m/s**2\n",
          _imuAccelerometer.count, double(_imuAccelerometer.meas.x),
          double(_imuAccelerometer.meas.y), double(_imuAccelerometer.meas.z));
-  printf("\tRate gyro:\n");
+  printf("\tRate gyro (raw):\n");
   printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)rad/s\n",
          _imuRateGyro.count, double(_imuRateGyro.meas.x),
          double(_imuRateGyro.meas.y), double(_imuRateGyro.meas.z));
+  printf("\tRate gyro (corr):\n");
+  printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)rad/s\n",
+         _imuRateGyro.count, double(_imuRateGyro.meas.x-_gyroCalibrationBias.x),
+         double(_imuRateGyro.meas.y-_gyroCalibrationBias.y), double(_imuRateGyro.meas.z-_gyroCalibrationBias.z));
   printf("\tUWB ranges:\n");
   printf("\t\tnum meas = %d, last id = %d, range = %.3fm\n",
          _uwbRangeMeas.count, _uwbRangeMeas.targetId,
@@ -558,13 +563,13 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
 
   printf("\t\tinit = %d,%d\n", int(_kf.GetIsIMUInitialized()),
          int(_kf.GetIsUWBInitialized()));
-  printf("\t\tpos    = (%.3f, %.3f, %.3f)m\n", double(_kf.GetPosition().x),
+  printf("\t\tpos     = (%.3f, %.3f, %.3f)m\n", double(_kf.GetPosition().x),
          double(_kf.GetPosition().y), double(_kf.GetPosition().z));
-  printf("\t\tvel    = (%.3f, %.3f, %.3f)m/s\n", double(_kf.GetVelocity().x),
+  printf("\t\tvel     = (%.3f, %.3f, %.3f)m/s\n", double(_kf.GetVelocity().x),
          double(_kf.GetVelocity().y), double(_kf.GetVelocity().z));
-  printf("\t\tatt    = (%.3f, %.3f, %.3f)rad\n", double(y), double(p),
+  printf("\t\tatt YPR = (%.3f, %.3f, %.3f)rad\n", double(y), double(p),
          double(r));
-  printf("\t\tangVel = (%.3f, %.3f, %.3f)rad/s\n",
+  printf("\t\tangVel  = (%.3f, %.3f, %.3f)rad/s\n",
          double(_kf.GetAngularVelocity().x), double(_kf.GetAngularVelocity().y),
          double(_kf.GetAngularVelocity().z));
   printf("\t\tnum rejected meas = %d\n", _kf.GetMeasurementRejectionCount());
