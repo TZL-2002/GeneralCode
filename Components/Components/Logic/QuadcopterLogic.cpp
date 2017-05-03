@@ -528,7 +528,7 @@ void QuadcopterLogic::GetTelemetryDataPackets(
 
 void QuadcopterLogic::PrintStatus() const  //for debugging purposes
 {
-   ("Quad logic debugging status, over %d cycles\n", _cycleCounter);
+  printf("Quad logic debugging status, over %d cycles\n", _cycleCounter);
   printf("\tState = ");
   switch (_state) {
     case FS_FULLY_AUTONOMOUS:

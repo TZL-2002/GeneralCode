@@ -20,6 +20,7 @@ class UWBRadio : public SimulationObject {
     bool haveNew;
     float range;
     uint8_t responderId;
+    bool failure;
   };
 
   UWBRadio(BaseTimer* const timer, uint8_t myId)

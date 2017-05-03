@@ -161,7 +161,7 @@ void Quadcopter::Run() {
     _radio->SetNextRangingTarget(_logic.GetNextUWBRangingTarget());
     if (_radio->GetHaveNewMeasurement()) {
       UWBRadio::RangingMeasurement meas = _radio->GetMeasurement();
-      _logic.SetUWBMeasurement(meas.range, meas.responderId);
+      _logic.SetUWBMeasurement(meas.range, meas.responderId, meas.failure);
     }
   }
 
