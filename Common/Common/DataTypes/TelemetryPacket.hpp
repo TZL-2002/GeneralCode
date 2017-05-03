@@ -1,142 +1,168 @@
-//Commenting out broken (mwm)
-#if 0
-TODOS:
-1. Put everything in a namespace (here, probably "namespace TelemetryPacket")
-2. Never use #defines in header files (you can use enums instead).
-3. No magic numbers: if you use a number (e.g. 65535) the reader must know where it came from. Put a comment in.
-4. This does not compile, so we need to fix that. First step: no complex unions, etc., in the logic. The logic should do logic stuff
-     (such as encoding to the right range). We can leave the packing into a struct for the radio, that is fine. That will also make
-     the code easier to read.
 /* Telemetry packet header file
  * Author: Eugene Lo
  */
 #pragma once
 
 #include <stdlib.h>
+#include <string.h>
+#include <limits>
 
+namespace TelemetryPacket {
 /********************************
 ** GENERAL METHODS/DEFINITIONS **
 ********************************/
-#define TELEMETRY_PACKET_TYPE 0
-#define FLOAT_PACKET_TYPE 1
+enum PacketType {
+  PACKET_TYPE_QUAD_TELEMETRY_PT1 = 0,
+  PACKET_TYPE_QUAD_TELEMETRY_PT2 = 1,
+  PACKET_TYPE_GENERIC_FLOAT = 100
+};
+
+
+struct data_packet_t { // Used for sending the packet to the radio
+  uint8_t type;
+  uint8_t packetNumber;
+  uint16_t data[14];
+}__attribute__((packed));
+
 
 /* Map x from [a,b] to [-1,1] */
-inline double MapToOnesRange(double x, double a, double b) {
+inline float MapToOnesRange(float x, float a, float b) {
   return ((x - a) / (b - a)) * 2 - 1;
 }
 
 /* Map x from [-1,1] to [a,b] */
-inline double MapToAB(double x, double a, double b) {
+inline float MapToAB(float x, float a, float b) {
   return ((x + 1) / 2) * (b - a) + a;
 }
 
-/* Encode values from range [-1,1] into 2 bytes */
-template <typename T>
-inline uint16_t EncodeOnesRange(T t) {
-  uint16_t out = 32768 + 32768 * t;
-  if (out < 0) out = 0;
-  else if (out > 65535) out = 65535;
+/* Encode values from range [-1,1] into 2 bytes.
+   Input t is mapped to 0 iff t is outside of [-1,1].
+
+   Maximum value of 2 byte uint is 2^16 - 1 = 65535.
+   To encode a float from [-1,1], we scale the range up to
+   [-2^15-1, 2^15-1] and then offset by +2^15 (since uints are non-negative).
+   */
+inline uint16_t EncodeOnesRange(float t) {
+  uint16_t out;
+  if (t < -1 || t > 1) {
+    out = 0;
+  } else {
+    out = 32768 + 32767 * t;
+  }
   return out;
 }
 
 /* Decode above encoding */
 inline float DecodeOnesRange(uint16_t t) {
-  return (t - 32768) / 32768.0;
+  if (t == 0) {
+    return std::numeric_limits<float>::quiet_NaN();
+  }
+  return (t - 32768) / float(32768);
 }
 
 
 /**********************
 ** TELEMETRY PACKETS **
 **********************/
-#define TELEMETRY_RANGE_LOWER -30
-#define TELEMETRY_RANGE_UPPER 30
+/* Range limits for packets used in QuadcopterLogic.cpp
+   These limits are needed to perform the encoding/decoding from floats to ints
+    (see MapToOnesRange, EncodeOnesRange above)
+   Limits were determined empirically. */
+enum TelemetryRanges{
+  TEL_RANGE_ACC_MAX = 30,
+  TEL_RANGE_ACC_MIN = -TEL_RANGE_ACC_MAX  ,
+  TEL_RANGE_GYRO_MAX = 35,
+  TEL_RANGE_GYRO_MIN = -TEL_RANGE_GYRO_MAX  ,
+  TEL_RANGE_POS_MAX = 30,
+  TEL_RANGE_POS_MIN = -TEL_RANGE_POS_MAX  ,
+  TEL_RANGE_VEL_MAX = 30,
+  TEL_RANGE_VEL_MIN = -TEL_RANGE_VEL_MAX  ,
+  TEL_RANGE_ATT_MAX = 1,
+  TEL_RANGE_ATT_MIN = -TEL_RANGE_ATT_MAX  ,
+  TEL_RANGE_GENERIC_MAX = 1,
+  TEL_RANGE_GENERIC_MIN = -TEL_RANGE_GENERIC_MAX  ,
+};
 
-
-typedef struct {
+struct TelemetryPacket {
   // Header Info
   uint8_t type;
-  uint8_t id;
-  uint8_t seqNum;
-  union {
-    struct { // Packet 1
-      uint16_t accel[3];
-      uint16_t gyro[3];
-    };
-    struct { // Packet 2
-      uint16_t position[3];
-      uint16_t attitude[3];
-      uint16_t velocity[3];
-    };
-  };
-}__attribute__((packed)) telemetry_packet_t;
-
-
-typedef struct {
-  uint8_t type;
-  uint8_t id;
-  uint8_t seqNum;
+  uint8_t packetNumber; // The ID of the packet, is shared amongst all sub-packets.
+  /* seqNum = 0 -> packet includes accel, gyro */
   float accel[3];
   float gyro[3];
-  double position[3];
-  double velocity[3];
-  double attitude[3];
-} original_data_t;
+  /* seqNum = 1 -> packet includes position, attitude, velocity, panicReason */
+  float position[3];
+  float attitude[3];
+  float velocity[3];
+  uint8_t panicReason;
+};
 
 
-/* Decode an entire telemetry_packet */
-inline original_data_t DecodePacketFull(telemetry_packet_t *tel) {
-  original_data_t orig;
-  orig.type = tel->type;
-  orig.id = tel->id;
-  orig.seqNum = tel->seqNum;
-  for (int i = 0; i < 3; i++) {
-    if (orig.seqNum == 1) {
-      orig.accel[i] = MapToAB(DecodeOnesRange(tel->accel[i]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
-      orig.gyro[i] = MapToAB(DecodeOnesRange(tel->gyro[i]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
+/* Encode a TelemetryPacket into a data_packet_t */
+inline void EncodeTelemetryPacket(TelemetryPacket &src, data_packet_t &out) {
+  out.type = src.type;
+  out.packetNumber = src.packetNumber;
+  if (out.type == PACKET_TYPE_QUAD_TELEMETRY_PT1) {
+    for (int i = 0; i < 3; i++) {
+      out.data[i+0] = EncodeOnesRange(MapToOnesRange(src.accel[i], TEL_RANGE_ACC_MIN, TEL_RANGE_ACC_MAX));
+      out.data[i+3] = EncodeOnesRange(MapToOnesRange(src.gyro[i], TEL_RANGE_GYRO_MIN, TEL_RANGE_GYRO_MAX));
     }
-    else {
-      orig.position[i] = MapToAB(DecodeOnesRange(tel->position[i]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
-      orig.velocity[i] = MapToAB(DecodeOnesRange(tel->velocity[i]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
-      orig.attitude[i] = MapToAB(DecodeOnesRange(tel->attitude[i]), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER);
+  } else if (out.type == PACKET_TYPE_QUAD_TELEMETRY_PT2) {
+    for (int i = 0; i < 3; i++) {
+      out.data[i+0] = EncodeOnesRange(MapToOnesRange(src.position[i], TEL_RANGE_POS_MIN, TEL_RANGE_POS_MAX));
+      out.data[i+3] = EncodeOnesRange(MapToOnesRange(src.velocity[i], TEL_RANGE_VEL_MIN, TEL_RANGE_VEL_MAX));
+      out.data[i+6] = EncodeOnesRange(MapToOnesRange(src.attitude[i], TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX));
     }
+    memset(&out.data[10], (int) src.panicReason, 1);
   }
-  return orig;
+  return;
+}
+
+/* Decode a data_packet_t into a TelemetryPacket */
+inline void DecodeTelemetryPacket(data_packet_t &out, TelemetryPacket &src) {
+  src.type = out.type;
+  src.packetNumber = out.packetNumber;
+  if (src.type == PACKET_TYPE_QUAD_TELEMETRY_PT1) {
+    for (int i = 0; i < 3; i++) {
+      src.accel[i] = MapToAB(DecodeOnesRange(out.data[i+0]), TEL_RANGE_ACC_MIN, TEL_RANGE_ACC_MAX);
+      src.gyro[i] = MapToAB(DecodeOnesRange(out.data[i+3]), TEL_RANGE_GYRO_MIN, TEL_RANGE_GYRO_MAX);
+    }
+  } else if (src.type == PACKET_TYPE_QUAD_TELEMETRY_PT2) {
+    for (int i = 0; i < 3; i++) {
+      src.position[i] = MapToAB(DecodeOnesRange(out.data[i+0]), TEL_RANGE_POS_MIN, TEL_RANGE_POS_MAX);
+      src.velocity[i] = MapToAB(DecodeOnesRange(out.data[i+3]), TEL_RANGE_VEL_MIN, TEL_RANGE_VEL_MAX);
+      src.attitude[i] = MapToAB(DecodeOnesRange(out.data[i+6]), TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX);
+    }
+    memcpy(&src.panicReason, &out.data[10], 1);
+  }
+  return;
 }
 
 
-/*******************
-** CUSTOM PACKETS **
-*******************/
-
-typedef struct {
-  uint8_t type;
-  uint8_t id; // optional
-  uint16_t data[14];
-}__attribute__((packed)) float_packet_t;
-
+/******************
+** FLOAT PACKETS **
+******************/
+/* Reverts uints to floats in range [-1,1] */
+inline void DecodeFloatPacket(data_packet_t &packet, float out[], int numFloats) {
+  for (int i = 0; i < numFloats; i++) {
+    if (i >= 14) break;
+    out[i] = DecodeOnesRange(packet.data[i]);
+  }
+}
 
 /* Assume floats in range [-1,1] */
-inline void EncodeFloatPacket(float_packet_t* packet, float* floats, int numFloats) {
-  packet->type = FLOAT_PACKET_TYPE;
+inline void EncodeFloatPacket(data_packet_t &packet, float floats[], int numFloats) {
+  packet.type = PACKET_TYPE_GENERIC_FLOAT;
 
   int i;
   for (i = 0; i < numFloats; i++) {
     if (i >= 14) break;
-    packet->data[i] = EncodeOnesRange(floats[i]);
+    packet.data[i] = EncodeOnesRange(floats[i]);
   }
 
   for (; i < 14; i++) {
-    packet->data[i] = EncodeOnesRange(0.0);
+    packet.data[i] = EncodeOnesRange(0);
   }
 }
 
-/* Reverts uints to floats in range [-1,1] */
-inline float* DecodeFloatPacket(float_packet_t* packet, float* out) {
-  for (int i = 0; i < 14; i++) {
-    out[i] = DecodeOnesRange(packet->data[i]);
-  }
-  return out;
 }
-
-
-#endif

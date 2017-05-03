@@ -24,6 +24,16 @@ class __EXPORT Timer {
   }
 
   template<typename Real>
+  void AdjustTimeBySeconds(Real additionalSeconds){
+    if(additionalSeconds > 0){
+      _lastResetTime_usec  -= uint64_t(additionalSeconds*Real(1e6));
+    }
+    else{
+      _lastResetTime_usec  += uint64_t(additionalSeconds*Real(-1e6));
+    }
+  }
+
+  template<typename Real>
   Real GetSeconds(void) const {
     return (Real) (GetMicroSeconds() * Real(1e-6));  //from microseconds, to seconds
   }

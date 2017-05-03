@@ -57,8 +57,6 @@ Quadcopter::Quadcopter(BaseTimer* const masterTimer, double mass,
   _radio.reset(new UWBRadio(masterTimer, id));
 
   _logic.Initialise();
-
-  _logic.SetGoAutonomous();
 }
 
 void Quadcopter::Run() {
@@ -86,7 +84,7 @@ void Quadcopter::Run() {
   //totalForce_b +=
   //totalTorque_b +=
 
-  //TODO cleaner solution
+  //todo cleaner solution
   Vec3d angMomentum(0, 0, 0);  //_inertiaMatrix*omega;
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
@@ -98,7 +96,7 @@ void Quadcopter::Run() {
     angMomentum += m->GetAngularMomentum();
   }
 
-  //TODO cleaner solution
+  //todo cleaner solution
   Vec3d angAcceleration(0, 0, 0);
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
@@ -112,21 +110,30 @@ void Quadcopter::Run() {
   acc += _att * totalForce_b / _mass;
 
   //temp variables
+  Vec3d pos = _pos;
   Vec3d vel = _vel;
   Rotationd att = _att;
-  Vec3d omega = _angVel;
+  Vec3d angVel = _angVel;
 
-  _pos += vel * dt;
-  _vel += acc * dt;
-  _att = att * Rotationd::FromRotationVector(omega * dt);
-  _angVel += angAcceleration * dt;
+  Vec3d newpos = pos + vel * dt + 0.5 * acc * dt * dt;
+  Vec3d newvel = vel + acc * dt;
+  Rotationd newatt = att * Rotationd::FromRotationVector(angVel * dt);
+  Vec3d newangVel = angVel + angAcceleration * dt;
+  //Test for ground contact:
+
+  if((newpos.z <= 0) and (newvel.z < 0)){
+    newpos.z = 0;
+    newvel.z = 0;
+    acc.z = 0;
+    newangVel = Vec3d(0,0,0);
+  }
+
+  _pos = newpos;
+  _vel = newvel;
+  _att = newatt;
+  _angVel = newangVel;
 
   //Run the onboard logic:
-  //Fake the estimation:
-  /*
-   _logic.FakeEstimator(Vec3f(_pos), Vec3f(_vel), Rotationf(_att),
-   Vec3f(_angVel));
-   */
 
   //TODO: worry about timing for these sensors (should they really be updating every loop?)
   //TODO: Battery simulation to be done.

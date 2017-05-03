@@ -118,7 +118,7 @@ void KalmanFilter6DOF::Predict(Vec3f const measGyro, Vec3f const measAcc) {
   Vec3f const pos(_pos);
   Vec3f const vel(_vel);
   Rotationf const att(_att);
-  Vec3f const angVel(_angVel);
+  // Vec3f const angVel(_angVel);
 
   Vec3f const acc = _att * measAcc + Vec3f(0, 0, -9.81f);
   _pos = pos + vel * dt;

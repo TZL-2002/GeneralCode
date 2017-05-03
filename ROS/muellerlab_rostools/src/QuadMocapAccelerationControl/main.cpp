@@ -1,0 +1,132 @@
+#include <iostream>
+#include <thread>
+
+#include "ros/ros.h"
+
+#include "muellerlab_rostools/mocap_output.h"
+#include "muellerlab_rostools/estimator_output.h"
+#include "muellerlab_rostools/radio_command.h"
+
+#include "Common/DataTypes/RadioTypes.hpp"
+#include "Common/Time/HardwareTimer.hpp"
+#include "Components/Offboard/MocapStateEstimator.hpp"
+#include "Components/Logic/QuadcopterPositionController.hpp"
+
+using namespace Offboard;
+using namespace std;
+
+shared_ptr<MocapStateEstimator> est;
+
+void callback_estimator(const muellerlab_rostools::mocap_output& msg) {
+  if (est->GetID() == msg.vehicleID) {
+    est->UpdateWithMeasurement(
+        Vec3d(msg.posx, msg.posy, msg.posz),
+        Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
+  }
+}
+
+int main(int argc, char **argv) {
+  ros::init(argc, argv, "quad_mocap_acceleration_control");
+
+  ros::NodeHandle n;
+  ros::Subscriber subMocap = n.subscribe("mocap_output", 1000,
+                                         callback_estimator);
+  ros::Publisher pubEstimate = n
+      .advertise<muellerlab_rostools::estimator_output>("estimator", 1000);
+  ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
+      "radio_command", 1000);
+
+  unsigned const vehicleId = 1;
+
+  //Set everything up.
+  HardwareTimer timer;
+
+  est.reset(new MocapStateEstimator(&timer, vehicleId));
+  Onboard::QuadcopterPositionController ctrl;
+
+  const float posControl_natFreq = 1.0f;
+  const float posControl_damping = 0.7f;
+  ctrl.SetParameters(posControl_natFreq, posControl_damping);
+
+  double const mainLoopFrequency = 50;  //Hz
+
+  Vec3d desiredPosition(1, 0, 2.0);
+
+  cout << "Waiting for estimator initialization, id = [" << est->GetID()
+       << "]...\n";
+  while (ros::ok()) {
+    if (est->GetIsInitialized()) {
+      break;
+    } else {
+      //don't try to run a controller without a proper estimate!
+      ros::spinOnce();
+      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+  }
+  cout << "Estimator initialized, continuing.\n";
+
+  ros::Rate loop_rate(mainLoopFrequency);
+  while (ros::ok()) {
+    ros::spinOnce();
+
+    //Publish estimator data:
+    muellerlab_rostools::estimator_output estOutMsg;
+    estOutMsg.header.stamp = ros::Time::now();
+    estOutMsg.vehicleID = est->GetID();
+
+    MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(0);
+
+    estOutMsg.posx = estState.pos.x;
+    estOutMsg.posy = estState.pos.y;
+    estOutMsg.posz = estState.pos.z;
+
+    estOutMsg.velx = estState.vel.x;
+    estOutMsg.vely = estState.vel.y;
+    estOutMsg.velz = estState.vel.z;
+
+    estOutMsg.attq0 = estState.att[0];
+    estOutMsg.attq1 = estState.att[1];
+    estOutMsg.attq2 = estState.att[2];
+    estOutMsg.attq3 = estState.att[3];
+
+    estOutMsg.attyaw = estState.att.ToEulerYPR().x;
+    estOutMsg.attpitch = estState.att.ToEulerYPR().y;
+    estOutMsg.attroll = estState.att.ToEulerYPR().z;
+
+    estOutMsg.angvelx = estState.angVel.x;
+    estOutMsg.angvely = estState.angVel.y;
+    estOutMsg.angvelz = estState.angVel.z;
+
+    pubEstimate.publish(estOutMsg);
+
+    Vec3f const cmdAcc = ctrl.GetDesAcceleration(Vec3f(estState.pos),
+                                                 Vec3f(estState.vel),
+                                                 Vec3f(desiredPosition),
+                                                 Vec3f(0, 0, 0),
+                                                 Vec3f(0, 0, 0));
+
+    float const desYawRate = 0;  //TODO: could use yaw meas to do this...
+
+    //Publish the commands:
+    muellerlab_rostools::radio_command cmdMsg;
+    cmdMsg.header.stamp = ros::Time::now();
+    cmdMsg.vehicleID = vehicleId;
+    uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
+    RadioTypes::RadioMessageDecoded::CreateAccelerationCommand(vehicleId, 0,
+                                                               cmdAcc,
+                                                               desYawRate,
+                                                               rawMsg);
+    for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
+      cmdMsg.raw[i] = rawMsg[i];
+    }
+    cmdMsg.debugvals[0] = float(cmdAcc.x);
+    cmdMsg.debugvals[1] = float(cmdAcc.y);
+    cmdMsg.debugvals[2] = float(cmdAcc.z);
+    cmdMsg.debugvals[3] = float(desYawRate);
+    pubCmd.publish(cmdMsg);
+
+    loop_rate.sleep();
+  }
+
+  return 0;
+}

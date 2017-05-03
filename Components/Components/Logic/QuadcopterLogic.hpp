@@ -1,10 +1,7 @@
 #pragma once
 
 #include "Common/Time/Timer.hpp"
-
-/* commented out broken (mwm)
 #include "Common/DataTypes/TelemetryPacket.hpp"
- */
 #include "Common/DataTypes/RadioTypes.hpp"
 
 #include "Components/Logic/QuadcopterPositionController.hpp"
@@ -12,7 +9,6 @@
 #include "Components/Logic/QuadcopterAngularVelocityController.hpp"
 #include "Components/Logic/QuadcopterMixer.hpp"
 #include "Components/Logic/KalmanFilter6DOF.hpp"
-
 
 namespace Onboard {
 class QuadcopterLogic {
@@ -90,7 +86,8 @@ class QuadcopterLogic {
     FS_FULLY_AUTONOMOUS,
     FS_PANIC,  //sink, motors always remain off
     FS_KILLED,  //sink, motors always remain off
-    FS_JOYSTICK_ATT_CONTROL,
+    FS_EXTERNAL_ACCELERATION_CONTROL,
+    FS_EXTERNAL_RATES_CONTROL,
   };
 
   void GetEstimate(Vec3f &pos, Vec3f &vel, Rotationf &att,
@@ -114,9 +111,8 @@ class QuadcopterLogic {
 
   }
 
-  /* commented out broken (mwm)
-  void GetTelemetryPacket(telemetry_packet_t* telPacket1, telemetry_packet_t* telPacket2);
-  */
+  void GetTelemetryDataPackets(TelemetryPacket::data_packet_t &dataPacket1,
+                               TelemetryPacket::data_packet_t &dataPacket2);
 
   void PrintStatus() const;
 
@@ -134,10 +130,6 @@ class QuadcopterLogic {
     return 0;
   }
 
-  void SetDesiredPosition(Vec3f pos) {
-    _desPos = pos;
-  }
-
   void TestMotors(bool in, float thrustFrac) {
     _testMotorsOn = in;
     _testMotorsThrustFrac = thrustFrac;
@@ -147,8 +139,8 @@ class QuadcopterLogic {
 
   int GetRangingTargetPosition(const uint8_t id, Vec3f &posOut);
 
-  bool AreInSafetyCriticalFlightState(){//Use this for safety checks, for example
-    switch(_state){
+  bool AreInSafetyCriticalFlightState() {  //Use this for safety checks, for example
+    switch (_state) {
       case FS_UNINITIALIZED:
       case FS_IDLE:
       case FS_PANIC:
@@ -159,13 +151,14 @@ class QuadcopterLogic {
     }
   }
 
-  void RunControllerFullyAutonomous();
-  void RunControllerJoystickAttitudeControl();
-
+  void RunControllerFullyAutonomous(float const timeSinceLastRun);
+  void RunControllerExternalAcceleration(float const timeSinceLastRun);
+  void RunControllerExternalRatesControl(float const timeSinceLastRun);
 
   FlightState _state;
 
   Timer _timer;
+  Timer _timerControlLoop;
 
   unsigned _cycleCounter;  //how many times has Run() been called?
 
@@ -180,6 +173,7 @@ class QuadcopterLogic {
 
   //desired position:
   Vec3f _desPos;
+  float _desYawAngle;
 
   float _desMotorSpeeds[4];
   float _mass;  //[kg]
@@ -237,12 +231,9 @@ class QuadcopterLogic {
 
   int _firstPanicReason;
 
-  uint8_t _myId;//each vehicle should have a unique identifier.
+  uint8_t _myId;  //each vehicle should have a unique identifier.
 
-  /* commenting out broken (mwm)
-  telemetry_packet_t _telemetryPacket; // telemetry packet
-  */
-  uint8_t _telPacketCounter;
+  uint32_t _telPacketCounter;
 };
 
 }  // namespace Onboard

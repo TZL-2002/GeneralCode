@@ -8,10 +8,15 @@
 #include "Common/Time/ManualTimer.hpp"
 #include "Components/Simulation/Quadcopter.hpp"
 #include "Components/Simulation/UWBNetwork.hpp"
+#include "Components/Simulation/CommunicationsDelay.hpp"
+
+#include "Components/Offboard/MocapStateEstimator.hpp"
+#include "Components/Offboard/QuadcopterController.hpp"
 
 #include <fstream>
 
 using namespace std;
+using namespace Offboard;
 
 template<typename Real>
 string toCSV(const Vec3<Real> v) {
@@ -21,26 +26,64 @@ string toCSV(const Vec3<Real> v) {
 }
 
 int main(void) {
+
+  /*Test radio protocol:
+   float const increment = 1e-6;
+   float val = -RadioTypes::RadioMessageDecoded::MAX_VAL_CMD_ANG_RATES;
+   float maxErr = 0;
+   while(true){
+   uint8_t rawMsg[32];
+   RadioTypes::RadioMessageDecoded::CreateLowLevelCommand(0, 0,
+   float(0),
+   Vec3f(val, 0, 0),
+   rawMsg);
+
+
+   RadioTypes::RadioMessageDecoded decode = RadioTypes::RadioMessageDecoded(rawMsg);
+
+   float err = fabs(decode.floats[1] - val);
+   if(err > maxErr){
+   printf("val = %.5f -> %.5f, err = %.5f\n", val, decode.floats[1], err);
+   maxErr = err;
+   }
+
+   val += increment;
+
+   if(val > RadioTypes::RadioMessageDecoded::MAX_VAL_CMD_ANG_RATES){
+   break;
+   }
+   }
+   printf("Done.\n");
+   return 0;
+   */
+
+  ////////////////////////////////////////////
   //Basic timing:
-  const double dt = 1.0/250.0;  //run the simulation at this rate
+  const double dt = 1.0 / 250.0;  //run the simulation at this rate
 
   const double endTime = 10.0f;  //[s]
   ManualTimer simTimer;
 
   //Create the quadcopter:
   double const mass = 0.032;  //[kg]
-  double const inertia_xx = 2.94e-5;//16e-6;  //[kg.m*2]
+  double const inertia_xx = 2.94e-5;  //16e-6;  //[kg.m*2]
   double const inertia_yy = inertia_xx;  //[kg.m*2]
-  double const inertia_zz = 5.88e-5;//29e-6;  //[kg.m*2]
+  double const inertia_zz = 5.88e-5;  //29e-6;  //[kg.m*2]
   double armLength = 46e-3;  //[m]
-  double motorMinSpeed = 400;  //rad/s
+  double motorMinSpeed = 0;  //rad/s
   double motorMaxSpeed = 2700;  //rad/s
-  double propThrustFromSpeedSqr = (2.42e-8);  //N/(rad/s)**2
+  double propThrustFromSpeedSqr = (3.58e-8);  //N/(rad/s)**2
   double propTorqueFromSpeedSqr = propThrustFromSpeedSqr * 0.005964552;
-  double motorTimeConst = 0.040;  //totally made up.
+  double motorTimeConst = 0.0040;  //totally made up.
   double motorInertia = 4.2e-8;
 
-  uint8_t quadId = 1;  //for the UWB network
+  uint8_t vehicleId = 1;  //For UWB network, commands, etc.
+
+  //Mocap system:
+  double const periodMocapSystem = 1.0 / 100.0;  //[s] time between mocap measurments
+  double const periodOffboardMainLoop = 1.0 / 50.0;  //[s] time between offboard main loop runs
+
+  double const timeDelayOffboardControlLoop = 0.10;  //[s] TODO: we should measure this!
 
   //noise in the UWB system:
   double uwbNoiseStdDev = 50e-3;  //[m]
@@ -55,14 +98,7 @@ int main(void) {
       new Simulation::Quadcopter(&simTimer, mass, inertiaMatrix, armLength,
                                  motorMinSpeed, motorMaxSpeed,
                                  propThrustFromSpeedSqr, propTorqueFromSpeedSqr,
-                                 motorTimeConst, motorInertia, quadId));
-
-  //create an initial error:
-  Vec3d const initErrPos = Vec3d(1, 0, 0);
-  Rotationd const initErrAtt = Rotationd::FromEulerYPR(20 * M_PI / 180.0,
-                                                       0 * M_PI / 180.0, 0);
-  quad->SetPosition(initErrPos);
-  quad->SetAttitude(initErrAtt);
+                                 motorTimeConst, motorInertia, vehicleId));
 
   //Create other UWB objects:
   double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.
@@ -94,9 +130,20 @@ int main(void) {
   quad->AddUWBRadioTarget(r3->GetId(), r3->GetPosition());
   quad->AddUWBRadioTarget(r4->GetId(), r4->GetPosition());
 
+  //Offboard estimation / control code:
+  shared_ptr<MocapStateEstimator> est;
+  est.reset(new MocapStateEstimator(&simTimer, vehicleId));
+  QuadcopterController ctrl;
+
+  bool useMocapEstimator = true;
+  //create an initial error:
+  Vec3d const initErrPos = Vec3d(1, 0, 0);
+  Rotationd const initErrAtt = Rotationd::FromEulerYPR(0 * M_PI / 180.0,
+                                                       0 * M_PI / 180.0, 0);
+
   //where we want the quadcopter to fly to:
-  Vec3d desPos(0, 0, 1.5);
-  double posAmpl = 1.0;  //[m]
+  Vec3d desiredPosition(0, 0, 1.5);
+  double posAmpl = 0.0;  //[m]
   double posFreq = 1.0;  //[rad/s]
 
   //file for logging:
@@ -105,19 +152,79 @@ int main(void) {
 
   printf("Starting simulation\n");
   Timer t(&simTimer);
-  double nextPrintTime = 0;
+  double periodPrintStatus = 1.0;  //[s]
+
+  quad->SetPosition(initErrPos);
+  quad->SetAttitude(initErrAtt);
+
+  Simulation::CommunicationsDelay<RadioTypes::RadioMessageDecoded::RawMessage> cmdRadioChannel(
+      &simTimer, timeDelayOffboardControlLoop);
+
+  Timer timerPrint(&simTimer);
+  Timer timerMocap(&simTimer);
+  Timer timerOffboardMainLoop(&simTimer);
+
   while (t.GetSeconds<double>() < endTime) {
     //want to fly a sinusoid:
-    desPos.x = posAmpl * sin(posFreq * t.GetSeconds<double>());
-    quad->SetDesiredPosition(desPos);
+    desiredPosition.x = posAmpl * sin(posFreq * t.GetSeconds<double>());
     quad->Run();
     uwbNetwork->Run();
     simTimer.AdvanceMicroSeconds(uint64_t(dt * 1e6));
 
-    if (t.GetSeconds<double>() > nextPrintTime) {
-      nextPrintTime += 1;
+    if (timerPrint.GetSeconds<double>() > periodPrintStatus) {
+      timerPrint.AdjustTimeBySeconds(-periodPrintStatus);
       printf("Current sim time = %fs\n", t.GetSeconds<double>());
     }
+
+    if (timerMocap.GetSeconds<double>() > periodMocapSystem) {
+      //simulate mocap packets over the network
+      timerMocap.AdjustTimeBySeconds(-periodMocapSystem);
+      Vec3d measPos(quad->GetPosition());
+      Rotationd measAtt(quad->GetAttitude());
+      est->UpdateWithMeasurement(measPos, measAtt);
+    }
+
+    if (timerOffboardMainLoop.GetSeconds<double>() > periodOffboardMainLoop) {
+      //Simulate the offboard main loop
+      timerOffboardMainLoop.AdjustTimeBySeconds(-periodOffboardMainLoop);
+
+      //Publish the commands:
+      RadioTypes::RadioMessageDecoded::RawMessage rawMsg;
+      if (useMocapEstimator) {
+        MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
+            0);
+
+        if (0) {
+          //FIXME: fake the estimator
+          estState.pos = quad->GetPosition();
+          estState.vel = quad->GetVelocity();
+          estState.att = quad->GetAttitude();
+          estState.angVel = quad->GetAngularVelocity();
+        }
+
+        Vec3d cmdAngVel;
+        double cmdThrust;
+        ctrl.Run(estState.pos, estState.vel, estState.att, desiredPosition,
+                 Vec3d(0, 0, 0), Vec3d(0, 0, 0), cmdAngVel, cmdThrust);
+
+        RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
+                                                            float(cmdThrust),
+                                                            Vec3f(cmdAngVel),
+                                                            rawMsg.raw);
+      } else {
+        RadioTypes::RadioMessageDecoded::CreatePositionCommand(vehicleId, 0,
+                                                               desiredPosition,
+                                                               rawMsg.raw);
+      }
+      //add message to command radio queue
+      cmdRadioChannel.AddMessage(rawMsg);
+    }
+
+    //Check if we have a new message to transmit:
+    if (cmdRadioChannel.HaveNewMessage()) {
+      quad->SetCommandRadioMsg(cmdRadioChannel.GetMessage());
+    }
+
     //Write the simulation state to a file:
     logfile << t.GetSeconds<double>() << ",";
     logfile << toCSV(quad->GetPosition());
@@ -134,14 +241,22 @@ int main(void) {
     Vec3f vel;
     Rotationf att;
     Vec3f angVel;
-    quad->GetEstimate(pos, vel, att, angVel);
+    if (useMocapEstimator) {
+      MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(0);
+      pos = estState.pos;
+      vel = estState.vel;
+      att = estState.att;
+      angVel = estState.angVel;
+    } else {
+      quad->GetEstimate(pos, vel, att, angVel);
+    }
     logfile << toCSV(pos);
     logfile << toCSV(vel);
     logfile << toCSV(att.ToEulerYPR());
     logfile << toCSV(angVel);
 
     //desired position:
-    logfile << toCSV(desPos);
+    logfile << toCSV(desiredPosition);
 
     logfile << "\n";
   }

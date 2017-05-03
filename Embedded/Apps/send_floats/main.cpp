@@ -22,6 +22,8 @@
 
 extern "C" __EXPORT int send_floats_main(int argc, char *argv[]);
 
+using namespace TelemetryPacket;
+
 const unsigned SENDING_FREQUENCY = 500; // Hz
 static struct radio_send_ready_s rsReady;
 static int orb_sub_radioSendReady;
@@ -39,7 +41,6 @@ static void usage() {
   printf("\n");
   return;
 }
-
 
 int send_floats_main(int argc, char *argv[]) {
   if (argc < 4 or argc > 14 or strcmp(argv[1], "usage") == 0) {
@@ -66,16 +67,13 @@ int send_floats_main(int argc, char *argv[]) {
 
 
   /* TelemetryPacket setup */
-  /*mwm broken
-  float_packet_t packet = {};
-  float_packet_t *floatPacket = &packet;
+  data_packet_t data;
   // Convert inputs [-1,1] range
   for (int i = 0; i < argc-2; i++) {
     inputs[i] = MapToOnesRange(inputs[i], a, b);
   }
   // Create floatPacket
-  EncodeFloatPacket(floatPacket, inputs, argc-2);
-  */
+  EncodeFloatPacket(data, inputs, argc-2);
 
 
   /* UORB Stuff */
@@ -98,11 +96,9 @@ int send_floats_main(int argc, char *argv[]) {
   bool updated;
 
   // Prepare radio_send packet
-  /*mwm broken
-  radio_send.numPackets = 1;
+  radio_send.numPackets = 1; // 1 packet in this group. one group can contain up to 4 packets
   memset(radio_send.data1, 0, sizeof(radio_send.data1));
-  memcpy(radio_send.data1, floatPacket, sizeof(float_packet_t));
-  */
+  memcpy(radio_send.data1, &data, sizeof(data_packet_t));
 
   // Publish to uorb when syslink is ready
   printf("Attempting to publish to radio_send uORB\n");

@@ -51,6 +51,12 @@ class Vec3 {
         z(Real(in.z)) {
   }  //!< Initialise from Vec3d
 
+  Vec3(Vec3<float> const &in)
+      : x(Real(in.x)),
+        y(Real(in.y)),
+        z(Real(in.z)) {
+  }  //!< Initialise from Vec3f
+
   //!Getter function, index 0 <-> x, 1 <-> y, 2 <-> z
   inline Real operator[](int i) const {
     switch (i) {
@@ -179,3 +185,4 @@ inline float Vec3<float>::tsqrt(float in) {
 //Instances we care about
 typedef Vec3<float> Vec3f;
 typedef Vec3<double> Vec3d;
+

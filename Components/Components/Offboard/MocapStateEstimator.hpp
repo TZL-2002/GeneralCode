@@ -1,0 +1,99 @@
+/* An estimator that uses measurements from the motion capture system, and generates
+ * an estimate of the vehicle's position, velocity, orientation, and angular velocity.
+ */
+
+#pragma once
+
+#include <mutex>
+
+#include "Common/Math/Vec3.hpp"
+#include "Common/Math/Rotation.hpp"
+#include "Common/Time/Timer.hpp"
+
+//TODO FIXME: this needs to be thread-safe, mutex
+
+namespace Offboard {
+
+/**! A state estimator that tracks a 6DOF object, using mocap measurements
+ * No assumptions on the dynamics are made. (which implies that there will be
+ *   a time delay)
+ *
+ * The 6DOF are three in position, three in orientation.
+ */
+class MocapStateEstimator {
+ public:
+  struct MocapEstimatedState {
+    Vec3d pos, vel, angVel;
+    Rotationd att;
+  };
+
+  MocapStateEstimator(BaseTimer* const masterTimer, unsigned const id);
+
+  unsigned GetID() const {
+    return _id;
+  }
+  // This just predicts the states by running the dynamic for the dt second latency between estimator & controller.
+  MocapEstimatedState GetPrediction(double const dt) const;
+
+  unsigned GetPredictedMeasurementRejectionCount() const {
+    std::lock_guard<std::mutex> guard(_mutexEstimate);
+    return _numMeasRejected;
+  }
+
+  void SetPosition(Vec3d in) {
+    std::lock_guard<std::mutex> guard(_mutexEstimate);
+    _pos = in;
+  }
+
+  void SetVelocity(Vec3d in) {
+    std::lock_guard<std::mutex> guard(_mutexEstimate);
+    _vel = in;
+  }
+
+  void SetAttitude(Rotationd in) {
+    std::lock_guard<std::mutex> guard(_mutexEstimate);
+    _att = in;
+  }
+
+  void SetAngularVelocity(Vec3d in) {
+    std::lock_guard<std::mutex> guard(_mutexEstimate);
+    _angVel = in;
+  }
+  // This is the whole process of state estimation including initialization, prediction, and measurement update.
+  void UpdateWithMeasurement(Vec3d const position, Rotationd const attitude);
+
+  uint64_t GetTimeSinceLastGoodMeasurement_us() const {
+    return _lastGoodMeasUpdate.GetMicroSeconds();
+  }
+
+  bool GetIsInitialized() const {
+    return _initialized;
+  }
+
+  void Reset();  //Hard reset of all internal states
+
+ private:
+  //void PredictState(Vec3d const predAcc, Vec3d const predAngVel);//filter prediction step.
+
+  unsigned _id;
+  Timer _estimateTimer;  //time since we last updated our estimate (whether or not the meas was rejected)
+  Timer _lastGoodMeasUpdate;  //time since we last used a measurement
+
+  bool _initialized;
+
+  //our state estimate, updated with measurements, true at time _estimateTimer in the past:
+  Vec3d _pos, _vel, _angVel;
+  Rotationd _att;  //<vector in world frame> = _att*<vector in body frame>
+
+  unsigned _numMeasRejected;
+
+  //Constants:
+  double _lowPassFiltTimeConstEquivAttitude;  //Equivalent cts-time first-order filter time constant for attitude [s]
+  double _posGainPos, _posGainVel;  //gain values on the position
+  double _measRejectDistTranslation, _measRejectDistRotation;  //if the measurement is too far from where we expect, we reject it.
+
+  //Thread safety:
+  std::mutex mutable _mutexEstimate;
+};
+
+}

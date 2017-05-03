@@ -4,6 +4,7 @@ using namespace Onboard;
 
 QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
     : _timer(timer),
+      _timerControlLoop(timer),
       _kf(timer),
       _timeSinceLastGoodBattery(timer),
       _timeSinceLastUwb(timer),
@@ -35,6 +36,7 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
   _cycleCounter = 0;
 
   _desPos = Vec3f(0, 0, 0.5);
+  _desYawAngle = 0;
 
   _testMotorsOn = false;
   _testMotorsThrustFrac = 0;
@@ -47,9 +49,6 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
 
   _myId = 1;  //TODO, FIXME: for now, all vehicles share a number
 
-  /*broken (mwm)
-  _telemetryPacket = {};
-  */
   _telPacketCounter = 0;
 
   ResetGyroCalibration();
@@ -61,13 +60,14 @@ void QuadcopterLogic::Initialise() {
   const float posControl_damping = 0.7f;
 
   const float angVelControl_timeConst_xy = 0.120f;  //60ms,80ms -> oscillates & unstable; 120ms -> oscillates, but stable; 150ms works well
-  const float attControl_timeConst_xy = 0.300f;
-
   const float angVelControl_timeConst_z = 0.300f;  //TODO??
+
+  const float attControl_timeConst_xy = 0.300f;
   const float attControl_timeConst_z = 2 * angVelControl_timeConst_z;
 
   //physical constants:
-  _mass = 0.032f;  //CF
+//  _mass = 0.032f;  //CF
+  _mass = 0.038f;  //CF + markers
   const float angVelControl_inertia_xx = 29e-6f;  //CF
   const float angVelControl_inertia_zz = 58e-6f;  //CF
 
@@ -76,7 +76,7 @@ void QuadcopterLogic::Initialise() {
   const float propellerTorqueFromThrust = 0.006;  //0.005964f;  //[N.m/N]
   const int prop0SpinDir = 1;  //prop zero spins upwards
 
-  const float maxThrustValue = 1.5f*_mass*9.81f;
+  const float maxThrustValue = 1.5f * _mass * 9.81f;
 
   //assign the crazyflie motors (map from PWM ID to the motor location)
   uint8_t motorID_FrRi = 0;
@@ -91,9 +91,11 @@ void QuadcopterLogic::Initialise() {
                             angVelControl_inertia_zz);
   _mixer.SetParameters(quadArmLength, propellerThrustFromSpeedSqr,
                        propellerTorqueFromThrust, prop0SpinDir, motorID_FrRi,
-                       motorID_ReRi, motorID_ReLe, motorID_FrLe, maxThrustValue);
+                       motorID_ReRi, motorID_ReLe, motorID_FrLe,
+                       maxThrustValue);
 
   _timer.Reset();
+  _timerControlLoop.Reset();
 
   _state = FS_IDLE;
 
@@ -107,13 +109,15 @@ void QuadcopterLogic::Run() {
     return;
   }
   _cycleCounter++;
+  float const timeSinceLastRun = _timerControlLoop.GetSeconds<float>();
+  _timerControlLoop.Reset();
   //Quadcopter main loop
 
   //////////////////////////////////////////////////////////
   //use the battery measurement data, if relevant
   _battMeas.isNew = false;
-  float const LOW_BATT_THRESHOLD = 3.2f; //[V] TODO: this should be a parameter
-  if(_battMeas.voltage > LOW_BATT_THRESHOLD){
+  float const LOW_BATT_THRESHOLD = 3.2f;  //[V] TODO: this should be a parameter
+  if (_battMeas.voltage > LOW_BATT_THRESHOLD) {
     _timeSinceLastGoodBattery.Reset();
   }
 
@@ -150,23 +154,31 @@ void QuadcopterLogic::Run() {
 
   //////////////////////////////////////////////////////////
   //parse incoming communications
-  _radioMessage.isNew = false;
+  if (_radioMessage.isNew) {
+    _radioMessage.isNew = false;
 
-  if (_radioMessage.msg.type == RadioTypes::emergencyKillAll) {
-    //always obey this command
-    _state = FS_KILLED;
-  } else if (_radioMessage.msg.targetId == _myId) {
-    //message is for us
-    if ((_state != FS_PANIC) && (_state != FS_KILLED)) {
-      //we're allowed to listen.
-      switch (_radioMessage.msg.type) {
-        case RadioTypes::positionCommand:
-          _state = FS_FULLY_AUTONOMOUS;
-          break;
-        case RadioTypes::remoteControlAttitude:
-          _state = FS_JOYSTICK_ATT_CONTROL;
-          break;
-      }
+    if (_radioMessage.msg.type == RadioTypes::emergencyKillAll) {
+      //always obey this command
+      _state = FS_KILLED;
+    } else if (_radioMessage.msg.targetId == _myId) {
+      //message is for us
+      if ((_state != FS_PANIC) && (_state != FS_KILLED)) {
+        //we're allowed to listen.
+        switch (_radioMessage.msg.type) {
+          case RadioTypes::emergencyKillOne:
+            _state = FS_KILLED;
+            break;
+          case RadioTypes::positionCommand:
+            _state = FS_FULLY_AUTONOMOUS;
+            break;
+          case RadioTypes::externalAccelerationCmd:
+            _state = FS_EXTERNAL_ACCELERATION_CONTROL;
+            break;
+          case RadioTypes::externalRatesCmd:
+            _state = FS_EXTERNAL_RATES_CONTROL;
+            break;
+        }  // switch (_radioMessage.msg.type)
+      }  // if ((_state != FS_PANIC) && (_state != FS_KILLED))
     }
   }
 
@@ -210,13 +222,14 @@ void QuadcopterLogic::Run() {
       unsafeReason = 3;
     }
 
-    if (_timeSinceLastRadioMessage.GetMicroSeconds() > NO_RADIO_CMD_PANIC_TIMEOUT_us){
+    if (_timeSinceLastRadioMessage.GetMicroSeconds()
+        > NO_RADIO_CMD_PANIC_TIMEOUT_us) {
       //Lost the radio connection
       unsafeReason = 4;
     }
 
-    unsigned const LOW_BATT_TIMEOUT = 200*1000;
-    if(_timeSinceLastGoodBattery.GetMicroSeconds() > LOW_BATT_TIMEOUT){
+    unsigned const LOW_BATT_TIMEOUT = 200 * 1000;
+    if (_timeSinceLastGoodBattery.GetMicroSeconds() > LOW_BATT_TIMEOUT) {
       //Battery too low
       unsafeReason = 5;
     }
@@ -248,11 +261,15 @@ void QuadcopterLogic::Run() {
   //Run the controller
   switch (_state) {
     case FS_FULLY_AUTONOMOUS:
-      RunControllerFullyAutonomous();
+      RunControllerFullyAutonomous(timeSinceLastRun);
       return;
 
-    case FS_JOYSTICK_ATT_CONTROL:
-      RunControllerJoystickAttitudeControl();
+    case FS_EXTERNAL_ACCELERATION_CONTROL:
+      RunControllerExternalAcceleration(timeSinceLastRun);
+      return;
+
+    case FS_EXTERNAL_RATES_CONTROL:
+      RunControllerExternalRatesControl(timeSinceLastRun);
       return;
 
     default:
@@ -268,16 +285,18 @@ void QuadcopterLogic::Run() {
   return;
 }
 
-void QuadcopterLogic::RunControllerFullyAutonomous() {
+void QuadcopterLogic::RunControllerFullyAutonomous(
+    float const timeSinceLastRun) {
+  (void) timeSinceLastRun;  //remove unused parameter warning, since we don't use this argument to the function
+
   Vec3f const estPos = _kf.GetPosition();
   Vec3f const estVel = _kf.GetVelocity();
   Rotationf const estAtt = _kf.GetAttitude();
   Vec3f const estAngVel = _kf.GetAngularVelocity();
 
   //read the radio:
-  float const RADIO_POS_MSG_SCALE = 5.0f;
   for (int i = 0; i < 3; i++) {
-    _desPos[i] = _radioMessage.msg.floats[i] * RADIO_POS_MSG_SCALE;
+    _desPos[i] = _radioMessage.msg.floats[i];
   }
 
   //Run the controller
@@ -290,9 +309,11 @@ void QuadcopterLogic::RunControllerFullyAutonomous() {
 
   //this ensures that we always produce the required z-acceleration (up to some maximum)
   float const MIN_THRUST_CORR_FAC = 1.00f;
-  float const thrustCorrFactor = (estAtt*Vec3f(0,0,1)).z;
-  float const thrustCorrFactorSaturated  = thrustCorrFactor<MIN_THRUST_CORR_FAC?MIN_THRUST_CORR_FAC:thrustCorrFactor;
-  const float totalNormThrust = normDesProperAcc/thrustCorrFactorSaturated;
+  float const thrustCorrFactor = (estAtt * Vec3f(0, 0, 1)).z;
+  float const thrustCorrFactorSaturated =
+      thrustCorrFactor < MIN_THRUST_CORR_FAC ?
+          MIN_THRUST_CORR_FAC : thrustCorrFactor;
+  const float totalNormThrust = normDesProperAcc / thrustCorrFactorSaturated;
 
   //Construct the attitude that would match this desired thrust direction
   Rotationf desAtt;
@@ -328,28 +349,35 @@ void QuadcopterLogic::RunControllerFullyAutonomous() {
   return;
 }
 
-void QuadcopterLogic::RunControllerJoystickAttitudeControl() {
+void QuadcopterLogic::RunControllerExternalAcceleration(
+    float const timeSinceLastRun) {
+
   Rotationf const estAtt = _kf.GetAttitude();
   Vec3f const estAngVel = _kf.GetAngularVelocity();
 
-  float const JS_THRUST_SCALE = 1.5f * 9.81f;
-  float const JS_LATERAL_ACC_SCALE = 1.5f;
+  Vec3f const desAcc = Vec3f(_radioMessage.msg.floats[0],
+                             _radioMessage.msg.floats[1],
+                             _radioMessage.msg.floats[2]);
+  float const desYawRate = _radioMessage.msg.floats[3];
 
-  float const jsThrustCmd = _radioMessage.msg.floats[0];
-  if (jsThrustCmd < 0) {
+  //Magic number!
+  if (desAcc.z < -9.81f / 2) {
     for (int i = 0; i < 4; i++) {
       _desMotorSpeeds[i] = 0;
     }
     return;
   }
 
+  _desYawAngle -= desYawRate * timeSinceLastRun;
+
+  if (_desYawAngle > float(M_PI)) {
+    _desYawAngle -= 2 * float(M_PI);
+  } else if (_desYawAngle < -float(M_PI)) {
+    _desYawAngle += 2 * float(M_PI);
+  }
+
   //Run the controller
-  Vec3f const desProperAcc = Vec3f(
-      +_radioMessage.msg.floats[2] * fabsf(_radioMessage.msg.floats[2])
-          * JS_LATERAL_ACC_SCALE,
-      -_radioMessage.msg.floats[3] * fabsf(_radioMessage.msg.floats[3])
-          * JS_LATERAL_ACC_SCALE,
-      +1) * (_radioMessage.msg.floats[0] * JS_THRUST_SCALE);
+  Vec3f const desProperAcc = desAcc + Vec3f(0, 0, 9.81f);
 
   //Compute total thrust, thrust direction:
   const float totalNormThrust = desProperAcc.GetNorm2();
@@ -375,8 +403,10 @@ void QuadcopterLogic::RunControllerJoystickAttitudeControl() {
   } else {
     desAtt = Rotationf::FromRotationVector(rotAx * (angle / n));
   }
+  desAtt = Rotationf::FromRotationVector(Vec3f(0, 0, _desYawAngle)) * desAtt;
 
   Vec3f desAngVel = _attCtr.GetDesiredAngularVelocity(desAtt, estAtt);
+  //TODO: use yaw rate cmd
   Vec3f const desTorque = _angVelCtrl.GetDesiredTorques(desAngVel, estAngVel);
 
   float desMotorForces[4];
@@ -388,6 +418,29 @@ void QuadcopterLogic::RunControllerJoystickAttitudeControl() {
 
   for (int i = 0; i < 3; i++) {
     _debug[i] = desProperAcc[i];
+  }
+
+  return;
+}
+
+void QuadcopterLogic::RunControllerExternalRatesControl(
+    float const timeSinceLastRun) {
+  (void) timeSinceLastRun;  //remove unused parameter warning, since we don't use this argument to the function
+
+  Vec3f const estAngVel = _kf.GetAngularVelocity();
+
+  float totalNormThrust = _radioMessage.msg.floats[0];
+  Vec3f desAngVel = Vec3f(_radioMessage.msg.floats[1],
+                          _radioMessage.msg.floats[2],
+                          _radioMessage.msg.floats[3]);
+
+  Vec3f const desTorque = _angVelCtrl.GetDesiredTorques(desAngVel, estAngVel);
+
+  float desMotorForces[4];
+  _mixer.GetMotorForces(totalNormThrust * _mass, desTorque, desMotorForces);
+  //convert forces to speeds
+  for (int i = 0; i < 4; i++) {
+    _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(desMotorForces[i]);
   }
 
   return;
@@ -405,54 +458,49 @@ int QuadcopterLogic::GetRangingTargetPosition(uint8_t const id, Vec3f &posOut) {
   return -1;
 }
 
-
-/* Constructs a telemetry packet using currently stored data
-   Doesn't set ID <-@Gene: what does this mean???? It clearly does set ID. */
-/*Broken (mwm)
-void QuadcopterLogic::GetTelemetryPacket(telemetry_packet_t* telPacket1, telemetry_packet_t* telPacket2) {
+/* Constructs a telemetry packet using currently stored data */
+void QuadcopterLogic::GetTelemetryDataPackets(
+    TelemetryPacket::data_packet_t &dataPacket1,
+    TelemetryPacket::data_packet_t &dataPacket2) {
   // Packet 1
-  _telemetryPacket.type = TELEMETRY_PACKET_TYPE;
-  _telemetryPacket.ID = _telPacketCounter;
-  _telemetryPacket.seqNum = 1;
+  TelemetryPacket::TelemetryPacket telemetryPacket;  // telemetry packet
+  telemetryPacket.type = TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT1;
+  telemetryPacket.packetNumber = _telPacketCounter % 256;  //mod to fit in uint8
 
-  uint16_t data[3] = {
-      EncodeOnesRange(MapToOnesRange(_imuAccelerometer.meas.x, TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER)),
-      EncodeOnesRange(MapToOnesRange(_imuAccelerometer.meas.y, TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER)),
-      EncodeOnesRange(MapToOnesRange(_imuAccelerometer.meas.z, TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER))};
-  memcpy(_telemetryPacket.accel, data, sizeof(data));
+  telemetryPacket.accel[0] = _imuAccelerometer.meas.x;
+  telemetryPacket.accel[1] = _imuAccelerometer.meas.y;
+  telemetryPacket.accel[2] = _imuAccelerometer.meas.z;
 
-  data[0] = EncodeOnesRange(MapToOnesRange(_imuRateGyro.meas.x, TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
-  data[1] = EncodeOnesRange(MapToOnesRange(_imuRateGyro.meas.y, TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
-  data[2] = EncodeOnesRange(MapToOnesRange(_imuRateGyro.meas.z, TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
-  memcpy(_telemetryPacket.gyro, data, sizeof(data));
+  telemetryPacket.gyro[0] = _imuRateGyro.meas.x;
+  telemetryPacket.gyro[1] = _imuRateGyro.meas.y;
+  telemetryPacket.gyro[2] = _imuRateGyro.meas.z;
 
-  memcpy(telPacket1, &_telemetryPacket, sizeof(telemetry_packet_t));
-
+  EncodeTelemetryPacket(telemetryPacket, dataPacket1);
 
   // Packet 2
-  _telemetryPacket.seqNum = 2;
+  telemetryPacket.type = TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT2;
+  telemetryPacket.packetNumber = _telPacketCounter % 256;  //mod for uint8
 
-  data[0] = EncodeOnesRange(MapToOnesRange(double(_kf.GetPosition().x), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
-  data[1] = EncodeOnesRange(MapToOnesRange(double(_kf.GetPosition().y), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
-  data[2] = EncodeOnesRange(MapToOnesRange(double(_kf.GetPosition().z), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
-  memcpy(_telemetryPacket.position, data, sizeof(data));
+  telemetryPacket.position[0] = _kf.GetPosition().x;
+  telemetryPacket.position[1] = _kf.GetPosition().y;
+  telemetryPacket.position[2] = _kf.GetPosition().z;
 
-  data[0] = EncodeOnesRange(MapToOnesRange(double(_kf.GetVelocity().x), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
-  data[1] = EncodeOnesRange(MapToOnesRange(double(_kf.GetVelocity().y), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
-  data[2] = EncodeOnesRange(MapToOnesRange(double(_kf.GetVelocity().z), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
-  memcpy(_telemetryPacket.velocity, data, sizeof(data));
+  telemetryPacket.velocity[0] = _kf.GetVelocity().x;
+  telemetryPacket.velocity[1] = _kf.GetVelocity().y;
+  telemetryPacket.velocity[2] = _kf.GetVelocity().z;
 
-  float y, p, r;
-  _kf.GetAttitude().ToEulerYPR(y, p, r);
-  data[0] = EncodeOnesRange(MapToOnesRange(double(y), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
-  data[1] = EncodeOnesRange(MapToOnesRange(double(p), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
-  data[2] = EncodeOnesRange(MapToOnesRange(double(r), TELEMETRY_RANGE_LOWER, TELEMETRY_RANGE_UPPER));
-  memcpy(_telemetryPacket.attitude, data, sizeof(data));
-  
-  memcpy(telPacket2, &_telemetryPacket, sizeof(telemetry_packet_t));
+  Vec3f att = _kf.GetAttitude().ToVectorPartOfQuaternion();
+  telemetryPacket.attitude[0] = att.x;
+  telemetryPacket.attitude[1] = att.y;
+  telemetryPacket.attitude[2] = att.z;
+
+  telemetryPacket.panicReason = _firstPanicReason;
+
+  EncodeTelemetryPacket(telemetryPacket, dataPacket2);
+
+  // Increment counter for next packet
   _telPacketCounter++;
 }
-*/
 
 void QuadcopterLogic::PrintStatus() const  //for debugging purposes
 {
@@ -471,8 +519,11 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
     case FS_PANIC:
       printf("FS_PANIC");
       break;
-    case FS_JOYSTICK_ATT_CONTROL:
-      printf("FS_JOYSTICK_ATT_CONTROL");
+    case FS_EXTERNAL_ACCELERATION_CONTROL:
+      printf("FS_EXTERNAL_ACCELERATION_CONTROL");
+      break;
+    case FS_EXTERNAL_RATES_CONTROL:
+      printf("FS_EXTERNAL_RATES_CONTROL");
       break;
     default:
       printf("<<UNKNOWN (%d)>>", int(_state));
@@ -527,7 +578,8 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   printf("\t\tcount = %d, type = %d, target = %d, flags = %d\n\t\t",
          _radioMessage.count, _radioMessage.msg.type,
          _radioMessage.msg.targetId, _radioMessage.msg.flags);
-  for (int i = 0; i < RadioTypes::NUM_RADIO_DATA_FIELDS; i++) {
+  for (int i = 0; i < RadioTypes::RadioMessageDecoded::NUM_RADIO_FLOAT_FIELDS;
+      i++) {
     printf("%.3f, ", double(_radioMessage.msg.floats[i]));
   }
   printf("\n");

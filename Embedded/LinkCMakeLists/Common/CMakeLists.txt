@@ -5,7 +5,7 @@ px4_add_module(
 	COMPILE_FLAGS
         -D_MICROCONTROLLER
 	SRCS
-		Common/test.cpp
+		Common/blank.cpp
 	DEPENDS
 		platforms__common
 	)
