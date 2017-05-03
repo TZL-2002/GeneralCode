@@ -123,7 +123,7 @@ class QuadcopterLogic {
     return _rangingTargetIds[_nextRangingTargetIdx];
   }
 
-  uint8_t GetCurrentUWBRangingTarget(void) const {  // saman
+  uint8_t GetCurrentUWBRangingTarget(void) const {
     return _uwbRangeMeas.targetId;
   }
 

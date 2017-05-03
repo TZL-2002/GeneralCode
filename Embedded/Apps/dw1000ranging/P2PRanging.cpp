@@ -121,7 +121,7 @@ P2PRanging::P2PRanging() {
   _haveNewResult = false;
   _rangingRept.range = 0;
   _rangingRept.responderId = 0;
-  _rangingRept.failure = false; // saman
+  _rangingRept.failure = false;
 
   _newRangingRequestId = 0; //Zero is a magic ID: it means no one (i.e. don't start a new conversation)
 }
