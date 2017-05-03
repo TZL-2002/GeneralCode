@@ -99,7 +99,7 @@ int main(int argc, char **argv) {
 
     Vec3d cmdAngVel;
     double cmdThrust;
-    ctrl.Run(float(1.0f/mainLoopFrequency), estState.pos, estState.vel, estState.att, desiredPosition,
+    ctrl.Run(estState.pos, estState.vel, estState.att, desiredPosition,
              Vec3d(0, 0, 0), Vec3d(0, 0, 0), cmdAngVel, cmdThrust);
 
     //Publish the commands:

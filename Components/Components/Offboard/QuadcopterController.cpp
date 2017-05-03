@@ -6,22 +6,21 @@ QuadcopterController::QuadcopterController() {
   //control (tuning) parameters:
   const float posControl_natFreq = 1.0f;
   const float posControl_damping = 0.7f;
-  const float posControl_integral = 0.5;
 
   const float attControl_timeConst_xy = 0.300f;
   const float attControl_timeConst_z = 0.6f;
 
-  _posCtrl.SetParameters(posControl_natFreq, posControl_damping, posControl_integral);
+  _posCtrl.SetParameters(posControl_natFreq, posControl_damping);
   _attCtr.SetParameters(attControl_timeConst_xy, attControl_timeConst_z);
 }
 
-void QuadcopterController::Run(float dt, Vec3d const curPos, Vec3d const curVel,
+void QuadcopterController::Run(Vec3d const curPos, Vec3d const curVel,
                                Rotationd const curAtt, Vec3d const desPos,
                                Vec3d const desVel, Vec3d const desAcc,
                                Vec3d &outCmdAngVel,
-                               double &outCmdThrust) {
+                               double &outCmdThrust) const {
   //Run the controller
-  Vec3f const cmdAcc = _posCtrl.GetDesAcceleration(dt, Vec3f(curPos), Vec3f(curVel),
+  Vec3f const cmdAcc = _posCtrl.GetDesAcceleration(Vec3f(curPos), Vec3f(curVel),
                                                    Vec3f(desPos), Vec3f(desVel),
                                                    Vec3f(desAcc));
 
