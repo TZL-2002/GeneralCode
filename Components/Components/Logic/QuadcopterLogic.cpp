@@ -142,6 +142,7 @@ void QuadcopterLogic::Run() {
 
   _shouldStartNewUWBConversation = false;
   //ugly HACK to get comms started
+  // TODO: How do we resolve this in a nicer way?  
   if(_cycleCounter==100){
     //force the first message
     _shouldStartNewUWBConversation = true;
