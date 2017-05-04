@@ -48,7 +48,7 @@ int main(int argc, char **argv) {
 
   double const mainLoopFrequency = 50;  //Hz
 
-  Vec3d desiredPosition(1, 0, 2.0);
+  Vec3d desiredPosition(0, 0, 1.0);
 
   cout << "Waiting for estimator initialization, id = [" << est->GetID()
        << "]...\n";

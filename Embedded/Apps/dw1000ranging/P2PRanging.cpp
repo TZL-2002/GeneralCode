@@ -121,8 +121,9 @@ P2PRanging::P2PRanging() {
   _haveNewResult = false;
   _rangingRept.range = 0;
   _rangingRept.responderId = 0;
+  _rangingRept.failure = false;
 
-  _newRangingRequestId = 0;
+  _newRangingRequestId = 0; //Zero is a magic ID: it means no one (i.e. don't start a new conversation)
 }
 
 int P2PRanging::Initialize(uint8_t deviceId, uint16_t networkId) {
@@ -342,6 +343,7 @@ void P2PRanging::printMessageStr(P2PRanging::MessageTypes msg) {
 
 void P2PRanging::runLoop() {
   if (_haveUnhandledSentMsg) {
+    //This means that the radio has successfully sent out a message
     _numMsgSent++;
     perf_begin(pc_time_loopTxSec);
     _haveUnhandledSentMsg = false;
@@ -392,6 +394,7 @@ void P2PRanging::runLoop() {
   }
 
   if (_haveUnhandledReceivedMsg) {
+    //This means that the radio has successfully received a message
     _numMsgReceived++;
     perf_begin(pc_time_loopRxSec);
     _haveUnhandledReceivedMsg = false;
@@ -506,6 +509,7 @@ void P2PRanging::runLoop() {
             avgDistanceCount = 0;
           }
         } else {
+          //mwm: do we ever execute this?
           transmitRangeFailed();
         }
 
@@ -530,6 +534,7 @@ void P2PRanging::runLoop() {
         //Register the result:
         _rangingRept.range = curRange_um * 1e-6f;
         _rangingRept.responderId = senderId;
+        _rangingRept.failure = false;
         _haveNewResult = true;
         //TODO: Implement target position & covariance!
 
@@ -559,13 +564,35 @@ void P2PRanging::runLoop() {
     return;
   }
 
-  if (DW1000Class::getCPUTimeMillis() - _lastActivityTime_ms
-      > RESET_PERIOD_MS) {
+  if(_expectedMsg == MSG_RANGING_INIT){
+    if (_newRangingRequestId) {
+      transmitRangingInit();
+    }
+    return;
+  }
+
+  //communication in progress, because we're expecting a message other than init
+  if ( (DW1000Class::getCPUTimeMillis() - _lastActivityTime_ms
+      > RESET_PERIOD_MS) || _protocolFailed) {
+    //timeout
+    //mean that comms failed!
+
+    //can ask whether it's a failure, or nothing is happening
+
+    /*if (ranging failed detection){
+      send out uorb message that says failure happened.
+    }*/
+
+    _rangingRept.failure = true;
+    _haveNewResult = true;
+    _rangingRept.range = 0;
+    _rangingRept.responderId = _commPartnerId;
+
     perf_count(pc_timeout);
     resetInactive();
     _numTimeouts++;
     if (_newRangingRequestId) {
-      transmitRangingInit();  //mwm todo: We should have a nicer way of deciding to initiate a conversation...
+      transmitRangingInit();
     }
     return;
   }

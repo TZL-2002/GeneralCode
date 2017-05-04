@@ -80,7 +80,7 @@ static int orb_sub_rangingReport = 0;
 static int orb_sub_radioReceived = 0;
 static int orb_sub_radioSendReady = 0;
 
-static volatile unsigned numCmdsSent = 0;
+static volatile unsigned numUWBCommsInits = 0;
 
 int logicThread(int argc, char *argv[]) {
   if (!orb_pub_actuatorCmds) {
@@ -249,10 +249,11 @@ int logicThread(int argc, char *argv[]) {
     orb_check(orb_sub_rangingReport, &updated);
     if (updated) {
       orb_copy(ORB_ID(ranging_report), orb_sub_rangingReport, &rangingReport);
-      logic.SetUWBMeasurement(rangingReport.range, rangingReport.responderId);
+      logic.SetUWBMeasurement(rangingReport.range, rangingReport.responderId, rangingReport.failure);
       if (verbose) {
-        printf("%d,%.4f, ", rangingReport.responderId,
-               double(rangingReport.range));
+        if(!rangingReport.failure){
+          printf("%d, %.4f, ", rangingReport.responderId, double(rangingReport.range));
+        }
       }
     }
 
@@ -286,10 +287,6 @@ int logicThread(int argc, char *argv[]) {
     bool orbErr = false;
     orbErr |= orb_publish(ORB_ID(actuator_direct), orb_pub_actuatorCmds,
                           &actuatorCmds);
-    numCmdsSent++;
-
-    orbErr |= orb_publish(ORB_ID(ranging_request), orb_pub_rangingRequest,
-                          &rangingRequest);
 
     // Telemetry
     updated = false;
@@ -314,6 +311,11 @@ int logicThread(int argc, char *argv[]) {
       memcpy(radio_send.data2, &dataPacket2,
              sizeof(TelemetryPacket::data_packet_t));
       orbErr |= orb_publish(ORB_ID(radio_send), orb_pub_radioSend, &radio_send);
+    }
+
+    if(logic.ShouldStartNewUWBConversation()){
+      numUWBCommsInits++;
+      orbErr |= orb_publish(ORB_ID(ranging_request), orb_pub_rangingRequest, &rangingRequest);
     }
 
     if (orbErr) {
@@ -425,7 +427,7 @@ int quad_main(int argc, char *argv[]) {
   if (!strcmp(argv[1], "status")) {
     if (thread_running) {
       printf("quad is running.\n");
-      printf("\tpublished %d cmds\n", numCmdsSent);
+      printf("\tpublished %d UWB comms inits\n", numUWBCommsInits);
       logic.PrintStatus();
     } else {
       printf("\tquad not started\n");

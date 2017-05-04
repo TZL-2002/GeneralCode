@@ -29,7 +29,11 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
 
   _radioMessage.isNew = false;
   _radioMessage.count = 0;
+  _uwbRangeMeas.count = 0;
   _uwbRangeMeas.isNew = false;
+  _uwbRangeMeas.range = 0;
+  _uwbRangeMeas.targetId = 0;
+  _shouldStartNewUWBConversation = false;
 
   _numRangingTargets = 0;
   _nextRangingTargetIdx = 0;
@@ -136,20 +140,35 @@ void QuadcopterLogic::Run() {
     _imuAccelerometer.isNew = false;
   }
 
+  _shouldStartNewUWBConversation = false;
+  //ugly HACK to get comms started
+  // TODO: How do we resolve this in a nicer way?  
+  if(_cycleCounter==100){
+    //force the first message
+    _shouldStartNewUWBConversation = true;
+  }
+
   if (_uwbRangeMeas.isNew) {
     _uwbRangeMeas.isNew = false;
-    _uwbRangeMeas.count++;
-    //@Saman: you could now pass this range to a localizer, or estimator, for example.
-
-    //set up next ranging:
-    _nextRangingTargetIdx = (_nextRangingTargetIdx + 1) % _numRangingTargets;
-
-    Vec3f targetPos;
-    //make sure we know where this anchor is located:
-    if (0 == GetRangingTargetPosition(_uwbRangeMeas.targetId, targetPos)) {
-      _kf.UpdateWithRangeMeasurement(targetPos, _uwbRangeMeas.range);
+    _shouldStartNewUWBConversation = true;
+    if(_uwbRangeMeas.failure){
+      //retry the same range.
+      //_nextRangingTargetIdx = _nextRangingTargetIdx;
     }
+    else{
+      //successful ranging
 
+      _uwbRangeMeas.count++;
+        
+      //set up next ranging:
+      _nextRangingTargetIdx = (_nextRangingTargetIdx + 1) % _numRangingTargets;
+
+      Vec3f targetPos;
+      //make sure we know where this anchor is located:
+      if (0 == GetRangingTargetPosition(_uwbRangeMeas.targetId, targetPos)) {
+        _kf.UpdateWithRangeMeasurement(targetPos, _uwbRangeMeas.range);
+      }
+    }
   }
 
   //////////////////////////////////////////////////////////
@@ -505,7 +524,7 @@ void QuadcopterLogic::GetTelemetryDataPackets(
 
 void QuadcopterLogic::PrintStatus() const  //for debugging purposes
 {
-   ("Quad logic debugging status, over %d cycles\n", _cycleCounter);
+  printf("Quad logic debugging status, over %d cycles\n", _cycleCounter);
   printf("\tState = ");
   switch (_state) {
     case FS_FULLY_AUTONOMOUS:
