@@ -159,10 +159,8 @@ void QuadcopterLogic::Run() {
       //successful ranging
 
       _uwbRangeMeas.count++;
-      //@Saman: you could now pass this range to a localizer, or estimator, for example.
-
+        
       //set up next ranging:
-
       _nextRangingTargetIdx = (_nextRangingTargetIdx + 1) % _numRangingTargets;
 
       Vec3f targetPos;
