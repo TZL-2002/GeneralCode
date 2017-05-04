@@ -12,7 +12,6 @@
 #include "cfradio.h"
 
 #include <ros/ros.h>
-
 #include "muellerlab_rostools/radio_command.h"
 #include "muellerlab_rostools/telemetry.h"
 
@@ -144,7 +143,6 @@ int handle_message(int status, crtp_message_t *msg) {
 
         latestTelemetry.telMsgOut.header.stamp = ros::Time::now();
         pubTelemetry.publish(latestTelemetry.telMsgOut);
-
       }
 
     } else if (data.type == TelemetryPacket::PACKET_TYPE_GENERIC_FLOAT) {
@@ -275,8 +273,9 @@ int main(int argc, char *argv[]) {
   }
 
   printf("Releasing...\n");
+
   cfradio_close(&radio);
 
-//	libusb_exit(ctx);
+//  libusb_exit(ctx);
   printf("Done!\n");
 }

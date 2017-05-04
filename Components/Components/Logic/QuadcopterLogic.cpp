@@ -162,9 +162,6 @@ void QuadcopterLogic::Run() {
 
       //set up next ranging:
 
-      //we are expecting a msg from _nextRangingTargetIdx
-      // we got something from _uwbRangeMeas.targetId
-
       _nextRangingTargetIdx = (_nextRangingTargetIdx + 1) % _numRangingTargets;
 
       Vec3f targetPos;

@@ -151,7 +151,7 @@ class QuadcopterLogic {
     _testMotorsThrustFrac = thrustFrac;
   }
 
-  int LogicRunNumber(){
+  int GetLogicRunNumber(){
     return _cycleCounter;
   }
 

@@ -461,7 +461,7 @@ void P2PRanging::runLoop() {
         if (_commPartnerId != senderId) {
           //Something's weird, this is not from the person we were talking to.
           _protocolFailed = true;
-          break;//?
+          break;
         }
         DW1000.getReceiveTimestamp(_timeRangingReply2Received);
         _expectedMsg = MSG_RANGING_INIT;
