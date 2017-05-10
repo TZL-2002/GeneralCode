@@ -45,15 +45,16 @@ class QuadcopterMixer {
     }
   }
 
-  void GetMotorForces(const float totF, const Vec3f t, float f[4]) {
+  void GetMotorForces(const float totF, const Vec3f t, float outF[4]) {
+    //outF is the output (similar to pass-bz-reference)
 
     //saturate the thrust, if needed
     float desF = totF>_maxThrust?_maxThrust:totF;
 
-    f[_motorID[0]] = (-t.x / _d - t.y / _d - t.z / _kt + desF) / 4.0f;
-    f[_motorID[1]] = (-t.x / _d + t.y / _d + t.z / _kt + desF) / 4.0f;
-    f[_motorID[2]] = (+t.x / _d + t.y / _d - t.z / _kt + desF) / 4.0f;
-    f[_motorID[3]] = (+t.x / _d - t.y / _d + t.z / _kt + desF) / 4.0f;
+    outF[_motorID[0]] = (-t.x / _d - t.y / _d - t.z / _kt + desF) / 4.0f;
+    outF[_motorID[1]] = (-t.x / _d + t.y / _d + t.z / _kt + desF) / 4.0f;
+    outF[_motorID[2]] = (+t.x / _d + t.y / _d - t.z / _kt + desF) / 4.0f;
+    outF[_motorID[3]] = (+t.x / _d - t.y / _d + t.z / _kt + desF) / 4.0f;
 
     //todo: smart saturation?
     return;

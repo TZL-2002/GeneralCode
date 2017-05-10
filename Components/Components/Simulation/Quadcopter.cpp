@@ -31,6 +31,16 @@ Quadcopter::Quadcopter(BaseTimer* const masterTimer, double mass,
   //  motorID_FrLe = 2;
   //  motorID_ReRi = 3;
 
+  /*
+   *       x
+   *       ^
+   *   2   |    0
+   *       |
+   * y<----+-----
+   *       |
+   *   1   |    3
+   */
+
   Vec3d const spinDir(0, 0, 1);
   //FrRi
   AddMotor(armLength / sqrt(2) * Vec3d(+1, -1, 0), +spinDir,
