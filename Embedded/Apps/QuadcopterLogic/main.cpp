@@ -62,6 +62,8 @@ static void usage() {
   printf("usage:\n");
   printf("Normal operation: quad {start|stop|status|test}\n");
   printf("To print ranging results, use `quad start v`\n");
+  printf("\tTest modes:\n");
+  printf("\t`quad test thrust 0.5` -> Test thrust = 0.5 weight\n");
   printf("\n");
   return;
 }

@@ -28,6 +28,8 @@
 #include <uORB/topics/actuator_direct.h>
 #include <uORB/topics/battery_status.h>
 
+#include <systemlib/param/param.h>
+
 #include "Common/Time/HardwareTimer.hpp"
 #include "Common/Time/Timer.hpp"
 
@@ -51,14 +53,73 @@ static HardwareTimer hwtimer;
 
 volatile float batt_v = 4.1;
 
+//Motor map constants:
+enum{
+  MOTOR_INVALID = 0,
+  MOTOR_TEST_CMD_FEEDTHROUGH = 1, //assume that the input is a PWM value
+  MOTOR_CF_STANDARD = 2, //standard crazyflie motors & props
+  MOTOR_BIGGER_PARROT_PROPS = 3, //bigger motors, parrot props
+  NUM_MOTOR_TYPES,
+};
+
+int currentMotorType = MOTOR_INVALID;
+
+float mapConst_k_1_0[NUM_MOTOR_TYPES];
+float mapConst_k_1_1[NUM_MOTOR_TYPES];
+float mapConst_k_2_0[NUM_MOTOR_TYPES];
+float mapConst_k_2_1[NUM_MOTOR_TYPES];
+float mapConst_k_3_0[NUM_MOTOR_TYPES];
+float mapConst_k_3_1[NUM_MOTOR_TYPES];
+
+void initConstants();
+
+void initConstants(){
+  //Populate the constants:
+  for(int i=0; i<NUM_MOTOR_TYPES; i++){
+    mapConst_k_1_0[i] = 0.0f;
+    mapConst_k_1_1[i] = 0.0f;
+    mapConst_k_2_0[i] = 0.0f;
+    mapConst_k_2_1[i] = 0.0f;
+    mapConst_k_3_0[i] = 0.0f;
+    mapConst_k_3_1[i] = 0.0f;
+  }
+
+  mapConst_k_1_0[MOTOR_TEST_CMD_FEEDTHROUGH] = 0.0f;
+  mapConst_k_1_1[MOTOR_TEST_CMD_FEEDTHROUGH] = 0.0f;
+  mapConst_k_2_0[MOTOR_TEST_CMD_FEEDTHROUGH] = 1.0f;
+  mapConst_k_2_1[MOTOR_TEST_CMD_FEEDTHROUGH] = 0.0f;
+  mapConst_k_3_0[MOTOR_TEST_CMD_FEEDTHROUGH] = 0.0f;
+  mapConst_k_3_1[MOTOR_TEST_CMD_FEEDTHROUGH] = 0.0f;
+
+  mapConst_k_1_0[MOTOR_CF_STANDARD] = -86.19993685f;
+  mapConst_k_1_1[MOTOR_CF_STANDARD] = 22.87189816f;
+  mapConst_k_2_0[MOTOR_CF_STANDARD] = 0.30208677f;
+  mapConst_k_2_1[MOTOR_CF_STANDARD] = -0.07345602f;
+  mapConst_k_3_0[MOTOR_CF_STANDARD] = -1.59346434e-05f;
+  mapConst_k_3_1[MOTOR_CF_STANDARD] = 1.53209239e-05f;
+
+  mapConst_k_1_0[MOTOR_BIGGER_PARROT_PROPS] = -379.31113434f;
+  mapConst_k_1_1[MOTOR_BIGGER_PARROT_PROPS] = 84.84738207f;
+  mapConst_k_2_0[MOTOR_BIGGER_PARROT_PROPS] = 0.65309704f;
+  mapConst_k_2_1[MOTOR_BIGGER_PARROT_PROPS] = -0.13852527;
+  mapConst_k_3_0[MOTOR_BIGGER_PARROT_PROPS] = -1.34462353e-04f;
+  mapConst_k_3_1[MOTOR_BIGGER_PARROT_PROPS] = 3.57662798e-05f;
+}
+
+
 static void usage() {
   printf("usage:\n");
-  printf("Normal operation: cf_motors {start|stop|status}\n");
+  printf("Normal operation: cf_motors {start|stop|status|setMotorType}\n");
   printf(
       "\tTest operation (replace <Ni> with desired speed for the four motors [rad/s]: cf_motors test N1 N2 N3 N4\n");
   printf(
       "\t\tif you provide only one, all motors spin at same speed: cf_motors test N\n");
   printf("\n");
+  printf("Set the motor type by calling `cf_motors setMotorType X`, with X an integer:\n");
+  printf("\t%d->MOTOR_INVALID\n",int(MOTOR_INVALID));
+  printf("\t%d->MOTOR_TEST_CMD_FEEDTHROUGH\n",int(MOTOR_TEST_CMD_FEEDTHROUGH));
+  printf("\t%d->MOTOR_CF_STANDARD\n",int(MOTOR_CF_STANDARD));
+  printf("\t%d->MOTOR_BIGGER_PARROT_PROPS\n",int(MOTOR_BIGGER_PARROT_PROPS));
   return;
 }
 
@@ -72,9 +133,9 @@ int pwm_value_from_speed(const float speed, float battV) {
     battV = MAX_BATT_V;
   }
 
-  float const k_1 = -86.19993685f     +   22.87189816f*battV;
-  float const k_2 =   0.30208677f     -   0.07345602f*battV;
-  float const k_3 =  -1.59346434e-05f +   1.53209239e-05f*battV;
+  float const k_1 = mapConst_k_1_0[currentMotorType] + mapConst_k_1_1[currentMotorType]*battV;
+  float const k_2 = mapConst_k_2_0[currentMotorType] + mapConst_k_2_1[currentMotorType]*battV;
+  float const k_3 = mapConst_k_3_0[currentMotorType] + mapConst_k_3_1[currentMotorType]*battV;
 
   int outpwm = int(k_1 + (k_2 + k_3*speed)*speed);
 
@@ -90,6 +151,7 @@ int pwm_value_from_speed(const float speed, float battV) {
 }
 
 int testMotors(float desiredSpeed[4]) {
+  initConstants();
   orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
   printf("orb_sub_battery  = %d\n", orb_sub_battery);
 
@@ -162,6 +224,7 @@ int testMotors(float desiredSpeed[4]) {
 }
 
 int cf_motors_thread(int argc, char *argv[]) {
+  initConstants();
   orb_sub_actuator_direct = orb_subscribe(ORB_ID(actuator_direct));
   orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
 
@@ -273,6 +336,7 @@ int cf_motors_thread(int argc, char *argv[]) {
 }
 
 int cf_motors_main(int argc, char *argv[]) {
+  initConstants();
 
   if (argc < 1) {
     usage();
@@ -306,10 +370,39 @@ int cf_motors_main(int argc, char *argv[]) {
     return 0;
   }
 
+  if (!strcmp(argv[1], "setMotorType")) {
+    if (thread_running) {
+      printf("Thread already running\n");
+      return 0;
+    }
+
+    if(argc<3){
+      printf("Too few arguments\n");
+      return 0;
+    }
+
+    int motorTypeIn = atoi(argv[2]);
+
+    if (param_set(param_find("MOTOR_TYPE"), &motorTypeIn)) {
+      printf("Failed to set <MOTOR_TYPE>\n");
+    }
+    else{
+      printf("Param set: MOTOR_TYPE to %d\n",motorTypeIn);
+      printf("Now you *MUST* run `param save` to store the params\n");
+    }
+
+    return 0;
+  }
+
   if (!strcmp(argv[1], "start")) {
     if (thread_running) {
       printf("Thread already running\n");
       return 0;
+    }
+
+    if (0 != param_get(param_find("MOTOR_TYPE"), &currentMotorType)) {
+      printf("Failed to get param <MOTOR_TYPE>\n");
+      currentMotorType = 0;
     }
 
     usleep(100000);
@@ -354,6 +447,7 @@ int cf_motors_main(int argc, char *argv[]) {
     } else {
       printf("\tmotors not started\n");
     }
+    printf("\tCurrent motor type = %d\n", currentMotorType);
     printf("\tVoltage = %.3fV\n", double(batt_v));
     return 0;
   }
