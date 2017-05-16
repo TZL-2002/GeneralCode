@@ -195,7 +195,8 @@ class QuadcopterLogic {
   Vec3f _desPos;
   float _desYawAngle;
 
-  float _desMotorSpeeds[4];
+  float _desMotorSpeeds[4];//[rad/s]
+  float _desMotorForcesForTelemetry[4];//[N]
   float _mass;  //[kg]
 
   struct {
@@ -249,7 +250,7 @@ class QuadcopterLogic {
   enum {
     NUM_DEBUG_VARS = 6,
   };
-  float _debug[NUM_DEBUG_VARS];
+  float _debug[NUM_DEBUG_VARS];//first three are sent over telemetry
 
   int _firstPanicReason;
 

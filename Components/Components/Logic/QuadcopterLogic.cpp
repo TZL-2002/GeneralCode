@@ -11,6 +11,7 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
       _timeSinceLastRadioMessage(timer) {
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = 0;
+    _desMotorForcesForTelemetry[i] = 0;
   }
   _state = FS_UNINITIALIZED;
   _mass = 0;
@@ -281,15 +282,15 @@ void QuadcopterLogic::Run() {
 
   //If we're running a motor test:
   if (_testMotorsOn) {
-    float desMotorForces[4];
     Vec3f const desTorque2 = _angVelCtrl.GetDesiredTorques(Vec3f(0, 0, 0),
                                                            estAngVel);
     _mixer.GetMotorForces(_testMotorsThrustFrac * 9.81f * _mass, desTorque2,
-                          desMotorForces);
+                          _desMotorForcesForTelemetry);
 
     //convert forces to speeds
     for (int i = 0; i < 4; i++) {
-      _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(desMotorForces[i]);
+      _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(
+          _desMotorForcesForTelemetry[i]);
     }
     return;
   }
@@ -375,11 +376,12 @@ void QuadcopterLogic::RunControllerFullyAutonomous(
   Vec3f const desAngVel = _attCtr.GetDesiredAngularVelocity(desAtt, estAtt);
   Vec3f const desTorque = _angVelCtrl.GetDesiredTorques(desAngVel, estAngVel);
 
-  float desMotorForces[4];
-  _mixer.GetMotorForces(totalNormThrust * _mass, desTorque, desMotorForces);
+  _mixer.GetMotorForces(totalNormThrust * _mass, desTorque,
+                        _desMotorForcesForTelemetry);
   //convert forces to speeds
   for (int i = 0; i < 4; i++) {
-    _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(desMotorForces[i]);
+    _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(
+        _desMotorForcesForTelemetry[i]);
   }
 
   return;
@@ -395,6 +397,10 @@ void QuadcopterLogic::RunControllerExternalAcceleration(
                              _radioMessage.msg.floats[1],
                              _radioMessage.msg.floats[2]);
   float const desYawRate = _radioMessage.msg.floats[3];
+
+  for (int i = 0; i < 3; i++) {
+    _debug[i] = desAcc[i];
+  }
 
   //Magic number!
   if (desAcc.z < -9.81f / 2) {
@@ -445,15 +451,12 @@ void QuadcopterLogic::RunControllerExternalAcceleration(
 
   Vec3f const desTorque = _angVelCtrl.GetDesiredTorques(desAngVel, estAngVel);
 
-  float desMotorForces[4];
-  _mixer.GetMotorForces(totalNormThrust * _mass, desTorque, desMotorForces);
+  _mixer.GetMotorForces(totalNormThrust * _mass, desTorque,
+                        _desMotorForcesForTelemetry);
   //convert forces to speeds
   for (int i = 0; i < 4; i++) {
-    _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(desMotorForces[i]);
-  }
-
-  for (int i = 0; i < 3; i++) {
-    _debug[i] = desProperAcc[i];
+    _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(
+        _desMotorForcesForTelemetry[i]);
   }
 
   return;
@@ -472,11 +475,12 @@ void QuadcopterLogic::RunControllerExternalRatesControl(
 
   Vec3f const desTorque = _angVelCtrl.GetDesiredTorques(desAngVel, estAngVel);
 
-  float desMotorForces[4];
-  _mixer.GetMotorForces(totalNormThrust * _mass, desTorque, desMotorForces);
+  _mixer.GetMotorForces(totalNormThrust * _mass, desTorque,
+                        _desMotorForcesForTelemetry);
   //convert forces to speeds
   for (int i = 0; i < 4; i++) {
-    _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(desMotorForces[i]);
+    _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(
+        _desMotorForcesForTelemetry[i]);
   }
 
   return;
@@ -511,6 +515,16 @@ void QuadcopterLogic::GetTelemetryDataPackets(
   telemetryPacket.gyro[0] = _imuRateGyro.meas.x - _gyroCalibrationBias.x;
   telemetryPacket.gyro[1] = _imuRateGyro.meas.y - _gyroCalibrationBias.y;
   telemetryPacket.gyro[2] = _imuRateGyro.meas.z - _gyroCalibrationBias.z;
+
+  for (int i = 0; i < 4; i++) {
+    telemetryPacket.motorForces[i] = _desMotorForcesForTelemetry[i];
+  }
+
+  for (int i = 0; i < 3; i++) {
+    telemetryPacket.debugVals[i] = _debug[i];
+  }
+
+  telemetryPacket.battVoltage = _battMeas.voltage;
 
   EncodeTelemetryPacket(telemetryPacket, dataPacket1);
 

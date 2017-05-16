@@ -73,6 +73,10 @@ enum TelemetryRanges{
   TEL_RANGE_ACC_MIN = -TEL_RANGE_ACC_MAX  ,
   TEL_RANGE_GYRO_MAX = 35,
   TEL_RANGE_GYRO_MIN = -TEL_RANGE_GYRO_MAX  ,
+  TEL_RANGE_FORCE_MAX = 1,
+  TEL_RANGE_FORCE_MIN = 0,
+  TEL_RANGE_BATTVOLTAGE_MAX = 15,
+  TEL_RANGE_BATTVOLTAGE_MIN = 0,
   TEL_RANGE_POS_MAX = 30,
   TEL_RANGE_POS_MIN = -TEL_RANGE_POS_MAX  ,
   TEL_RANGE_VEL_MAX = 30,
@@ -90,6 +94,9 @@ struct TelemetryPacket {
   /* seqNum = 0 -> packet includes accel, gyro */
   float accel[3];
   float gyro[3];
+  float motorForces[4];
+  float battVoltage;
+  float debugVals[3];
   /* seqNum = 1 -> packet includes position, attitude, velocity, panicReason */
   float position[3];
   float attitude[3];
@@ -106,6 +113,13 @@ inline void EncodeTelemetryPacket(TelemetryPacket &src, data_packet_t &out) {
     for (int i = 0; i < 3; i++) {
       out.data[i+0] = EncodeOnesRange(MapToOnesRange(src.accel[i], TEL_RANGE_ACC_MIN, TEL_RANGE_ACC_MAX));
       out.data[i+3] = EncodeOnesRange(MapToOnesRange(src.gyro[i], TEL_RANGE_GYRO_MIN, TEL_RANGE_GYRO_MAX));
+    }
+    for (int i = 0; i < 4; i++) {
+      out.data[i+6] = EncodeOnesRange(MapToOnesRange(src.motorForces[i], TEL_RANGE_FORCE_MIN, TEL_RANGE_FORCE_MAX));
+    }
+    out.data[10] = EncodeOnesRange(MapToOnesRange(src.battVoltage, TEL_RANGE_BATTVOLTAGE_MIN, TEL_RANGE_BATTVOLTAGE_MAX));
+    for (int i = 0; i < 3; i++) {
+      out.data[11+i] = EncodeOnesRange(MapToOnesRange(src.debugVals[i], TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX));
     }
   } else if (out.type == PACKET_TYPE_QUAD_TELEMETRY_PT2) {
     for (int i = 0; i < 3; i++) {
@@ -126,6 +140,13 @@ inline void DecodeTelemetryPacket(data_packet_t &out, TelemetryPacket &src) {
     for (int i = 0; i < 3; i++) {
       src.accel[i] = MapToAB(DecodeOnesRange(out.data[i+0]), TEL_RANGE_ACC_MIN, TEL_RANGE_ACC_MAX);
       src.gyro[i] = MapToAB(DecodeOnesRange(out.data[i+3]), TEL_RANGE_GYRO_MIN, TEL_RANGE_GYRO_MAX);
+    }
+    for (int i = 0; i < 4; i++) {
+      src.motorForces[i] = MapToAB(DecodeOnesRange(out.data[i+6]), TEL_RANGE_FORCE_MIN, TEL_RANGE_FORCE_MAX);
+    }
+    src.battVoltage = MapToAB(DecodeOnesRange(out.data[10]), TEL_RANGE_BATTVOLTAGE_MIN, TEL_RANGE_BATTVOLTAGE_MAX);
+    for (int i = 0; i < 3; i++) {
+      src.debugVals[i] = MapToAB(DecodeOnesRange(out.data[i+11]), TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX);
     }
   } else if (src.type == PACKET_TYPE_QUAD_TELEMETRY_PT2) {
     for (int i = 0; i < 3; i++) {
