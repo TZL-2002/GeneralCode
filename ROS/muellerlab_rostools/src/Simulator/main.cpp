@@ -87,6 +87,7 @@ int main(int argc, char **argv) {
   double propTorqueFromSpeedSqr = propThrustFromSpeedSqr * 0.005964552;
   double motorTimeConst = 0.004;  //totally made up.
   double motorInertia = 4.2e-8;
+  Vec3d centreOfMassOffset(0, 0, 0);  //[m]
 
   uint8_t quadId = 1;  //for the UWB network
 
@@ -101,9 +102,10 @@ int main(int argc, char **argv) {
   shared_ptr<Simulation::Quadcopter> quad;
   quad.reset(
       new Simulation::Quadcopter(&simTimer, mass, inertiaMatrix, armLength,
-                                 motorMinSpeed, motorMaxSpeed,
-                                 propThrustFromSpeedSqr, propTorqueFromSpeedSqr,
-                                 motorTimeConst, motorInertia, quadId));
+                                 centreOfMassOffset, motorMinSpeed,
+                                 motorMaxSpeed, propThrustFromSpeedSqr,
+                                 propTorqueFromSpeedSqr, motorTimeConst,
+                                 motorInertia, quadId));
 
   //The communication transport delay:
   double const timeDelayOffboardControlLoop = 0.10;  //[s] TODO: we should measure this!
@@ -257,10 +259,9 @@ int main(int argc, char **argv) {
         telMsgOut.rateGyro[i] = dataPacket1.gyro[i];
       }
 
-      Vec3f attYPR =
-          Rotationf::FromVectorPartOfQuaternion(
-              Vec3f(dataPacket2.attitude[0], dataPacket2.attitude[1], dataPacket2.attitude[2]))
-              .ToEulerYPR();
+      Vec3f attYPR = Rotationf::FromVectorPartOfQuaternion(
+          Vec3f(dataPacket2.attitude[0], dataPacket2.attitude[1],
+                dataPacket2.attitude[2])).ToEulerYPR();
       for (int i = 0; i < 3; i++) {
         telMsgOut.position[i] = dataPacket2.position[i];
         telMsgOut.velocity[i] = dataPacket2.velocity[i];

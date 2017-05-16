@@ -4,8 +4,9 @@ using namespace Simulation;
 
 Quadcopter::Quadcopter(BaseTimer* const masterTimer, double mass,
                        Eigen::Matrix<double, 3, 3> inertiaMatrix,
-                       double armLength, double motorMinSpeed,
-                       double motorMaxSpeed, double propThrustFromSpeedSqr,
+                       double armLength, Vec3d centreOfMassError,
+                       double motorMinSpeed, double motorMaxSpeed,
+                       double propThrustFromSpeedSqr,
                        double propTorqueFromSpeedSqr, double motorTimeConst,
                        double motorInertia, uint8_t id)
     : SimulationObject(masterTimer),
@@ -43,22 +44,22 @@ Quadcopter::Quadcopter(BaseTimer* const masterTimer, double mass,
 
   Vec3d const spinDir(0, 0, 1);
   //FrRi
-  AddMotor(armLength / sqrt(2) * Vec3d(+1, -1, 0), +spinDir,
+  AddMotor(armLength / sqrt(2) * Vec3d(+1, -1, 0) + centreOfMassError, +spinDir,
            Motor::PROP_CLOCKWISE, motorMinSpeed, motorMaxSpeed,
            propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
            motorInertia);
   //ReLe
-  AddMotor(armLength / sqrt(2) * Vec3d(-1, +1, 0), +spinDir,
+  AddMotor(armLength / sqrt(2) * Vec3d(-1, +1, 0) + centreOfMassError, +spinDir,
            Motor::PROP_CLOCKWISE, motorMinSpeed, motorMaxSpeed,
            propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
            motorInertia);
   //FrLe
-  AddMotor(armLength / sqrt(2) * Vec3d(+1, +1, 0), -spinDir,
+  AddMotor(armLength / sqrt(2) * Vec3d(+1, +1, 0) + centreOfMassError, -spinDir,
            Motor::PROP_COUNTERCLOCKWISE, motorMinSpeed, motorMaxSpeed,
            propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
            motorInertia);
   //ReRi
-  AddMotor(armLength / sqrt(2) * Vec3d(-1, -1, 0), -spinDir,
+  AddMotor(armLength / sqrt(2) * Vec3d(-1, -1, 0) + centreOfMassError, -spinDir,
            Motor::PROP_COUNTERCLOCKWISE, motorMinSpeed, motorMaxSpeed,
            propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
            motorInertia);
@@ -131,11 +132,11 @@ void Quadcopter::Run() {
   Vec3d newangVel = angVel + angAcceleration * dt;
   //Test for ground contact:
 
-  if((newpos.z <= 0) and (newvel.z < 0)){
+  if ((newpos.z <= 0) and (newvel.z < 0)) {
     newpos.z = 0;
     newvel.z = 0;
     acc.z = 0;
-    newangVel = Vec3d(0,0,0);
+    newangVel = Vec3d(0, 0, 0);
   }
 
   _pos = newpos;

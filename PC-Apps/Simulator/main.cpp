@@ -65,17 +65,19 @@ int main(void) {
   ManualTimer simTimer;
 
   //Create the quadcopter:
-  double const mass = 0.032;  //[kg]
-  double const inertia_xx = 2.94e-5;  //16e-6;  //[kg.m*2]
+  double const mass = 0.038;  //[kg]
+  double const inertia_xx = 16e-6;  //[kg.m*2]
   double const inertia_yy = inertia_xx;  //[kg.m*2]
-  double const inertia_zz = 5.88e-5;  //29e-6;  //[kg.m*2]
+  double const inertia_zz = 29e-6;  //[kg.m*2]
   double armLength = 46e-3;  //[m]
   double motorMinSpeed = 0;  //rad/s
   double motorMaxSpeed = 2700;  //rad/s
   double propThrustFromSpeedSqr = (3.58e-8);  //N/(rad/s)**2
   double propTorqueFromSpeedSqr = propThrustFromSpeedSqr * 0.005964552;
-  double motorTimeConst = 0.0040;  //totally made up.
+  double motorTimeConst = 0.040;  //totally made up.
   double motorInertia = 4.2e-8;
+
+  Vec3d centreOfMassError = Vec3d(1e-3, 0, 0);
 
   uint8_t vehicleId = 1;  //For UWB network, commands, etc.
 
@@ -96,9 +98,10 @@ int main(void) {
   std::shared_ptr<Simulation::Quadcopter> quad;
   quad.reset(
       new Simulation::Quadcopter(&simTimer, mass, inertiaMatrix, armLength,
-                                 motorMinSpeed, motorMaxSpeed,
-                                 propThrustFromSpeedSqr, propTorqueFromSpeedSqr,
-                                 motorTimeConst, motorInertia, vehicleId));
+                                 centreOfMassError, motorMinSpeed,
+                                 motorMaxSpeed, propThrustFromSpeedSqr,
+                                 propTorqueFromSpeedSqr, motorTimeConst,
+                                 motorInertia, vehicleId));
 
   //Create other UWB objects:
   double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.
@@ -131,13 +134,13 @@ int main(void) {
   quad->AddUWBRadioTarget(r4->GetId(), r4->GetPosition());
 
   //Offboard estimation / control code:
-  shared_ptr<MocapStateEstimator> est;
+  shared_ptr < MocapStateEstimator > est;
   est.reset(new MocapStateEstimator(&simTimer, vehicleId));
   QuadcopterController ctrl;
 
   bool useMocapEstimator = true;
   //create an initial error:
-  Vec3d const initErrPos = Vec3d(1, 0, 0);
+  Vec3d const initErrPos = Vec3d(0, 0, 0);
   Rotationd const initErrAtt = Rotationd::FromEulerYPR(0 * M_PI / 180.0,
                                                        0 * M_PI / 180.0, 0);
 

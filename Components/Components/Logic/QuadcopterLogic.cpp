@@ -63,17 +63,18 @@ void QuadcopterLogic::Initialise() {
   const float posControl_natFreq = 2.0f;
   const float posControl_damping = 0.7f;
 
-  const float angVelControl_timeConst_xy = 0.120f;  //60ms,80ms -> oscillates & unstable; 120ms -> oscillates, but stable; 150ms works well
-  const float angVelControl_timeConst_z = 0.300f;  //TODO??
+  const float angVelControl_timeConst_xy = 0.070f;  //60ms,80ms -> oscillates & unstable; 120ms -> oscillates, but stable; 150ms works well
+  const float angVelControl_timeConst_z = 0.400f;  //TODO??
 
-  const float attControl_timeConst_xy = 0.300f;
+  //factor two corresponds to a damping ratio of 0.7 for second order system (nat freq = 1/sqrt(tau_1*tau_2))
+  const float attControl_timeConst_xy = 2 * angVelControl_timeConst_xy;
   const float attControl_timeConst_z = 2 * angVelControl_timeConst_z;
 
   //physical constants:
 //  _mass = 0.032f;  //CF
   _mass = 0.038f;  //CF + markers
-  const float angVelControl_inertia_xx = 29e-6f;  //CF
-  const float angVelControl_inertia_zz = 58e-6f;  //CF
+  const float angVelControl_inertia_xx = 16e-6f;  //CF
+  const float angVelControl_inertia_zz = 29e-6f;  //CF
 
   const float quadArmLength = 46e-3f;  //CF [m]
   const float propellerThrustFromSpeedSqr = float(3.58e-8f);  //6.8181e-8f;  //[N/(rad/s)**2]
@@ -143,7 +144,7 @@ void QuadcopterLogic::Run() {
   _shouldStartNewUWBConversation = false;
   //ugly HACK to get comms started
   // TODO: How do we resolve this in a nicer way?  
-  if(_cycleCounter==100){
+  if (_cycleCounter == 100) {
     //force the first message
     _shouldStartNewUWBConversation = true;
   }
@@ -151,15 +152,14 @@ void QuadcopterLogic::Run() {
   if (_uwbRangeMeas.isNew) {
     _uwbRangeMeas.isNew = false;
     _shouldStartNewUWBConversation = true;
-    if(_uwbRangeMeas.failure){
+    if (_uwbRangeMeas.failure) {
       //retry the same range.
       //_nextRangingTargetIdx = _nextRangingTargetIdx;
-    }
-    else{
+    } else {
       //successful ranging
 
       _uwbRangeMeas.count++;
-        
+
       //set up next ranging:
       _nextRangingTargetIdx = (_nextRangingTargetIdx + 1) % _numRangingTargets;
 
@@ -563,8 +563,10 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
          double(_imuRateGyro.meas.y), double(_imuRateGyro.meas.z));
   printf("\tRate gyro (corr):\n");
   printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)rad/s\n",
-         _imuRateGyro.count, double(_imuRateGyro.meas.x-_gyroCalibrationBias.x),
-         double(_imuRateGyro.meas.y-_gyroCalibrationBias.y), double(_imuRateGyro.meas.z-_gyroCalibrationBias.z));
+         _imuRateGyro.count,
+         double(_imuRateGyro.meas.x - _gyroCalibrationBias.x),
+         double(_imuRateGyro.meas.y - _gyroCalibrationBias.y),
+         double(_imuRateGyro.meas.z - _gyroCalibrationBias.z));
   printf("\tUWB ranges:\n");
   printf("\t\tnum meas = %d, last id = %d, range = %.3fm\n",
          _uwbRangeMeas.count, _uwbRangeMeas.targetId,

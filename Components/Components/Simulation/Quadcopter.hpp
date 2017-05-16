@@ -26,9 +26,10 @@ class Quadcopter : public SimulationObject {
 
   Quadcopter(BaseTimer* const masterTimer, double mass,
              Eigen::Matrix<double, 3, 3> inertiaMatrix, double armLength,
-             double motorMinSpeed, double motorMaxSpeed,
-             double propThrustFromSpeedSqr, double propTorqueFromSpeedSqr,
-             double motorTimeConst, double motorInertia, uint8_t id);
+             Vec3d centreOfMassError, double motorMinSpeed,
+             double motorMaxSpeed, double propThrustFromSpeedSqr,
+             double propTorqueFromSpeedSqr, double motorTimeConst,
+             double motorInertia, uint8_t id);
 
   virtual ~Quadcopter() {
   }
