@@ -52,13 +52,14 @@ static int orb_sub_battery = 0;
 static HardwareTimer hwtimer;
 
 volatile float batt_v = 4.1;
+float const battFiltConst = 0.01;
 
 //Motor map constants:
-enum{
+enum {
   MOTOR_INVALID = 0,
-  MOTOR_TEST_CMD_FEEDTHROUGH = 1, //assume that the input is a PWM value
-  MOTOR_CF_STANDARD = 2, //standard crazyflie motors & props
-  MOTOR_BIGGER_PARROT_PROPS = 3, //bigger motors, parrot props
+  MOTOR_TEST_CMD_FEEDTHROUGH = 1,  //assume that the input is a PWM value
+  MOTOR_CF_STANDARD = 2,  //standard crazyflie motors & props
+  MOTOR_BIGGER_PARROT_PROPS = 3,  //bigger motors, parrot props
   NUM_MOTOR_TYPES,
 };
 
@@ -73,9 +74,9 @@ float mapConst_k_3_1[NUM_MOTOR_TYPES];
 
 void initConstants();
 
-void initConstants(){
+void initConstants() {
   //Populate the constants:
-  for(int i=0; i<NUM_MOTOR_TYPES; i++){
+  for (int i = 0; i < NUM_MOTOR_TYPES; i++) {
     mapConst_k_1_0[i] = 0.0f;
     mapConst_k_1_1[i] = 0.0f;
     mapConst_k_2_0[i] = 0.0f;
@@ -106,7 +107,6 @@ void initConstants(){
   mapConst_k_3_1[MOTOR_BIGGER_PARROT_PROPS] = 3.57662798e-05f;
 }
 
-
 static void usage() {
   printf("usage:\n");
   printf("Normal operation: cf_motors {start|stop|status|setMotorType}\n");
@@ -115,11 +115,12 @@ static void usage() {
   printf(
       "\t\tif you provide only one, all motors spin at same speed: cf_motors test N\n");
   printf("\n");
-  printf("Set the motor type by calling `cf_motors setMotorType X`, with X an integer:\n");
-  printf("\t%d->MOTOR_INVALID\n",int(MOTOR_INVALID));
-  printf("\t%d->MOTOR_TEST_CMD_FEEDTHROUGH\n",int(MOTOR_TEST_CMD_FEEDTHROUGH));
-  printf("\t%d->MOTOR_CF_STANDARD\n",int(MOTOR_CF_STANDARD));
-  printf("\t%d->MOTOR_BIGGER_PARROT_PROPS\n",int(MOTOR_BIGGER_PARROT_PROPS));
+  printf(
+      "Set the motor type by calling `cf_motors setMotorType X`, with X an integer:\n");
+  printf("\t%d->MOTOR_INVALID\n", int(MOTOR_INVALID));
+  printf("\t%d->MOTOR_TEST_CMD_FEEDTHROUGH\n", int(MOTOR_TEST_CMD_FEEDTHROUGH));
+  printf("\t%d->MOTOR_CF_STANDARD\n", int(MOTOR_CF_STANDARD));
+  printf("\t%d->MOTOR_BIGGER_PARROT_PROPS\n", int(MOTOR_BIGGER_PARROT_PROPS));
   return;
 }
 
@@ -127,17 +128,20 @@ int pwm_value_from_speed(const float speed, float battV) {
   float const MIN_BATT_V = 3.1f;
   float const MAX_BATT_V = 4.1f;
 
-  if(battV<MIN_BATT_V){
+  if (battV < MIN_BATT_V) {
     battV = MIN_BATT_V;
-  }else if (battV>MAX_BATT_V){
+  } else if (battV > MAX_BATT_V) {
     battV = MAX_BATT_V;
   }
 
-  float const k_1 = mapConst_k_1_0[currentMotorType] + mapConst_k_1_1[currentMotorType]*battV;
-  float const k_2 = mapConst_k_2_0[currentMotorType] + mapConst_k_2_1[currentMotorType]*battV;
-  float const k_3 = mapConst_k_3_0[currentMotorType] + mapConst_k_3_1[currentMotorType]*battV;
+  float const k_1 = mapConst_k_1_0[currentMotorType]
+      + mapConst_k_1_1[currentMotorType] * battV;
+  float const k_2 = mapConst_k_2_0[currentMotorType]
+      + mapConst_k_2_1[currentMotorType] * battV;
+  float const k_3 = mapConst_k_3_0[currentMotorType]
+      + mapConst_k_3_1[currentMotorType] * battV;
 
-  int outpwm = int(k_1 + (k_2 + k_3*speed)*speed);
+  int outpwm = int(k_1 + (k_2 + k_3 * speed) * speed);
 
   int const MIN_PWM = 0;
   int const MAX_PWM = 210;
@@ -186,7 +190,8 @@ int testMotors(float desiredSpeed[4]) {
       numBattMeas++;
       orb_copy(ORB_ID(battery_status), orb_sub_battery, &batt);
       //update battery voltage estimate:
-      batt_v = batt.voltage_filtered_v;
+      batt_v = (1 - battFiltConst) * batt_v
+          + battFiltConst * batt.voltage_v;
     }
 
     if (t.GetMicroSeconds() > nextPrintTime) {
@@ -285,7 +290,8 @@ int cf_motors_thread(int argc, char *argv[]) {
         /* obtained data for the battery*/
         orb_copy(ORB_ID(battery_status), orb_sub_battery, &batt);
         //update battery voltage estimate:
-        batt_v = batt.voltage_filtered_v;
+        batt_v = (1 - battFiltConst) * batt_v
+            + battFiltConst * batt.voltage_v;
       }
 
       numCmdsReceived++;
@@ -376,7 +382,7 @@ int cf_motors_main(int argc, char *argv[]) {
       return 0;
     }
 
-    if(argc<3){
+    if (argc < 3) {
       printf("Too few arguments\n");
       return 0;
     }
@@ -385,9 +391,8 @@ int cf_motors_main(int argc, char *argv[]) {
 
     if (param_set(param_find("MOTOR_TYPE"), &motorTypeIn)) {
       printf("Failed to set <MOTOR_TYPE>\n");
-    }
-    else{
-      printf("Param set: MOTOR_TYPE to %d\n",motorTypeIn);
+    } else {
+      printf("Param set: MOTOR_TYPE to %d\n", motorTypeIn);
       printf("Now you *MUST* run `param save` to store the params\n");
     }
 
