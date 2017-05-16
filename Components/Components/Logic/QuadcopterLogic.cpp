@@ -63,23 +63,40 @@ void QuadcopterLogic::Initialise() {
   const float posControl_natFreq = 2.0f;
   const float posControl_damping = 0.7f;
 
-  const float angVelControl_timeConst_xy = 0.070f;  //60ms,80ms -> oscillates & unstable; 120ms -> oscillates, but stable; 150ms works well
-  const float angVelControl_timeConst_z = 0.400f;  //TODO??
+  const float angVelControl_timeConst_xy = 0.04f;
+  const float attControl_timeConst_xy = 0.40f;
 
-  //factor two corresponds to a damping ratio of 0.7 for second order system (nat freq = 1/sqrt(tau_1*tau_2))
-  const float attControl_timeConst_xy = 2 * angVelControl_timeConst_xy;
-  const float attControl_timeConst_z = 2 * angVelControl_timeConst_z;
+  const float angVelControl_timeConst_z = 0.5f;
+  const float attControl_timeConst_z = 1.0f;
 
   //physical constants:
-//  _mass = 0.032f;  //CF
-  _mass = 0.038f;  //CF + markers
-  const float angVelControl_inertia_xx = 16e-6f;  //CF
-  const float angVelControl_inertia_zz = 29e-6f;  //CF
+  float angVelControl_inertia_xx;
+  float angVelControl_inertia_zz;
+  float quadArmLength;
+  float propellerThrustFromSpeedSqr;
+  float propellerTorqueFromThrust;
+  int prop0SpinDir = 1;  //prop zero spins upwards
+  if (false) {
+    //regular CF, with normal motors and 250mAh battery
+    _mass = 0.038f;  //CF + markers
+    angVelControl_inertia_xx = 16e-6f;  //CF
+    angVelControl_inertia_zz = 29e-6f;  //CF
 
-  const float quadArmLength = 46e-3f;  //CF [m]
-  const float propellerThrustFromSpeedSqr = float(3.58e-8f);  //6.8181e-8f;  //[N/(rad/s)**2]
-  const float propellerTorqueFromThrust = 0.006;  //0.005964f;  //[N.m/N]
-  const int prop0SpinDir = 1;  //prop zero spins upwards
+    quadArmLength = 46e-3f;  //CF [m]
+    propellerThrustFromSpeedSqr = float(3.58e-8f);  //Standard CF motors and props
+    propellerTorqueFromThrust = 0.006;  //0.005964f;  //[N.m/N]
+    prop0SpinDir = 1;  //prop zero spins upwards
+  } else {
+    //Bigger motors + parrot props, 380mAh battery
+    _mass = 0.038f;  //CF + markers
+    angVelControl_inertia_xx = 29e-6f;  //CF
+    angVelControl_inertia_zz = 58e-6f;  //CF
+
+    quadArmLength = 48e-3f;  //CF [m]
+    propellerThrustFromSpeedSqr = float(4.14e-8f);  //Bigger motors and parrot props
+    propellerTorqueFromThrust = 0.006;  //0.005964f;  //[N.m/N]
+    prop0SpinDir = 1;  //prop zero spins upwards
+  }
 
   const float maxThrustValue = 1.5f * _mass * 9.81f;
 
@@ -425,7 +442,7 @@ void QuadcopterLogic::RunControllerExternalAcceleration(
   desAtt = Rotationf::FromRotationVector(Vec3f(0, 0, _desYawAngle)) * desAtt;
 
   Vec3f desAngVel = _attCtr.GetDesiredAngularVelocity(desAtt, estAtt);
-  //TODO: use yaw rate cmd
+
   Vec3f const desTorque = _angVelCtrl.GetDesiredTorques(desAngVel, estAngVel);
 
   float desMotorForces[4];
