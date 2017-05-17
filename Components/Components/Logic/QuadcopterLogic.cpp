@@ -77,7 +77,7 @@ void QuadcopterLogic::Initialise() {
   float propellerThrustFromSpeedSqr;
   float propellerTorqueFromThrust;
   int prop0SpinDir = 1;  //prop zero spins upwards
-  if (false) {
+  if (true) {
     //regular CF, with normal motors and 250mAh battery
     _mass = 0.038f;  //CF + markers
     angVelControl_inertia_xx = 16e-6f;  //CF
@@ -85,7 +85,7 @@ void QuadcopterLogic::Initialise() {
 
     quadArmLength = 46e-3f;  //CF [m]
     propellerThrustFromSpeedSqr = float(3.58e-8f);  //Standard CF motors and props
-    propellerTorqueFromThrust = 0.006;  //0.005964f;  //[N.m/N]
+    propellerTorqueFromThrust = 0.0006;  //0.005964f;  //[N.m/N]
     prop0SpinDir = 1;  //prop zero spins upwards
   } else {
     //Bigger motors + parrot props, 380mAh battery
@@ -390,6 +390,7 @@ void QuadcopterLogic::RunControllerFullyAutonomous(
 void QuadcopterLogic::RunControllerExternalAcceleration(
     float const timeSinceLastRun) {
 
+  bool const correctYaw = false;
   Rotationf const estAtt = _kf.GetAttitude();
   Vec3f const estAngVel = _kf.GetAngularVelocity();
 
@@ -445,9 +446,14 @@ void QuadcopterLogic::RunControllerExternalAcceleration(
   } else {
     desAtt = Rotationf::FromRotationVector(rotAx * (angle / n));
   }
-  desAtt = Rotationf::FromRotationVector(Vec3f(0, 0, _desYawAngle)) * desAtt;
+  if (correctYaw) {
+    desAtt = Rotationf::FromRotationVector(Vec3f(0, 0, _desYawAngle)) * desAtt;
+  }
 
   Vec3f desAngVel = _attCtr.GetDesiredAngularVelocity(desAtt, estAtt);
+  if (!correctYaw) {
+    desAngVel.z = -desYawRate;
+  }
 
   Vec3f const desTorque = _angVelCtrl.GetDesiredTorques(desAngVel, estAngVel);
 
