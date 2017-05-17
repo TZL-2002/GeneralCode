@@ -1,4 +1,5 @@
 #include "Components/Logic/QuadcopterLogic.hpp"
+#include <cerrno>
 
 using namespace Onboard;
 
@@ -345,14 +346,18 @@ void QuadcopterLogic::RunControllerFullyAutonomous(
 
   Vec3f const e3(0, 0, 1);
   const float cosAngle = desThrustDir.Dot(e3);
-  float angle;
-  if (cosAngle > 0.9999f) {
-    angle = 0;
-  } else if (cosAngle < -0.9999f) {
-    angle = float(M_PI);
-  } else {
-    angle = acosf(cosAngle);  //magnitude of desired rotation
+
+  errno = 0;
+  float angle = acosf(cosAngle);
+  if (errno) {
+    //acos failed:
+    if (cosAngle < 0) {
+      angle = float(M_PI);
+    } else {
+      angle = 0;
+    }
   }
+
   Vec3f rotAx = e3.Cross(desThrustDir);
   const float n = rotAx.GetNorm2();
   if (n < 1e-6f) {
@@ -419,14 +424,18 @@ void QuadcopterLogic::RunControllerExternalAcceleration(
 
   Vec3f const e3(0, 0, 1);
   const float cosAngle = desThrustDir.Dot(e3);
-  float angle;
-  if (cosAngle > 0.9999f) {
-    angle = 0;
-  } else if (cosAngle < -0.9999f) {
-    angle = float(M_PI);
-  } else {
-    angle = acosf(cosAngle);  //magnitude of desired rotation
+
+  errno = 0;
+  float angle = acosf(cosAngle);
+  if (errno) {
+    //acos failed:
+    if (cosAngle < 0) {
+      angle = float(M_PI);
+    } else {
+      angle = 0;
+    }
   }
+
   Vec3f rotAx = e3.Cross(desThrustDir);
   const float n = rotAx.GetNorm2();
   if (n < 1e-6f) {

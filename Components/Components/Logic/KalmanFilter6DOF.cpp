@@ -1,6 +1,10 @@
 #include "KalmanFilter6DOF.hpp"
 
+#include <cerrno>
+
 using namespace Onboard;
+
+float const TIME_CONST_ATT_CORR = 4.0f;  //[s]
 
 KalmanFilter6DOF::KalmanFilter6DOF(BaseTimer* const masterTimer)
     : _estimateTimer(masterTimer),
@@ -69,17 +73,25 @@ void KalmanFilter6DOF::Predict(Vec3f const measGyro, Vec3f const measAcc) {
      * TODO: note, this does not correctly initialise the attitude covariance
      * necessarily: we want large uncertainty about gravity
      */
+    errno = 0;
+
     Vec3f const expAccelerometer = _att.Inverse() * Vec3f(0, 0, 1);
     Vec3f const accUnitVec = measAcc.GetUnitVector();
 
     float const cosAngleError = expAccelerometer.Dot(accUnitVec);
-    float const MIN_ERROR = cosf(0.1f * float(M_PI) / 180.0f);  //0.1 degrees
-    if (cosAngleError > MIN_ERROR) {
-      return;
-    }
 
-    Vec3f const rotAx = (accUnitVec.Cross(expAccelerometer)).GetUnitVector();
-    float const angle = acosf(cosAngleError);
+    Vec3f rotAx = (accUnitVec.Cross(expAccelerometer)).GetUnitVector();
+    float angle = acosf(cosAngleError);
+    if (errno) {
+      //acos failed:
+      if (cosAngleError < 0) {
+        angle = float(M_PI);
+        rotAx = Vec3f(0, 0, 1);  //somewhat arbitrary
+      } else {
+        angle = 0;
+        rotAx = Vec3f(0, 0, 1);  //doesn't matter.
+      }
+    }
 
     _att = _att * Rotationf::FromAxisAngle(rotAx, angle);
 
@@ -101,14 +113,23 @@ void KalmanFilter6DOF::Predict(Vec3f const measGyro, Vec3f const measAcc) {
     Vec3f const accUnitVec = measAcc.GetUnitVector();
 
     float const cosAngleError = expAccelerometer.Dot(accUnitVec);
-    float const MIN_ERROR = cosf(0.1f * float(M_PI) / 180.0f);  //0.1 degrees
-    if (cosAngleError > MIN_ERROR) {
-      return;
-    }
-    Vec3f const rotAx = (accUnitVec.Cross(expAccelerometer)).GetUnitVector();
 
-    float const TIME_CONST_ATT_CORR = 1.0f;  //[s]
-    float const corrAngle = (dt / TIME_CONST_ATT_CORR) * acosf(cosAngleError);
+    errno = 0;
+
+    Vec3f rotAx = (accUnitVec.Cross(expAccelerometer)).GetUnitVector();
+    float angle = acosf(cosAngleError);
+    if (errno) {
+      //acos failed, or sqrtf:
+      if (cosAngleError < 0) {
+        angle = float(M_PI);
+        rotAx = Vec3f(1, 0, 0);
+      } else {
+        angle = 0;
+        rotAx = Vec3f(1, 0, 0);
+      }
+    }
+
+    float const corrAngle = (dt / TIME_CONST_ATT_CORR) * angle;
     _att = _att * Rotationf::FromAxisAngle(rotAx, corrAngle);
 
     return;
