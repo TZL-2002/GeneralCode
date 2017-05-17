@@ -42,7 +42,6 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
   _cycleCounter = 0;
 
   _desPos = Vec3f(0, 0, 0.5);
-  _desYawAngle = 0;
 
   _testMotorsOn = false;
   _testMotorsThrustFrac = 0;
@@ -121,7 +120,6 @@ void QuadcopterLogic::Run() {
     return;
   }
   _cycleCounter++;
-  float const timeSinceLastRun = _timerControlLoop.GetSeconds<float>();
   _timerControlLoop.Reset();
   //Quadcopter main loop
 
@@ -287,15 +285,15 @@ void QuadcopterLogic::Run() {
   //Run the controller
   switch (_state) {
     case FS_FULLY_AUTONOMOUS:
-      RunControllerFullyAutonomous(timeSinceLastRun);
+      RunControllerFullyAutonomous();
       return;
 
     case FS_EXTERNAL_ACCELERATION_CONTROL:
-      RunControllerExternalAcceleration(timeSinceLastRun);
+      RunControllerExternalAcceleration();
       return;
 
     case FS_EXTERNAL_RATES_CONTROL:
-      RunControllerExternalRatesControl(timeSinceLastRun);
+      RunControllerExternalRatesControl();
       return;
 
     default:
@@ -311,10 +309,7 @@ void QuadcopterLogic::Run() {
   return;
 }
 
-void QuadcopterLogic::RunControllerFullyAutonomous(
-    float const timeSinceLastRun) {
-  (void) timeSinceLastRun;  //remove unused parameter warning, since we don't use this argument to the function
-
+void QuadcopterLogic::RunControllerFullyAutonomous() {
   Vec3f const estPos = _kf.GetPosition();
   Vec3f const estVel = _kf.GetVelocity();
   Rotationf const estAtt = _kf.GetAttitude();
@@ -380,10 +375,7 @@ void QuadcopterLogic::RunControllerFullyAutonomous(
   return;
 }
 
-void QuadcopterLogic::RunControllerExternalAcceleration(
-    float const timeSinceLastRun) {
-
-  bool const correctYaw = false;
+void QuadcopterLogic::RunControllerExternalAcceleration() {
   Rotationf const estAtt = _kf.GetAttitude();
   Vec3f const estAngVel = _kf.GetAngularVelocity();
 
@@ -402,14 +394,6 @@ void QuadcopterLogic::RunControllerExternalAcceleration(
       _desMotorSpeeds[i] = 0;
     }
     return;
-  }
-
-  _desYawAngle -= desYawRate * timeSinceLastRun;
-
-  if (_desYawAngle > float(M_PI)) {
-    _desYawAngle -= 2 * float(M_PI);
-  } else if (_desYawAngle < -float(M_PI)) {
-    _desYawAngle += 2 * float(M_PI);
   }
 
   //Run the controller
@@ -443,14 +427,9 @@ void QuadcopterLogic::RunControllerExternalAcceleration(
   } else {
     desAtt = Rotationf::FromRotationVector(rotAx * (angle / n));
   }
-  if (correctYaw) {
-    desAtt = Rotationf::FromRotationVector(Vec3f(0, 0, _desYawAngle)) * desAtt;
-  }
 
   Vec3f desAngVel = _attCtr.GetDesiredAngularVelocity(desAtt, estAtt);
-  if (!correctYaw) {
-    desAngVel.z = -desYawRate;
-  }
+  desAngVel.z = desYawRate;
 
   Vec3f const desTorque = _angVelCtrl.GetDesiredTorques(desAngVel, estAngVel);
 
@@ -465,10 +444,7 @@ void QuadcopterLogic::RunControllerExternalAcceleration(
   return;
 }
 
-void QuadcopterLogic::RunControllerExternalRatesControl(
-    float const timeSinceLastRun) {
-  (void) timeSinceLastRun;  //remove unused parameter warning, since we don't use this argument to the function
-
+void QuadcopterLogic::RunControllerExternalRatesControl() {
   Vec3f const estAngVel = _kf.GetAngularVelocity();
 
   float totalNormThrust = _radioMessage.msg.floats[0];

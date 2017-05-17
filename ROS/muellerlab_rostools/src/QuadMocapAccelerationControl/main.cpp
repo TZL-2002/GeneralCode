@@ -31,10 +31,10 @@ int main(int argc, char **argv) {
   ros::NodeHandle n;
   ros::Subscriber subMocap = n.subscribe("mocap_output", 1000,
                                          callback_estimator);
-  ros::Publisher pubEstimate = n
-      .advertise<muellerlab_rostools::estimator_output>("estimator", 1000);
-  ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
-      "radio_command", 1000);
+  ros::Publisher pubEstimate = n.advertise
+      < muellerlab_rostools::estimator_output > ("estimator", 1000);
+  ros::Publisher pubCmd = n.advertise < muellerlab_rostools::radio_command
+      > ("radio_command", 1000);
 
   unsigned const vehicleId = 1;
 
@@ -42,18 +42,19 @@ int main(int argc, char **argv) {
   HardwareTimer timer;
 
   est.reset(new MocapStateEstimator(&timer, vehicleId));
-  Onboard::QuadcopterPositionController ctrl;
+  Onboard::QuadcopterPositionController ctrlPos;
 
+  const float timeConstYaw = 1.0f;
   const float posControl_natFreq = 1.0f;
   const float posControl_damping = 0.7f;
-  ctrl.SetParameters(posControl_natFreq, posControl_damping);
+  ctrlPos.SetParameters(posControl_natFreq, posControl_damping);
 
   double const mainLoopFrequency = 50;  //Hz
 
   Vec3d desiredPosition(0.0, 0.0, 1.0);
 
   cout << "Waiting for estimator initialization, id = [" << est->GetID()
-       << "]...\n";
+      << "]...\n";
   while (ros::ok()) {
     if (est->GetIsInitialized()) {
       break;
@@ -99,13 +100,25 @@ int main(int argc, char **argv) {
 
     pubEstimate.publish(estOutMsg);
 
-    Vec3f const cmdAcc = ctrl.GetDesAcceleration(Vec3f(estState.pos),
-                                                 Vec3f(estState.vel),
-                                                 Vec3f(desiredPosition),
-                                                 Vec3f(0, 0, 0),
-                                                 Vec3f(0, 0, 0));
+    //desired acceleration, in world-fixed frame.
+    Vec3f const cmdAcc = ctrlPos.GetDesAcceleration(Vec3f(estState.pos),
+                                                    Vec3f(estState.vel),
+                                                    Vec3f(desiredPosition),
+                                                    Vec3f(0, 0, 0),
+                                                    Vec3f(0, 0, 0));
 
-    float const desYawRate = 0;  //TODO: could use yaw meas to do this...
+    //ugly, lazy hack -- there will be a nicer, geometric trick to do this too, no euler angles
+    double yaw = estState.att.ToEulerYPR()[0];
+    Rotationf yawCorrection = Rotationd::FromEulerYPR(float(yaw), 0, 0);
+    Vec3f cmdAccYawed = yawCorrection.Inverse() * cmdAcc;
+
+    if (yaw > M_PI) {
+      yaw -= 2 * M_PI;
+    } else if (yaw < -M_PI) {
+      yaw += 2 * M_PI;
+    }
+
+    float const desYawRate = -yaw / timeConstYaw;
 
     //Publish the commands:
     muellerlab_rostools::radio_command cmdMsg;
@@ -113,15 +126,15 @@ int main(int argc, char **argv) {
     cmdMsg.vehicleID = vehicleId;
     uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
     RadioTypes::RadioMessageDecoded::CreateAccelerationCommand(vehicleId, 0,
-                                                               cmdAcc,
+                                                               cmdAccYawed,
                                                                desYawRate,
                                                                rawMsg);
     for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
       cmdMsg.raw[i] = rawMsg[i];
     }
-    cmdMsg.debugvals[0] = float(cmdAcc.x);
-    cmdMsg.debugvals[1] = float(cmdAcc.y);
-    cmdMsg.debugvals[2] = float(cmdAcc.z);
+    cmdMsg.debugvals[0] = float(cmdAccYawed.x);
+    cmdMsg.debugvals[1] = float(cmdAccYawed.y);
+    cmdMsg.debugvals[2] = float(cmdAccYawed.z);
     cmdMsg.debugvals[3] = float(desYawRate);
     pubCmd.publish(cmdMsg);
 

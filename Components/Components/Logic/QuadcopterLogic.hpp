@@ -173,9 +173,9 @@ class QuadcopterLogic {
     }
   }
 
-  void RunControllerFullyAutonomous(float const timeSinceLastRun);
-  void RunControllerExternalAcceleration(float const timeSinceLastRun);
-  void RunControllerExternalRatesControl(float const timeSinceLastRun);
+  void RunControllerFullyAutonomous();
+  void RunControllerExternalAcceleration();
+  void RunControllerExternalRatesControl();
 
   FlightState _state;
 
@@ -196,7 +196,6 @@ class QuadcopterLogic {
 
   //desired position:
   Vec3f _desPos;
-  float _desYawAngle;
 
   float _desMotorSpeeds[4];//[rad/s]
   float _desMotorForcesForTelemetry[4];//[N]

@@ -18,6 +18,12 @@
 using namespace std;
 using namespace Offboard;
 
+enum {
+  CTRL_ONBOARD_UWB,
+  CTRL_OFFBOARD_RATES,
+  CTRL_OFFBOARD_ACCELERATION,
+} controllerType;
+
 template<typename Real>
 string toCSV(const Vec3<Real> v) {
   stringstream ss;
@@ -26,37 +32,6 @@ string toCSV(const Vec3<Real> v) {
 }
 
 int main(void) {
-
-  /*Test radio protocol:
-   float const increment = 1e-6;
-   float val = -RadioTypes::RadioMessageDecoded::MAX_VAL_CMD_ANG_RATES;
-   float maxErr = 0;
-   while(true){
-   uint8_t rawMsg[32];
-   RadioTypes::RadioMessageDecoded::CreateLowLevelCommand(0, 0,
-   float(0),
-   Vec3f(val, 0, 0),
-   rawMsg);
-
-
-   RadioTypes::RadioMessageDecoded decode = RadioTypes::RadioMessageDecoded(rawMsg);
-
-   float err = fabs(decode.floats[1] - val);
-   if(err > maxErr){
-   printf("val = %.5f -> %.5f, err = %.5f\n", val, decode.floats[1], err);
-   maxErr = err;
-   }
-
-   val += increment;
-
-   if(val > RadioTypes::RadioMessageDecoded::MAX_VAL_CMD_ANG_RATES){
-   break;
-   }
-   }
-   printf("Done.\n");
-   return 0;
-   */
-
   ////////////////////////////////////////////
   //Basic timing:
   const double dt = 1.0 / 250.0;  //run the simulation at this rate
@@ -77,10 +52,11 @@ int main(void) {
   double motorTimeConst = 0.040;  //totally made up.
   double motorInertia = 4.2e-8;
 
-  Vec3d centreOfMassError = Vec3d(1e-3, 0, 0);
+  Vec3d centreOfMassError = Vec3d(0, 0, 0);
 
   uint8_t vehicleId = 1;  //For UWB network, commands, etc.
-  Onboard::QuadcopterConstants::QuadcopterType quadcopterType = Onboard::QuadcopterConstants::QC_TYPE_CF_STANDARD;
+  Onboard::QuadcopterConstants::QuadcopterType quadcopterType =
+      Onboard::QuadcopterConstants::QC_TYPE_CF_STANDARD;
 
   //Mocap system:
   double const periodMocapSystem = 1.0 / 100.0;  //[s] time between mocap measurments
@@ -138,11 +114,19 @@ int main(void) {
   shared_ptr < MocapStateEstimator > est;
   est.reset(new MocapStateEstimator(&simTimer, vehicleId));
   QuadcopterController ctrl;
+  Onboard::QuadcopterPositionController ctrlPos;
 
-  bool useMocapEstimator = true;
+  const float timeConstYaw = 1.0f;
+  const float posControl_natFreq = 1.0f;
+  const float posControl_damping = 0.7f;
+  ctrlPos.SetParameters(posControl_natFreq, posControl_damping);
+
+//  controllerType = CTRL_OFFBOARD_RATES;
+  controllerType = CTRL_OFFBOARD_ACCELERATION;
+
   //create an initial error:
-  Vec3d const initErrPos = Vec3d(0, 0, 0);
-  Rotationd const initErrAtt = Rotationd::FromEulerYPR(0 * M_PI / 180.0,
+  Vec3d const initErrPos = Vec3d(1, 0, 0);
+  Rotationd const initErrAtt = Rotationd::FromEulerYPR(20 * M_PI / 180.0,
                                                        0 * M_PI / 180.0, 0);
 
   //where we want the quadcopter to fly to:
@@ -194,17 +178,9 @@ int main(void) {
 
       //Publish the commands:
       RadioTypes::RadioMessageDecoded::RawMessage rawMsg;
-      if (useMocapEstimator) {
+      if (controllerType == CTRL_OFFBOARD_RATES) {
         MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
             0);
-
-        if (0) {
-          //FIXME: fake the estimator
-          estState.pos = quad->GetPosition();
-          estState.vel = quad->GetVelocity();
-          estState.att = quad->GetAttitude();
-          estState.angVel = quad->GetAngularVelocity();
-        }
 
         Vec3d cmdAngVel;
         double cmdThrust;
@@ -215,7 +191,35 @@ int main(void) {
                                                             float(cmdThrust),
                                                             Vec3f(cmdAngVel),
                                                             rawMsg.raw);
-      } else {
+      } else if (controllerType == CTRL_OFFBOARD_ACCELERATION) {
+        MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
+            0);
+
+        Vec3f const cmdAcc = ctrlPos.GetDesAcceleration(Vec3f(estState.pos),
+                                                        Vec3f(estState.vel),
+                                                        Vec3f(desiredPosition),
+                                                        Vec3f(0, 0, 0),
+                                                        Vec3f(0, 0, 0));
+
+        //ugly, lazy hack -- there will be a nicer, geometric trick to do this too, no euler angles
+        double yaw = estState.att.ToEulerYPR()[0];
+        Rotationf yawCorrection = Rotationd::FromEulerYPR(float(yaw), 0, 0);
+        Vec3f cmdAccYawed = yawCorrection.Inverse() * cmdAcc;
+
+        if (yaw > M_PI) {
+          yaw -= 2 * M_PI;
+        } else if (yaw < -M_PI) {
+          yaw += 2 * M_PI;
+        }
+
+        float const desYawRate = -yaw / timeConstYaw;
+
+        //Publish the commands:
+        RadioTypes::RadioMessageDecoded::CreateAccelerationCommand(vehicleId, 0,
+                                                                   cmdAccYawed,
+                                                                   desYawRate,
+                                                                   rawMsg.raw);
+      } else if (controllerType == CTRL_ONBOARD_UWB) {
         RadioTypes::RadioMessageDecoded::CreatePositionCommand(vehicleId, 0,
                                                                desiredPosition,
                                                                rawMsg.raw);
@@ -245,15 +249,15 @@ int main(void) {
     Vec3f vel;
     Rotationf att;
     Vec3f angVel;
-    if (useMocapEstimator) {
-      MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(0);
-      pos = estState.pos;
-      vel = estState.vel;
-      att = estState.att;
-      angVel = estState.angVel;
-    } else {
+//    if (useMocapEstimator) {
+//      MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(0);
+//      pos = estState.pos;
+//      vel = estState.vel;
+//      att = estState.att;
+//      angVel = estState.angVel;
+//    } else {
       quad->GetEstimate(pos, vel, att, angVel);
-    }
+//    }
     logfile << toCSV(pos);
     logfile << toCSV(vel);
     logfile << toCSV(att.ToEulerYPR());

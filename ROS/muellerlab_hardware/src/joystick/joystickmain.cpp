@@ -145,7 +145,7 @@ int main(int argc, char **argv) {
                          -roll * fabsf(roll) * JS_LATERAL_ACC_SCALE,
                          thrust * JS_THRUST_SCALE - 9.81f);
 
-    float desYawRate = yaw * JS_YAW_RATE_SCALE;
+    float desYawRate = - yaw * JS_YAW_RATE_SCALE;
 
     if (tPrint.GetSeconds<double>() > printPeriod) {
       tPrint.Reset();
