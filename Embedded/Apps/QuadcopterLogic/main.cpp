@@ -437,7 +437,7 @@ int quad_main(int argc, char *argv[]) {
   }
 
   if (!strcmp(argv[1], "setQuadType")) {
-    if (argc >= 2) {
+    if (argc >= 3) {
       int quadTypeIn = atoi(argv[2]);
       if ((quadTypeIn >= 0)
           && (quadTypeIn <= int(Onboard::QuadcopterConstants::QC_TYPE_COUNT))) {
