@@ -31,10 +31,10 @@ int main(int argc, char **argv) {
   ros::NodeHandle n;
   ros::Subscriber subMocap = n.subscribe("mocap_output", 1000,
                                          callback_estimator);
-  ros::Publisher pubEstimate = n.advertise
-      < muellerlab_rostools::estimator_output > ("estimator", 1000);
-  ros::Publisher pubCmd = n.advertise < muellerlab_rostools::radio_command
-      > ("radio_command", 1000);
+  ros::Publisher pubEstimate = n
+      .advertise<muellerlab_rostools::estimator_output>("estimator", 1000);
+  ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
+      "radio_command", 1000);
 
   unsigned const vehicleId = 1;
 
@@ -53,8 +53,11 @@ int main(int argc, char **argv) {
 
   Vec3d desiredPosition(0.0, 0.0, 1.0);
 
+  cout << "Desired position setpoint = " << desiredPosition.x << ","
+       << desiredPosition.y << "," << desiredPosition.z << "\n";
+
   cout << "Waiting for estimator initialization, id = [" << est->GetID()
-      << "]...\n";
+       << "]...\n";
   while (ros::ok()) {
     if (est->GetIsInitialized()) {
       break;
