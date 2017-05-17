@@ -80,16 +80,20 @@ void KalmanFilter6DOF::Predict(Vec3f const measGyro, Vec3f const measAcc) {
 
     float const cosAngleError = expAccelerometer.Dot(accUnitVec);
 
-    Vec3f rotAx = (accUnitVec.Cross(expAccelerometer)).GetUnitVector();
+    Vec3f rotAx = (accUnitVec.Cross(expAccelerometer));
+    if (rotAx.GetNorm2() > 1e-6f) {
+      rotAx = rotAx / rotAx.GetNorm2();
+    } else {
+      rotAx = Vec3f(1, 0, 0);  //somewhat arbitrary
+    }
+
     float angle = acosf(cosAngleError);
     if (errno) {
       //acos failed:
       if (cosAngleError < 0) {
         angle = float(M_PI);
-        rotAx = Vec3f(0, 0, 1);  //somewhat arbitrary
       } else {
         angle = 0;
-        rotAx = Vec3f(0, 0, 1);  //doesn't matter.
       }
     }
 
@@ -112,20 +116,22 @@ void KalmanFilter6DOF::Predict(Vec3f const measGyro, Vec3f const measAcc) {
     Vec3f const expAccelerometer = _att.Inverse() * Vec3f(0, 0, 1);
     Vec3f const accUnitVec = measAcc.GetUnitVector();
 
+    Vec3f rotAx = (accUnitVec.Cross(expAccelerometer));
+    if (rotAx.GetNorm2() > 1e-6f) {
+      rotAx = rotAx / rotAx.GetNorm2();
+    } else {
+      rotAx = Vec3f(1, 0, 0);  //somewhat arbitrary
+    }
+
     float const cosAngleError = expAccelerometer.Dot(accUnitVec);
-
     errno = 0;
-
-    Vec3f rotAx = (accUnitVec.Cross(expAccelerometer)).GetUnitVector();
     float angle = acosf(cosAngleError);
     if (errno) {
       //acos failed, or sqrtf:
       if (cosAngleError < 0) {
         angle = float(M_PI);
-        rotAx = Vec3f(1, 0, 0);
       } else {
         angle = 0;
-        rotAx = Vec3f(1, 0, 0);
       }
     }
 

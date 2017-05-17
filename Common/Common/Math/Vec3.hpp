@@ -120,9 +120,6 @@ class Vec3 {
   //!Get the unit vector pointing along the same direction as this vector. Will fail for zero vectors.
   inline Vec3 GetUnitVector(void) const {
     float const n = this->GetNorm2();
-    if(!n){
-      errno = EDOM;
-    }
     return (*this) / n;
   }
 
