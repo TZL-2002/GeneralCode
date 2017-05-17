@@ -18,6 +18,7 @@
 #include <systemlib/systemlib.h>
 #include <systemlib/perf_counter.h>
 #include <systemlib/err.h>
+#include <systemlib/param/param.h>
 
 #include <uORB/uORB.h>
 #include <uORB/topics/battery_status.h>
@@ -60,7 +61,7 @@ void OnTimer(void* p) {
 
 static void usage() {
   printf("usage:\n");
-  printf("Normal operation: quad {start|stop|status|test}\n");
+  printf("Normal operation: quad {start|stop|status|test|setQuadType}\n");
   printf("To print ranging results, use `quad start v`\n");
   printf("\tTest modes:\n");
   printf("\t`quad test thrust 0.5` -> Test thrust = 0.5 weight\n");
@@ -177,12 +178,12 @@ int logicThread(int argc, char *argv[]) {
     return -1;
   }
 
-  //TODO, FIXME: we hardcode the positions here!
+//TODO, FIXME: we hardcode the positions here!
   logic.ClearRangingTargets();
 #if 0
   logic.AddRangingTargetId(105, Vec3f(0,0,0));
 #elif 0
-  //mwm office:
+//mwm office:
   logic.AddRangingTargetId(101, Vec3f(-1,+1,0));
   logic.AddRangingTargetId(102, Vec3f(+1,+1,0));
   logic.AddRangingTargetId(103, Vec3f(-1,-1,0));
@@ -202,7 +203,7 @@ int logicThread(int argc, char *argv[]) {
   radio_send_ready_s rsReady;
   bool updated;
 
-  // Telemetry
+// Telemetry
   TelemetryPacket::data_packet_t dataPacket1, dataPacket2;
 
   /* Check syslink_ready here since syslink publishes ready status on startup,
@@ -251,10 +252,12 @@ int logicThread(int argc, char *argv[]) {
     orb_check(orb_sub_rangingReport, &updated);
     if (updated) {
       orb_copy(ORB_ID(ranging_report), orb_sub_rangingReport, &rangingReport);
-      logic.SetUWBMeasurement(rangingReport.range, rangingReport.responderId, rangingReport.failure);
+      logic.SetUWBMeasurement(rangingReport.range, rangingReport.responderId,
+                              rangingReport.failure);
       if (verbose) {
-        if(!rangingReport.failure){
-          printf("%d, %.4f, ", rangingReport.responderId, double(rangingReport.range));
+        if (!rangingReport.failure) {
+          printf("%d, %.4f, ", rangingReport.responderId,
+                 double(rangingReport.range));
         }
       }
     }
@@ -315,9 +318,10 @@ int logicThread(int argc, char *argv[]) {
       orbErr |= orb_publish(ORB_ID(radio_send), orb_pub_radioSend, &radio_send);
     }
 
-    if(logic.ShouldStartNewUWBConversation()){
+    if (logic.ShouldStartNewUWBConversation()) {
       numUWBCommsInits++;
-      orbErr |= orb_publish(ORB_ID(ranging_request), orb_pub_rangingRequest, &rangingRequest);
+      orbErr |= orb_publish(ORB_ID(ranging_request), orb_pub_rangingRequest,
+                            &rangingRequest);
     }
 
     if (orbErr) {
@@ -358,7 +362,13 @@ int quad_main(int argc, char *argv[]) {
       }
     }
 
-    logic.Initialise();
+    int quadType = 0;
+    if (0 != param_get(param_find("QUADCOPTER_TYPE"), &quadType)) {
+      printf("Failed to get param <QUADCOPTER_TYPE>\n");
+      quadType = 0;
+    }
+
+    logic.Initialise(Onboard::QuadcopterConstants::QuadcopterType(quadType));
 
     daemon_task = px4_task_spawn_cmd("logic_quad", SCHED_DEFAULT,
     SCHED_PRIORITY_DEFAULT,
@@ -424,6 +434,45 @@ int quad_main(int argc, char *argv[]) {
       usleep((TEST_TIME - 1) * 1000 * 1000);
       logic.TestMotors(false, 0);
     }
+  }
+
+  if (!strcmp(argv[1], "setQuadType")) {
+    if (argc >= 2) {
+      int quadTypeIn = atoi(argv[2]);
+      if ((quadTypeIn >= 0)
+          && (quadTypeIn <= int(Onboard::QuadcopterConstants::QC_TYPE_COUNT))) {
+        //valid argument
+        printf(
+            "setting quad type to %s\n",
+            Onboard::QuadcopterConstants::GetNameString(
+                Onboard::QuadcopterConstants::QuadcopterType(quadTypeIn)));
+
+        if (param_set(param_find("QUADCOPTER_TYPE"), &quadTypeIn)) {
+          printf("Failed to set <QUADCOPTER_TYPE>\n");
+        } else {
+          printf("Param set: QUADCOPTER_TYPE to %d\n", quadTypeIn);
+          printf("Now you *MUST* run `param save` to store the params\n");
+        }
+        return 0;
+      }
+      else{
+        printf("Invalid type\n");
+      }
+    }
+    else{
+      printf("Too few arguments\n");
+    }
+
+    printf("e.g. quad setQuadType 7\n");
+    printf("Options are:\n");
+    for (int i = 0; i < int(Onboard::QuadcopterConstants::QC_TYPE_COUNT); i++) {
+      printf(
+          "\t%d -> %s\n",
+          i,
+          Onboard::QuadcopterConstants::GetNameString(
+              Onboard::QuadcopterConstants::QuadcopterType(i)));
+    }
+    return -1;
   }
 
   if (!strcmp(argv[1], "status")) {

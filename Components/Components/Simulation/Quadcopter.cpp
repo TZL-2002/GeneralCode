@@ -8,7 +8,8 @@ Quadcopter::Quadcopter(BaseTimer* const masterTimer, double mass,
                        double motorMinSpeed, double motorMaxSpeed,
                        double propThrustFromSpeedSqr,
                        double propTorqueFromSpeedSqr, double motorTimeConst,
-                       double motorInertia, uint8_t id)
+                       double motorInertia, uint8_t id,
+                       Onboard::QuadcopterConstants::QuadcopterType quadcopterType)
     : SimulationObject(masterTimer),
       _inertiaMatrix(inertiaMatrix),
       _inertiaMatrixInv(inertiaMatrix.inverse()),
@@ -67,7 +68,7 @@ Quadcopter::Quadcopter(BaseTimer* const masterTimer, double mass,
   //create the radio
   _radio.reset(new UWBRadio(masterTimer, id));
 
-  _logic.Initialise();
+  _logic.Initialise(quadcopterType);
 }
 
 void Quadcopter::Run() {

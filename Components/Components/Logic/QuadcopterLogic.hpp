@@ -10,12 +10,14 @@
 #include "Components/Logic/QuadcopterMixer.hpp"
 #include "Components/Logic/KalmanFilter6DOF.hpp"
 
+#include "Components/Logic/QuadcopterConstants.hpp"
+
 namespace Onboard {
 class QuadcopterLogic {
  public:
   QuadcopterLogic(BaseTimer* const timer);
 
-  void Initialise();
+  void Initialise(QuadcopterConstants::QuadcopterType type);
 
   void Run();
 
@@ -182,6 +184,7 @@ class QuadcopterLogic {
 
   unsigned _cycleCounter;  //how many times has Run() been called?
 
+  QuadcopterConstants::QuadcopterType _quadType;
   //controllers
   QuadcopterPositionController _posCtrl;
   QuadcopterAttitudeController _attCtr;

@@ -90,6 +90,7 @@ int main(int argc, char **argv) {
   Vec3d centreOfMassOffset(0, 0, 0);  //[m]
 
   uint8_t quadId = 1;  //for the UWB network
+  Onboard::QuadcopterConstants::QuadcopterType quadcopterType = Onboard::QuadcopterConstants::QC_TYPE_CF_STANDARD;
 
   //noise in the UWB system:
   double uwbNoiseStdDev = 50e-3;  //[m]
@@ -105,7 +106,7 @@ int main(int argc, char **argv) {
                                  centreOfMassOffset, motorMinSpeed,
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
-                                 motorInertia, quadId));
+                                 motorInertia, quadId, quadcopterType));
 
   //The communication transport delay:
   double const timeDelayOffboardControlLoop = 0.10;  //[s] TODO: we should measure this!

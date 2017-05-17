@@ -80,6 +80,7 @@ int main(void) {
   Vec3d centreOfMassError = Vec3d(1e-3, 0, 0);
 
   uint8_t vehicleId = 1;  //For UWB network, commands, etc.
+  Onboard::QuadcopterConstants::QuadcopterType quadcopterType = Onboard::QuadcopterConstants::QC_TYPE_CF_STANDARD;
 
   //Mocap system:
   double const periodMocapSystem = 1.0 / 100.0;  //[s] time between mocap measurments
@@ -101,7 +102,7 @@ int main(void) {
                                  centreOfMassError, motorMinSpeed,
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
-                                 motorInertia, vehicleId));
+                                 motorInertia, vehicleId, quadcopterType));
 
   //Create other UWB objects:
   double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.

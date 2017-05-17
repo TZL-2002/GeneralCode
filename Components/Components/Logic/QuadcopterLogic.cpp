@@ -59,7 +59,7 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
   ResetGyroCalibration();
 }
 
-void QuadcopterLogic::Initialise() {
+void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type) {
   //control (tuning) parameters:
   const float posControl_natFreq = 2.0f;
   const float posControl_damping = 0.7f;
@@ -71,35 +71,19 @@ void QuadcopterLogic::Initialise() {
   const float attControl_timeConst_z = 1.0f;
 
   //physical constants:
-  float angVelControl_inertia_xx;
-  float angVelControl_inertia_zz;
-  float quadArmLength;
-  float propellerThrustFromSpeedSqr;
-  float propellerTorqueFromThrust;
-  int prop0SpinDir = 1;  //prop zero spins upwards
-  if (true) {
-    //regular CF, with normal motors and 250mAh battery
-    _mass = 0.038f;  //CF + markers
-    angVelControl_inertia_xx = 16e-6f;  //CF
-    angVelControl_inertia_zz = 29e-6f;  //CF
+  _quadType = type;
+  QuadcopterConstants consts(_quadType);
 
-    quadArmLength = 46e-3f;  //CF [m]
-    propellerThrustFromSpeedSqr = float(3.58e-8f);  //Standard CF motors and props
-    propellerTorqueFromThrust = 0.0006;  //0.005964f;  //[N.m/N]
-    prop0SpinDir = 1;  //prop zero spins upwards
-  } else {
-    //Bigger motors + parrot props, 380mAh battery
-    _mass = 0.038f;  //CF + markers
-    angVelControl_inertia_xx = 29e-6f;  //CF
-    angVelControl_inertia_zz = 58e-6f;  //CF
+  _mass = consts.mass;
+  float angVelControl_inertia_xx = consts.inertia_xx;
+  float angVelControl_inertia_zz = consts.inertia_zz;
 
-    quadArmLength = 48e-3f;  //CF [m]
-    propellerThrustFromSpeedSqr = float(4.14e-8f);  //Bigger motors and parrot props
-    propellerTorqueFromThrust = 0.006;  //0.005964f;  //[N.m/N]
-    prop0SpinDir = 1;  //prop zero spins upwards
-  }
+  float quadArmLength = consts.armLength;
+  float propellerThrustFromSpeedSqr = consts.propellerThrustFromSpeedSqr;
+  float propellerTorqueFromThrust = consts.propellerTorqueFromThrust;
+  int prop0SpinDir = consts.prop0SpinDir;
 
-  const float maxThrustValue = 1.5f * _mass * 9.81f;
+  float maxThrustValue = consts.maxThrustValue;
 
   //assign the crazyflie motors (map from PWM ID to the motor location)
   uint8_t motorID_FrRi = 0;
@@ -120,7 +104,11 @@ void QuadcopterLogic::Initialise() {
   _timer.Reset();
   _timerControlLoop.Reset();
 
-  _state = FS_IDLE;
+  if (consts.valid) {
+    _state = FS_IDLE;
+  } else {
+    _state = FS_KILLED;
+  }
 
   _cycleCounter = 0;
 
@@ -562,6 +550,7 @@ void QuadcopterLogic::GetTelemetryDataPackets(
 void QuadcopterLogic::PrintStatus() const  //for debugging purposes
 {
   printf("Quad logic debugging status, over %d cycles\n", _cycleCounter);
+  printf("Quad type = <%s>\n", QuadcopterConstants::GetNameString(_quadType));
   printf("\tState = ");
   switch (_state) {
     case FS_FULLY_AUTONOMOUS:
