@@ -117,6 +117,13 @@ int handle_message(int status, crtp_message_t *msg) {
         latestTelemetry.telMsgOut.accelerometer[i] = src.accel[i];
         latestTelemetry.telMsgOut.rateGyro[i] = src.gyro[i];
       }
+      for (int i = 0; i < 4; i++) {
+        latestTelemetry.telMsgOut.motorForces[i] = src.motorForces[i];
+      }
+      latestTelemetry.telMsgOut.batteryVoltage = src.battVoltage;
+      for (int i = 0; i < 3; i++) {
+        latestTelemetry.telMsgOut.debugVals[i] = src.debugVals[i];
+      }
     } else if (data.type == TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT2) {
       //expect a continuation
       TelemetryPacket::TelemetryPacket src;

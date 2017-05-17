@@ -10,12 +10,14 @@
 #include "Components/Logic/QuadcopterMixer.hpp"
 #include "Components/Logic/KalmanFilter6DOF.hpp"
 
+#include "Components/Logic/QuadcopterConstants.hpp"
+
 namespace Onboard {
 class QuadcopterLogic {
  public:
   QuadcopterLogic(BaseTimer* const timer);
 
-  void Initialise();
+  void Initialise(QuadcopterConstants::QuadcopterType type);
 
   void Run();
 
@@ -171,9 +173,9 @@ class QuadcopterLogic {
     }
   }
 
-  void RunControllerFullyAutonomous(float const timeSinceLastRun);
-  void RunControllerExternalAcceleration(float const timeSinceLastRun);
-  void RunControllerExternalRatesControl(float const timeSinceLastRun);
+  void RunControllerFullyAutonomous();
+  void RunControllerExternalAcceleration();
+  void RunControllerExternalRatesControl();
 
   FlightState _state;
 
@@ -182,6 +184,7 @@ class QuadcopterLogic {
 
   unsigned _cycleCounter;  //how many times has Run() been called?
 
+  QuadcopterConstants::QuadcopterType _quadType;
   //controllers
   QuadcopterPositionController _posCtrl;
   QuadcopterAttitudeController _attCtr;
@@ -193,9 +196,9 @@ class QuadcopterLogic {
 
   //desired position:
   Vec3f _desPos;
-  float _desYawAngle;
 
-  float _desMotorSpeeds[4];
+  float _desMotorSpeeds[4];//[rad/s]
+  float _desMotorForcesForTelemetry[4];//[N]
   float _mass;  //[kg]
 
   struct {
@@ -249,7 +252,7 @@ class QuadcopterLogic {
   enum {
     NUM_DEBUG_VARS = 6,
   };
-  float _debug[NUM_DEBUG_VARS];
+  float _debug[NUM_DEBUG_VARS];//first three are sent over telemetry
 
   int _firstPanicReason;
 

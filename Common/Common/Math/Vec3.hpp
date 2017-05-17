@@ -6,6 +6,7 @@
 #include <assert.h>
 #include <math.h>
 #include <limits>
+#include <cerrno>
 
 template<typename Real>
 class Vec3;
@@ -118,7 +119,8 @@ class Vec3 {
 
   //!Get the unit vector pointing along the same direction as this vector. Will fail for zero vectors.
   inline Vec3 GetUnitVector(void) const {
-    return (*this) / this->GetNorm2();
+    float const n = this->GetNorm2();
+    return (*this) / n;
   }
 
   inline Vec3 operator+(const Vec3 rhs) const {

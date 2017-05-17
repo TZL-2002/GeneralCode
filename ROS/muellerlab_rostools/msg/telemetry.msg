@@ -9,4 +9,7 @@ float64[3] position
 float64[3] attitude
 float64[3] velocity
 float64[3] attitudeYPR
+float64[4] motorForces
+float64[3] debugVals
+float64 batteryVoltage
 uint8 panicReason
