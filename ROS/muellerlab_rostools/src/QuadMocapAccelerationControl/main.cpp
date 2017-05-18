@@ -38,6 +38,8 @@ int main(int argc, char **argv) {
 
   unsigned const vehicleId = 1;
 
+  double const systemLatencyTime = 30e-3;  // latency in measurements & commands[s]
+
   //Set everything up.
   HardwareTimer timer;
 
@@ -51,10 +53,10 @@ int main(int argc, char **argv) {
 
   double const mainLoopFrequency = 50;  //Hz
 
-  Vec3d desiredPosition(0.0, 0.0, 1.0);
+  Vec3d desiredPosition(1.0, 0.0, 1.0);
 
-  cout << "Desired position setpoint = " << desiredPosition.x << ","
-       << desiredPosition.y << "," << desiredPosition.z << "\n";
+  cout << "Desired position setpoint = <" << desiredPosition.x << ","
+       << desiredPosition.y << "," << desiredPosition.z << ">\n";
 
   cout << "Waiting for estimator initialization, id = [" << est->GetID()
        << "]...\n";
@@ -78,7 +80,8 @@ int main(int argc, char **argv) {
     estOutMsg.header.stamp = ros::Time::now();
     estOutMsg.vehicleID = est->GetID();
 
-    MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(0);
+    MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
+        systemLatencyTime);
 
     estOutMsg.posx = estState.pos.x;
     estOutMsg.posy = estState.pos.y;
@@ -122,6 +125,9 @@ int main(int argc, char **argv) {
     }
 
     float const desYawRate = -yaw / timeConstYaw;
+
+    //Tell the estimator:
+    est->SetPredictedValues(Vec3d(0, 0, double(desYawRate)), cmdAcc);
 
     //Publish the commands:
     muellerlab_rostools::radio_command cmdMsg;

@@ -76,7 +76,7 @@ int main(int argc, char **argv) {
   HardwareTimer simTimer;
 
   //Create the quadcopter:
-  double const mass = 0.032;  //[kg]
+  double const mass = 0.038;  //[kg]
   double const inertia_xx = 2.94e-5;  //16e-6;  //[kg.m*2]
   double const inertia_yy = inertia_xx;  //[kg.m*2]
   double const inertia_zz = 5.88e-5;  //29e-6;  //[kg.m*2]
@@ -109,7 +109,7 @@ int main(int argc, char **argv) {
                                  motorInertia, quadId, quadcopterType));
 
   //The communication transport delay:
-  double const timeDelayOffboardControlLoop = 0.10;  //[s] TODO: we should measure this!
+  double const timeDelayOffboardControlLoop = 20e-3;  //[s] TODO: we should measure this!
 
   //create an initial error:
   Vec3d const initErrPos = Vec3d(0, 0, 0);

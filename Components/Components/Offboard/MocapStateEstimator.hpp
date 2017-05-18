@@ -36,29 +36,35 @@ class MocapStateEstimator {
   MocapEstimatedState GetPrediction(double const dt) const;
 
   unsigned GetPredictedMeasurementRejectionCount() const {
-    std::lock_guard<std::mutex> guard(_mutexEstimate);
+    std::lock_guard < std::mutex > guard(_mutexEstimate);
     return _numMeasRejected;
   }
 
   void SetPosition(Vec3d in) {
-    std::lock_guard<std::mutex> guard(_mutexEstimate);
+    std::lock_guard < std::mutex > guard(_mutexEstimate);
     _pos = in;
   }
 
   void SetVelocity(Vec3d in) {
-    std::lock_guard<std::mutex> guard(_mutexEstimate);
+    std::lock_guard < std::mutex > guard(_mutexEstimate);
     _vel = in;
   }
 
   void SetAttitude(Rotationd in) {
-    std::lock_guard<std::mutex> guard(_mutexEstimate);
+    std::lock_guard < std::mutex > guard(_mutexEstimate);
     _att = in;
   }
 
   void SetAngularVelocity(Vec3d in) {
-    std::lock_guard<std::mutex> guard(_mutexEstimate);
+    std::lock_guard < std::mutex > guard(_mutexEstimate);
     _angVel = in;
   }
+
+  void SetPredictedValues(Vec3d angVel, Vec3d acceleration) {
+    _predictedAcceleration = acceleration;
+    _predictedAngularVelocity = angVel;
+  }
+
   // This is the whole process of state estimation including initialization, prediction, and measurement update.
   void UpdateWithMeasurement(Vec3d const position, Rotationd const attitude);
 
@@ -84,6 +90,9 @@ class MocapStateEstimator {
   //our state estimate, updated with measurements, true at time _estimateTimer in the past:
   Vec3d _pos, _vel, _angVel;
   Rotationd _att;  //<vector in world frame> = _att*<vector in body frame>
+
+  //Our prediction info:
+  Vec3d _predictedAcceleration, _predictedAngularVelocity;
 
   unsigned _numMeasRejected;
 

@@ -48,7 +48,12 @@ int main(int argc, char **argv) {
 
   double const mainLoopFrequency = 50;  //Hz
 
-  Vec3d desiredPosition(0, 0, 1.0);
+  double const systemLatencyTime = 30e-3;  // latency in measurements & commands[s]
+
+  Vec3d desiredPosition(1, 0, 1.0);
+
+  cout << "Desired position setpoint = <" << desiredPosition.x << ","
+       << desiredPosition.y << "," << desiredPosition.z << ">\n";
 
   cout << "Waiting for estimator initialization, id = [" << est->GetID()
        << "]...\n";
@@ -72,7 +77,8 @@ int main(int argc, char **argv) {
     estOutMsg.header.stamp = ros::Time::now();
     estOutMsg.vehicleID = est->GetID();
 
-    MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(0);
+    MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
+        systemLatencyTime);
 
     estOutMsg.posx = estState.pos.x;
     estOutMsg.posy = estState.pos.y;
@@ -102,16 +108,23 @@ int main(int argc, char **argv) {
     ctrl.Run(estState.pos, estState.vel, estState.att, desiredPosition,
              Vec3d(0, 0, 0), Vec3d(0, 0, 0), cmdAngVel, cmdThrust);
 
+    //Tell the estimator:
+    est->SetPredictedValues(
+        cmdAngVel,
+        (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
+
     //Publish the commands:
     muellerlab_rostools::radio_command cmdMsg;
     cmdMsg.header.stamp = ros::Time::now();
     cmdMsg.vehicleID = vehicleId;
     uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
     if (useRatesCommands) {
-      RadioTypes::RadioMessageDecoded::CreateRatesCommand(
-          vehicleId, 0, float(cmdThrust), Vec3f(cmdAngVel), rawMsg);
-      for (int i = 0;
-          i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
+      RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
+                                                          float(cmdThrust),
+                                                          Vec3f(cmdAngVel),
+                                                          rawMsg);
+      for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE;
+          i++) {
         cmdMsg.raw[i] = rawMsg[i];
       }
       cmdMsg.debugvals[0] = float(cmdThrust);
@@ -121,10 +134,10 @@ int main(int argc, char **argv) {
       pubCmd.publish(cmdMsg);
     } else {
       RadioTypes::RadioMessageDecoded::CreatePositionCommand(vehicleId, 0,
-                                                                desiredPosition,
-                                                                rawMsg);
-      for (int i = 0;
-          i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
+                                                             desiredPosition,
+                                                             rawMsg);
+      for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE;
+          i++) {
         cmdMsg.raw[i] = rawMsg[i];
       }
       cmdMsg.debugvals[0] = float(desiredPosition.x);

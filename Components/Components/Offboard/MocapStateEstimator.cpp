@@ -18,6 +18,8 @@ MocapStateEstimator::MocapStateEstimator(BaseTimer* const masterTimer,
   //from the script "CreateMocapPositionKF.py"
   _posGainPos = 0.0951531591751;
   _posGainVel = 0.951234377441;
+
+  Reset();
 }
 
 void MocapStateEstimator::Reset() {
@@ -26,6 +28,9 @@ void MocapStateEstimator::Reset() {
   _vel = Vec3d(0, 0, 0);
   _att = Rotationd::Identity();
   _angVel = Vec3d(0, 0, 0);
+
+  _predictedAcceleration = Vec3d(0, 0, 0);
+  _predictedAngularVelocity = Vec3d(0, 0, 0);
 
   //estimate is valid *now*:
   _estimateTimer.Reset();
@@ -39,21 +44,18 @@ MocapStateEstimator::MocapEstimatedState MocapStateEstimator::GetPrediction(
   double dtPredict = dt + _estimateTimer.GetSeconds<double>();
 
   MocapEstimatedState est;
-  //TODO should be stored, somehow.
-  Vec3d predAcc(0, 0, 0);
-  Vec3d predAngVel(0, 0, 0);
 
-  est.pos = _pos + _vel * dtPredict;
-  est.vel = _vel + predAcc * dtPredict;
+  est.pos = _pos + _vel * dtPredict + _predictedAcceleration * dtPredict * dtPredict / 2;
+  est.vel = _vel + _predictedAcceleration * dtPredict;
   est.att = _att * Rotationd::FromRotationVector(_angVel * dtPredict);
-  est.angVel = predAngVel;  //assume no change here, either
+  est.angVel = _predictedAngularVelocity;  //assume no change here, either
 
   return est;
 }
 
 void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
                                                 Rotationd const measAtt) {
-  std::lock_guard<std::mutex> guard(_mutexEstimate);
+  std::lock_guard < std::mutex > guard(_mutexEstimate);
   if (!_initialized) {
     _initialized = true;
     _pos = measPos;
@@ -73,13 +75,10 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
     Vec3d const angVel(_angVel);
 
     //TODO should be stored, somehow.
-    Vec3d predAcc(0, 0, 0);
-    Vec3d predAngVel(0, 0, 0);
-
     _pos = pos + vel * dtPredict;
-    _vel = vel + predAcc * dtPredict;
+    _vel = vel + _predictedAcceleration * dtPredict;
     _att = att * Rotationd::FromRotationVector(angVel * dtPredict);
-    _angVel = predAngVel;  //assume no change here, either
+    _angVel = _predictedAngularVelocity;  //assume no change here, either
     _estimateTimer.Reset();
   }
 
