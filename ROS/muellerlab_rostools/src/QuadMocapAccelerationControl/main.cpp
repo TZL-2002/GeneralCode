@@ -52,9 +52,11 @@ int main(int argc, char **argv) {
   double const mainLoopFrequency = 50;  //Hz
 
   Vec3d desiredPosition(0.0, 0.0, 1.0);
+  double desYawAngleDeg = 0; //[deg]
 
-  cout << "Desired position setpoint = " << desiredPosition.x << ","
-       << desiredPosition.y << "," << desiredPosition.z << "\n";
+  cout << "Desired position setpoint = <" << desiredPosition.x << ","
+       << desiredPosition.y << "," << desiredPosition.z << ">\n";
+  cout << "Desired yaw angle = " << desYawAngleDeg << "deg\n";
 
   cout << "Waiting for estimator initialization, id = [" << est->GetID()
        << "]...\n";
@@ -115,13 +117,14 @@ int main(int argc, char **argv) {
     Rotationf yawCorrection = Rotationd::FromEulerYPR(float(yaw), 0, 0);
     Vec3f cmdAccYawed = yawCorrection.Inverse() * cmdAcc;
 
-    if (yaw > M_PI) {
-      yaw -= 2 * M_PI;
-    } else if (yaw < -M_PI) {
-      yaw += 2 * M_PI;
+    double yawError = desYawAngleDeg*M_PI/180 - yaw;
+    if (yawError > M_PI) {
+      yawError -= 2 * M_PI;
+    } else if (yawError < -M_PI) {
+      yawError += 2 * M_PI;
     }
 
-    float const desYawRate = -yaw / timeConstYaw;
+    float const desYawRate = yawError / timeConstYaw;
 
     //Publish the commands:
     muellerlab_rostools::radio_command cmdMsg;

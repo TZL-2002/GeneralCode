@@ -62,7 +62,8 @@ int main(void) {
   double const periodMocapSystem = 1.0 / 100.0;  //[s] time between mocap measurments
   double const periodOffboardMainLoop = 1.0 / 50.0;  //[s] time between offboard main loop runs
 
-  double const timeDelayOffboardControlLoop = 0.10;  //[s] TODO: we should measure this!
+  double const timeDelayOffboardControlLoopTrue = 0.03;  //[s] TODO: we should measure this!
+  double const timeDelayOffboardControlLoopEstimate = 0.03;  //[s]
 
   //noise in the UWB system:
   double uwbNoiseStdDev = 50e-3;  //[m]
@@ -131,6 +132,8 @@ int main(void) {
 
   //where we want the quadcopter to fly to:
   Vec3d desiredPosition(0, 0, 1.5);
+  double desYawAngleDeg = 0;  //[deg]
+
   double posAmpl = 0.0;  //[m]
   double posFreq = 1.0;  //[rad/s]
 
@@ -140,13 +143,11 @@ int main(void) {
 
   printf("Starting simulation\n");
   Timer t(&simTimer);
-  double periodPrintStatus = 1.0;  //[s]
-
   quad->SetPosition(initErrPos);
   quad->SetAttitude(initErrAtt);
 
   Simulation::CommunicationsDelay<RadioTypes::RadioMessageDecoded::RawMessage> cmdRadioChannel(
-      &simTimer, timeDelayOffboardControlLoop);
+      &simTimer, timeDelayOffboardControlLoopTrue);
 
   Timer timerPrint(&simTimer);
   Timer timerMocap(&simTimer);
@@ -159,8 +160,8 @@ int main(void) {
     uwbNetwork->Run();
     simTimer.AdvanceMicroSeconds(uint64_t(dt * 1e6));
 
-    if (timerPrint.GetSeconds<double>() > periodPrintStatus) {
-      timerPrint.AdjustTimeBySeconds(-periodPrintStatus);
+    if (timerPrint.GetSeconds<double>() > 1) {
+      timerPrint.AdjustTimeBySeconds(-1);
       printf("Current sim time = %fs\n", t.GetSeconds<double>());
     }
 
@@ -180,7 +181,7 @@ int main(void) {
       RadioTypes::RadioMessageDecoded::RawMessage rawMsg;
       if (controllerType == CTRL_OFFBOARD_RATES) {
         MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
-            0);
+            timeDelayOffboardControlLoopEstimate);
 
         Vec3d cmdAngVel;
         double cmdThrust;
@@ -193,7 +194,7 @@ int main(void) {
                                                             rawMsg.raw);
       } else if (controllerType == CTRL_OFFBOARD_ACCELERATION) {
         MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
-            0);
+            timeDelayOffboardControlLoopEstimate);
 
         Vec3f const cmdAcc = ctrlPos.GetDesAcceleration(Vec3f(estState.pos),
                                                         Vec3f(estState.vel),
@@ -206,13 +207,14 @@ int main(void) {
         Rotationf yawCorrection = Rotationd::FromEulerYPR(float(yaw), 0, 0);
         Vec3f cmdAccYawed = yawCorrection.Inverse() * cmdAcc;
 
-        if (yaw > M_PI) {
-          yaw -= 2 * M_PI;
-        } else if (yaw < -M_PI) {
-          yaw += 2 * M_PI;
+        double yawError = desYawAngleDeg * M_PI / 180 - yaw;
+        if (yawError > M_PI) {
+          yawError -= 2 * M_PI;
+        } else if (yawError < -M_PI) {
+          yawError += 2 * M_PI;
         }
 
-        float const desYawRate = -yaw / timeConstYaw;
+        float const desYawRate = yawError / timeConstYaw;
 
         //Publish the commands:
         RadioTypes::RadioMessageDecoded::CreateAccelerationCommand(vehicleId, 0,
@@ -256,7 +258,7 @@ int main(void) {
 //      att = estState.att;
 //      angVel = estState.angVel;
 //    } else {
-      quad->GetEstimate(pos, vel, att, angVel);
+    quad->GetEstimate(pos, vel, att, angVel);
 //    }
     logfile << toCSV(pos);
     logfile << toCSV(vel);
