@@ -428,7 +428,12 @@ void QuadcopterLogic::RunControllerExternalAcceleration() {
     desAtt = Rotationf::FromRotationVector(rotAx * (angle / n));
   }
 
-  Vec3f desAngVel = _attCtr.GetDesiredAngularVelocity(desAtt, estAtt);
+  //we need to construct a zero-yaw attitude estimate, since the controller is sending us commands in this frame
+  float y, p, r;
+  estAtt.ToEulerYPR(y,p,r);
+  Rotationf estAttNoYaw = Rotationf::FromEulerYPR(0, p, r);
+
+  Vec3f desAngVel = _attCtr.GetDesiredAngularVelocity(desAtt, estAttNoYaw);
   desAngVel.z = desYawRate;
 
   Vec3f const desTorque = _angVelCtrl.GetDesiredTorques(desAngVel, estAngVel);
