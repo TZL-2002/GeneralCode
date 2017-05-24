@@ -71,7 +71,7 @@ Quadcopter::Quadcopter(
   //create the radio
   _radio.reset(new UWBRadio(masterTimer, id));
 
-  _logic.Initialise(quadcopterType);
+  _logic.Initialise(quadcopterType, id);
 }
 
 void Quadcopter::Run() {

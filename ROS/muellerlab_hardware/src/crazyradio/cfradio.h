@@ -47,7 +47,7 @@ typedef struct {
 extern "C" {
 #endif
 int cfradio_open(cfradio *radio, libusb_context *ctx, cfradio_fetcher fetcher,
-                 cfradio_handler handler);
+                 cfradio_handler handler, int vehId);
 int cfradio_close(cfradio *radio);
 
 // Call when you want the radio to immediately start doing something

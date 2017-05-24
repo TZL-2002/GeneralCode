@@ -132,13 +132,16 @@ int handle_message(int status, crtp_message_t *msg) {
       std::lock_guard<std::mutex> guard(latestTelemetry.telMutex);
 
       if (src.packetNumber != latestTelemetry.telMsgOut.packetNumber) {
-        printf("Telemetry packet Rx ID error, old | new: packetNumber %d | %d\n",
-               latestTelemetry.telMsgOut.packetNumber, src.packetNumber);
+        printf(
+            "Telemetry packet Rx ID error, old | new: packetNumber %d | %d\n",
+            latestTelemetry.telMsgOut.packetNumber, src.packetNumber);
         //nothing to do, though
       } else {
         //packet OK!
-        Vec3f attYPR = Rotationf::FromVectorPartOfQuaternion(
-            Vec3f(src.attitude[0], src.attitude[1], src.attitude[2])).ToEulerYPR();
+        Vec3f attYPR =
+            Rotationf::FromVectorPartOfQuaternion(
+                Vec3f(src.attitude[0], src.attitude[1], src.attitude[2]))
+                .ToEulerYPR();
         for (int i = 0; i < 3; i++) {
           latestTelemetry.telMsgOut.position[i] = src.position[i];
           latestTelemetry.telMsgOut.velocity[i] = src.velocity[i];
@@ -187,10 +190,24 @@ int main(int argc, char *argv[]) {
   //ROS setup
   ////////////////////////////////////////////////////////////////
   ros::init(argc, argv, "crazyradio");
+
+  if (argc < 2) {
+    printf("ERROR: Must specify the vehicle ID\n");
+    return -1;
+  }
+
+  int vehicleId = atol(argv[1]);
+  if(vehicleId <=0 || vehicleId >255){
+    printf("ERROR: invalid vehicle ID\n");
+    return -1;
+  }
+
+
   ros::NodeHandle n;
   ros::Subscriber subRadioCmd = n.subscribe("radio_command", 1000,
                                             callbackRadioCmd);
   pubTelemetry = n.advertise<muellerlab_rostools::telemetry>("telemetry", 1000);
+
 
   ////////////////////////////////////////////////////////////////
   //USB setup
@@ -202,7 +219,8 @@ int main(int argc, char *argv[]) {
   }
 
   //int cfradio_open(cfradio *radio, libusb_context *ctx, cfradio_fetcher fetcher, cfradio_handler handler) {
-  if (cfradio_open(&radio, ctx, fetch_message, handle_message) != 0) {
+  if (cfradio_open(&radio, ctx, fetch_message, handle_message, vehicleId)
+      != 0) {
     return 1;
   }
 
@@ -225,7 +243,7 @@ int main(int argc, char *argv[]) {
   struct timeval tv;
   memset(&tv, 0, sizeof(tv));
 
-  printf("Waiting for messages...\n");
+  printf("Waiting for messages (vehicle id=%d)...\n", vehicleId);
 
   //Start ROS spinner:
   ros::AsyncSpinner spinner(0);

@@ -28,6 +28,17 @@ void callback_estimator(const muellerlab_rostools::mocap_output& msg) {
 int main(int argc, char **argv) {
   ros::init(argc, argv, "quad_mocap_acceleration_control");
 
+  if (argc < 2) {
+    printf("ERROR: Must specify the vehicle ID\n");
+    return -1;
+  }
+
+  int vehicleId = atol(argv[1]);
+  if(vehicleId <=0 || vehicleId >255){
+    printf("ERROR: invalid vehicle ID\n");
+    return -1;
+  }
+
   ros::NodeHandle n;
   ros::Subscriber subMocap = n.subscribe("mocap_output", 1000,
                                          callback_estimator);
@@ -35,8 +46,6 @@ int main(int argc, char **argv) {
       .advertise<muellerlab_rostools::estimator_output>("estimator", 1000);
   ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
       "radio_command", 1000);
-
-  unsigned const vehicleId = 1;
 
   double const systemLatencyTime = 30e-3;  // latency in measurements & commands[s]
 

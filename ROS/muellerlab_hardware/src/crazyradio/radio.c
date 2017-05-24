@@ -34,7 +34,7 @@ int submit_transfer(cfradio *radio, int dir);
 int submit_null(cfradio *radio);
 
 int cfradio_open(cfradio *radio, libusb_context *ctx, cfradio_fetcher fetcher,
-                 cfradio_handler handler) {
+                 cfradio_handler handler, int vehId) {
   radio->fetcher = fetcher;
   radio->handler = handler;
   radio->state = CFRADIO_STATE_IDLE;
@@ -68,8 +68,31 @@ int cfradio_open(cfradio *radio, libusb_context *ctx, cfradio_fetcher fetcher,
   // Configuring radio
   int res = 0;
 
+  //TODO: mwm -- this seems to follow a different convention than the onboard,
+  //  specifically, the order of the bytes are flipped. Not sure why this happens.
+  // Also, it seems that we cannot set an ID to simply 0, so we add E7 to the second field.
+  // This has to be mirrorred in the PC-side radio app
+  uint64_t radioAddress = 0;
+  if (vehId > 0 && vehId <=255){
+    radioAddress = vehId;
+    radioAddress += 256*0xE7;
+  }
+  else{
+    printf("Illegal vehicle ID!\n");
+    return -1;
+  }
+  /*
+  printf("Vehicle id = <%d>\n", vehId);
+	printf("Radio address, byte-wise: ");
+	uint8_t const *tmp = (uint8_t*) (&radioAddress);
+	for(int i=7; i>=0; i--){
+    printf("%0X,", (int)tmp[i]);
+	}
+	printf("\n");
+	*/
+
   res |= set_radio_channel(radio->handle, 80);
-  res |= set_radio_address(radio->handle, 0xE7E7E7E7E7);
+  res |= set_radio_address(radio->handle, radioAddress);
   res |= set_data_rate(radio->handle, 2);
   res |= set_cont_carrier(radio->handle, false);
   res |= set_radio_power(radio->handle, 3);  // 0dBm

@@ -89,7 +89,7 @@ int main(int argc, char **argv) {
   double motorInertia = 4.2e-8;
   Vec3d centreOfMassOffset(0, 0, 0);  //[m]
 
-  uint8_t quadId = 1;  //for the UWB network
+  uint8_t quadId = 1;
   Onboard::QuadcopterConstants::QuadcopterType quadcopterType = Onboard::QuadcopterConstants::QC_TYPE_CF_STANDARD;
 
   //noise in the UWB system:

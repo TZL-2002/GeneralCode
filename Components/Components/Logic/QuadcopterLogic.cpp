@@ -52,14 +52,14 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
 
   _firstPanicReason = 0;
 
-  _myId = 1;  //TODO, FIXME: for now, all vehicles share a number
+  _myId = 0;
 
   _telPacketCounter = 0;
 
   ResetGyroCalibration();
 }
 
-void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type) {
+void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type, uint8_t vehId) {
   //control (tuning) parameters:
   const float posControl_natFreq = 2.0f;
   const float posControl_damping = 0.7f;
@@ -69,6 +69,8 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type) {
 
   const float angVelControl_timeConst_z = 0.5f;
   const float attControl_timeConst_z = 1.0f;
+
+  _myId = vehId;
 
   //physical constants:
   _quadType = type;
@@ -541,6 +543,7 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
 {
   printf("Quad logic debugging status, over %d cycles\n", _cycleCounter);
   printf("Quad type = <%s>\n", QuadcopterConstants::GetNameString(_quadType));
+  printf("Vehicle Id = <%d>\n", _myId);
   printf("\tState = ");
   switch (_state) {
     case FS_FULLY_AUTONOMOUS:

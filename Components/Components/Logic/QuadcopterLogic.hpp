@@ -17,7 +17,7 @@ class QuadcopterLogic {
  public:
   QuadcopterLogic(BaseTimer* const timer);
 
-  void Initialise(QuadcopterConstants::QuadcopterType type);
+  void Initialise(QuadcopterConstants::QuadcopterType type, uint8_t vehId);
 
   void Run();
 
