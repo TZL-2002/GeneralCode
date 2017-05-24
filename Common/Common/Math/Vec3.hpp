@@ -12,10 +12,11 @@ template<typename Real>
 class Vec3;
 
 //Some operator overloading (declaration):
-template<typename Real>
-inline Vec3<Real> operator*(const Real lhs, const Vec3<Real> rhs);
-template<typename Real>
-inline Vec3<Real> operator*(const Vec3<Real> lhs, const Real rhs);
+// NB: Do not define an instantiation with Real=float and ScalarType=double -- we don't want this implicitly!
+template<typename Real, typename ScalarType>
+Vec3<Real> operator*(const ScalarType lhs, const Vec3<Real> rhs);
+template<typename Real, typename ScalarType>
+Vec3<Real> operator*(const Vec3<Real> rhs, const ScalarType lhs);
 
 //! 3D vector class
 /*!
@@ -157,24 +158,6 @@ class Vec3 {
   }
 };
 
-template<typename Real>
-inline Vec3<Real> operator*(const Real lhs, const Vec3<Real> rhs) {
-  return Vec3<Real>(lhs * rhs.x, lhs * rhs.y, lhs * rhs.z);
-}
-template<typename Real>
-inline Vec3<Real> operator*(const Vec3<Real> lhs, const Real rhs) {
-  return Vec3<Real>(lhs.x * rhs, lhs.y * rhs, lhs.z * rhs);
-}
-
-template<typename Real>
-inline Vec3<Real> operator*(const int lhs, const Vec3<Real> rhs) {
-  return Vec3<Real>(lhs * rhs.x, lhs * rhs.y, lhs * rhs.z);
-}
-template<typename Real>
-inline Vec3<Real> operator*(const Vec3<Real> lhs, const int rhs) {
-  return Vec3<Real>(lhs.x * rhs, lhs.y * rhs, lhs.z * rhs);
-}
-
 template<>
 inline double Vec3<double>::tsqrt(double in) {
   return sqrt(in);
@@ -188,3 +171,24 @@ inline float Vec3<float>::tsqrt(float in) {
 typedef Vec3<float> Vec3f;
 typedef Vec3<double> Vec3d;
 
+//Multiply with scalar of same type as Vec3:
+template<typename Real>
+Vec3<Real> operator*(const Vec3<Real> lhs, const Real rhs) {
+  return Vec3<Real>(rhs * lhs.x, rhs * lhs.y, rhs * lhs.z);
+}
+
+template<typename Real>
+Vec3<Real> operator*(const Real lhs, const Vec3<Real> rhs) {
+  return Vec3<Real>(lhs * rhs.x, lhs * rhs.y, lhs * rhs.z);
+}
+
+//Multiply with scalar of integer type:
+template<typename Real>
+Vec3<Real> operator*(const Vec3<Real> lhs, const int rhs) {
+  return Vec3<Real>(rhs * lhs.x, rhs * lhs.y, rhs * lhs.z);
+}
+
+template<typename Real>
+Vec3<Real> operator*(const int lhs, const Vec3<Real> rhs) {
+  return Vec3<Real>(lhs * rhs.x, lhs * rhs.y, lhs * rhs.z);
+}

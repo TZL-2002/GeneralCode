@@ -45,7 +45,7 @@ void TestRotations(void) {
   rv = Vec3<Real>(1, 1, 0);
   while (rv.GetNorm2() > Real(M_PI)) {
     printf("REducing\n");
-    rv -= 2 * M_PI * rv / rv.GetNorm2();
+    rv -= 2 * Real(M_PI) * rv / rv.GetNorm2();
   }
   vout = Rotation<Real>::FromRotationVector(rv).ToRotationVector();
   printf("In vec  = %.3f, %.3f, %.3f\n", double(rv.x), double(rv.y),
