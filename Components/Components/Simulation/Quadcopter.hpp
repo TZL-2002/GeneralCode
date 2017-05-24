@@ -3,6 +3,8 @@
 #include <vector>
 #include <memory>
 #include <iostream>
+#include <random>
+
 #include <Eigen/Dense>
 
 #include "Common/Math/Vec3.hpp"
@@ -129,6 +131,12 @@ class Quadcopter : public SimulationObject {
   Onboard::QuadcopterLogic _logic;
 
   std::shared_ptr<UWBRadio> _radio;
+
+  //Noise characteristics:
+  double _stdDevAccNoise, _stdDevRateGyroNoise;
+
+  std::default_random_engine _generator;
+  std::normal_distribution<double> _normalDistribution;
 };
 
 }  //namespace Simulation

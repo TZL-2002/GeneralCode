@@ -2,14 +2,13 @@
 
 using namespace Simulation;
 
-Quadcopter::Quadcopter(BaseTimer* const masterTimer, double mass,
-                       Eigen::Matrix<double, 3, 3> inertiaMatrix,
-                       double armLength, Vec3d centreOfMassError,
-                       double motorMinSpeed, double motorMaxSpeed,
-                       double propThrustFromSpeedSqr,
-                       double propTorqueFromSpeedSqr, double motorTimeConst,
-                       double motorInertia, uint8_t id,
-                       Onboard::QuadcopterConstants::QuadcopterType quadcopterType)
+Quadcopter::Quadcopter(
+    BaseTimer* const masterTimer, double mass,
+    Eigen::Matrix<double, 3, 3> inertiaMatrix, double armLength,
+    Vec3d centreOfMassError, double motorMinSpeed, double motorMaxSpeed,
+    double propThrustFromSpeedSqr, double propTorqueFromSpeedSqr,
+    double motorTimeConst, double motorInertia, uint8_t id,
+    Onboard::QuadcopterConstants::QuadcopterType quadcopterType)
     : SimulationObject(masterTimer),
       _inertiaMatrix(inertiaMatrix),
       _inertiaMatrixInv(inertiaMatrix.inverse()),
@@ -18,7 +17,11 @@ Quadcopter::Quadcopter(BaseTimer* const masterTimer, double mass,
       _vel(0, 0, 0),
       _att(Rotationd::Identity()),
       _angVel(0, 0, 0),
-      _logic(masterTimer) {
+      _logic(masterTimer),
+      _stdDevAccNoise(0.2),//No idea if this is accurate or not...
+      _stdDevRateGyroNoise(0.1),//guesstimated from some flight data. Probably not very accurate
+      _generator(),
+      _normalDistribution(0, 1) {
   _motorSpeedCommands[0] = 0;
   _motorSpeedCommands[1] = 0;
   _motorSpeedCommands[2] = 0;
@@ -154,10 +157,17 @@ void Quadcopter::Run() {
   _logic.SetBatteryMeasurement(battVoltage, battCurrent);
 
   Vec3f rateGyroMeas(_angVel);  // TODO + noise, scaling error, biases
+  rateGyroMeas += Vec3f(float(_normalDistribution(_generator)),
+                        float(_normalDistribution(_generator)),
+                        float(_normalDistribution(_generator)))
+      * float(_stdDevRateGyroNoise);
   _logic.SetIMUMeasurementRateGyro(rateGyroMeas.x, rateGyroMeas.y,
                                    rateGyroMeas.z);
 
   Vec3f accMeas = Vec3f(_att.Inverse() * (acc + Vec3d(0, 0, 9.81)));  // TODO + noise, scaling error, biases
+  accMeas += Vec3f(float(_normalDistribution(_generator)),
+                   float(_normalDistribution(_generator)),
+                   float(_normalDistribution(_generator))) * float(_stdDevAccNoise);
   _logic.SetIMUMeasurementAccelerometer(accMeas.x, accMeas.y, accMeas.z);
 
   //Run the logic TODO: This assumes that the simulation & logic run at the same frequency...

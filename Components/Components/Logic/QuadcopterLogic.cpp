@@ -41,7 +41,7 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
   _nextRangingTargetIdx = 0;
   _cycleCounter = 0;
 
-  _desPos = Vec3f(0, 0, 0.5);
+  _desPos = Vec3f(0, 0, 0.5f);
 
   _testMotorsOn = false;
   _testMotorsThrustFrac = 0;
