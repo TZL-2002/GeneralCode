@@ -53,6 +53,18 @@ int main(int argc, char **argv) {
   //ROS setup
   ////////////////////////////////////////////////////////////////
   ros::init(argc, argv, "simulator");
+
+  if (argc < 2) {
+    printf("ERROR: Must specify the vehicle ID\n");
+    return -1;
+  }
+
+  int vehicleId = atol(argv[1]);
+  if(vehicleId <=0 || vehicleId >255){
+    printf("ERROR: invalid vehicle ID\n");
+    return -1;
+  }
+
   ros::NodeHandle n;
   ros::Subscriber subRadioCmd = n.subscribe("radio_command", 1000,
                                             callbackRadioCmd);
@@ -89,7 +101,6 @@ int main(int argc, char **argv) {
   double motorInertia = 4.2e-8;
   Vec3d centreOfMassOffset(0, 0, 0);  //[m]
 
-  uint8_t quadId = 1;
   Onboard::QuadcopterConstants::QuadcopterType quadcopterType = Onboard::QuadcopterConstants::QC_TYPE_CF_STANDARD;
 
   //noise in the UWB system:
@@ -106,7 +117,7 @@ int main(int argc, char **argv) {
                                  centreOfMassOffset, motorMinSpeed,
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
-                                 motorInertia, quadId, quadcopterType));
+                                 motorInertia, vehicleId, quadcopterType));
 
   //The communication transport delay:
   double const timeDelayOffboardControlLoop = 20e-3;  //[s] TODO: we should measure this!
@@ -196,7 +207,7 @@ int main(int argc, char **argv) {
       muellerlab_rostools::mocap_output mocapOutMsg;
       mocapOutMsg.header.stamp = ros::Time::now();
 
-      mocapOutMsg.vehicleID = quadId;
+      mocapOutMsg.vehicleID = vehicleId;
 
       //TODO: noise!
       Vec3d measPos = quad->GetPosition();
