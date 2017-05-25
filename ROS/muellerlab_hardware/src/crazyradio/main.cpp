@@ -26,6 +26,10 @@ ros::Publisher pubTelemetry;
 static libusb_context *ctx;
 
 static bool running;
+unsigned volatile numCmdsTx = 0;
+unsigned volatile numCmdsReceivedOverNetwork = 0;
+unsigned volatile numTelemetryRx = 0;
+unsigned volatile numTelemetryDecodingErrs = 0;
 
 static cfradio radio;
 static_assert(RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE <= CRTP_MAX_DATA_SIZE, "Cannot have radio packets larger than CRTP_MAX_DATA_SIZE");
@@ -55,6 +59,8 @@ void callbackRadioCmd(const muellerlab_rostools::radio_command& msg) {
   for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
     latestRadioCmdMessage.raw[i] = msg.raw[i];
   }
+
+  numCmdsReceivedOverNetwork++;
 
   static bool printFirst = false;
   if (!printFirst) {
@@ -132,9 +138,12 @@ int handle_message(int status, crtp_message_t *msg) {
       std::lock_guard<std::mutex> guard(latestTelemetry.telMutex);
 
       if (src.packetNumber != latestTelemetry.telMsgOut.packetNumber) {
+        /*
         printf(
             "Telemetry packet Rx ID error, old | new: packetNumber %d | %d\n",
             latestTelemetry.telMsgOut.packetNumber, src.packetNumber);
+            */
+        numTelemetryDecodingErrs++;
         //nothing to do, though
       } else {
         //packet OK!
@@ -153,6 +162,7 @@ int handle_message(int status, crtp_message_t *msg) {
 
         latestTelemetry.telMsgOut.header.stamp = ros::Time::now();
         pubTelemetry.publish(latestTelemetry.telMsgOut);
+        numTelemetryRx++;
       }
 
     } else if (data.type == TelemetryPacket::PACKET_TYPE_GENERIC_FLOAT) {
@@ -197,17 +207,15 @@ int main(int argc, char *argv[]) {
   }
 
   int vehicleId = atol(argv[1]);
-  if(vehicleId <=0 || vehicleId >255){
+  if (vehicleId <= 0 || vehicleId > 255) {
     printf("ERROR: invalid vehicle ID\n");
     return -1;
   }
-
 
   ros::NodeHandle n;
   ros::Subscriber subRadioCmd = n.subscribe("radio_command", 1000,
                                             callbackRadioCmd);
   pubTelemetry = n.advertise<muellerlab_rostools::telemetry>("telemetry", 1000);
-
 
   ////////////////////////////////////////////////////////////////
   //USB setup
@@ -249,6 +257,8 @@ int main(int argc, char *argv[]) {
   ros::AsyncSpinner spinner(0);
   spinner.start();
 
+  int counter = 0;
+
   while (ros::ok()) {
     res = poll(fds, nfds, 50);
     if (res < 0) {
@@ -260,12 +270,20 @@ int main(int argc, char *argv[]) {
       continue;
     }
 
+    counter++;
+    if (counter > 500) {
+      counter = 0;
+      printf(
+          "Num cmds Rx (over ROS) = %d, Tx (over radio) = %d, telemetry Rx = %d, num tel decoding errs = %d\n",
+          numCmdsReceivedOverNetwork, numCmdsTx, numTelemetryRx, numTelemetryDecodingErrs);
+    }
+
     {
+      //Send out commands, if needed:
       std::lock_guard<std::mutex> guard(latestRadioCmdMessage.msgMutex);
       if (latestRadioCmdMessage.isNew) {
         latestRadioCmdMessage.isNew = false;
 
-//        int res = recvfrom(client.netfd, buf, 512, 0, NULL, NULL);
         int size = MIN(CRTP_MAX_DATA_SIZE,
                        RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE);
 
@@ -288,6 +306,7 @@ int main(int argc, char *argv[]) {
         messageToBeTx.haveMsg = true;
 
         cfradio_notify(&radio);
+        numCmdsTx++;
       }
     }
 

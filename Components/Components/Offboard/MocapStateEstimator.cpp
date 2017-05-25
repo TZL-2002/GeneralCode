@@ -2,6 +2,8 @@
 
 using namespace Offboard;
 
+unsigned const MAX_NUM_CONSECUTIVE_REJECTION = 3;  //TODO: make this a parameter
+
 MocapStateEstimator::MocapStateEstimator(BaseTimer* const masterTimer,
                                          unsigned const id)
     : _id(id),
@@ -45,7 +47,8 @@ MocapStateEstimator::MocapEstimatedState MocapStateEstimator::GetPrediction(
 
   MocapEstimatedState est;
 
-  est.pos = _pos + _vel * dtPredict + _predictedAcceleration * dtPredict * dtPredict / 2;
+  est.pos = _pos + _vel * dtPredict
+      + _predictedAcceleration * dtPredict * dtPredict / 2;
   est.vel = _vel + _predictedAcceleration * dtPredict;
   est.att = _att * Rotationd::FromRotationVector(_angVel * dtPredict);
   est.angVel = _predictedAngularVelocity;  //assume no change here, either
@@ -55,7 +58,7 @@ MocapStateEstimator::MocapEstimatedState MocapStateEstimator::GetPrediction(
 
 void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
                                                 Rotationd const measAtt) {
-  std::lock_guard < std::mutex > guard(_mutexEstimate);
+  std::lock_guard<std::mutex> guard(_mutexEstimate);
   if (!_initialized) {
     _initialized = true;
     _pos = measPos;
@@ -85,10 +88,19 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
   //decide whether to reject the measurements:
   double const distMeasPos = (measPos - _pos).GetNorm2();
   double const distMeasAtt = (measAtt.Inverse() * _att).GetAngle();
+
+  bool shouldRejectMeas = false;
   if ((distMeasPos > _measRejectDistTranslation)
       or (distMeasAtt > _measRejectDistRotation)) {
+    shouldRejectMeas = true;
+  }
+
+  if (shouldRejectMeas
+      && _numMeasRejectedConsecutively < MAX_NUM_CONSECUTIVE_REJECTION) {
     _numMeasRejected++;
+    _numMeasRejectedConsecutively++;
   } else {
+    _numMeasRejectedConsecutively = 0;
     /////////Run the attitude estimate:
     double const dtMeas = _lastGoodMeasUpdate.GetSeconds<double>();
 

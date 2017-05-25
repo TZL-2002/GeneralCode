@@ -17,12 +17,16 @@ using namespace std;
 
 shared_ptr<MocapStateEstimator> est;
 
+double volatile lastMeasPosz = 0;
+
 void callback_estimator(const muellerlab_rostools::mocap_output& msg) {
-  if (est->GetID() == msg.vehicleID) {
+  //TODO FIXME: For now, we always assume the mocap is us. Mocap doesn't know about IDs yet.
+//  if (est->GetID() == msg.vehicleID) {
     est->UpdateWithMeasurement(
         Vec3d(msg.posx, msg.posy, msg.posz),
         Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
-  }
+  lastMeasPosz = msg.posz;
+//  }
 }
 
 int main(int argc, char **argv) {
@@ -59,7 +63,7 @@ int main(int argc, char **argv) {
 
   double const systemLatencyTime = 30e-3;  // latency in measurements & commands[s]
 
-  Vec3d desiredPosition(1, 0, 1.0);
+  Vec3d desiredPosition(1, 0, 2.0);
 
   cout << "Desired position setpoint = <" << desiredPosition.x << ","
        << desiredPosition.y << "," << desiredPosition.z << ">\n";
@@ -117,6 +121,14 @@ int main(int argc, char **argv) {
     ctrl.Run(estState.pos, estState.vel, estState.att, desiredPosition,
              Vec3d(0, 0, 0), Vec3d(0, 0, 0), cmdAngVel, cmdThrust);
 
+    //todo, fixme: hack-ish thrust limits.
+    if (cmdThrust < 0){
+      cmdThrust = 0;
+    }
+    else if(cmdThrust > 20){
+      cmdThrust = 20;
+    }
+
     //Tell the estimator:
     est->SetPredictedValues(
         cmdAngVel,
@@ -128,6 +140,9 @@ int main(int argc, char **argv) {
     cmdMsg.vehicleID = vehicleId;
     uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
     if (useRatesCommands) {
+      //printf("%f, %f, %f", estState.pos[0],estState.pos[1],  estState.pos[2]);
+      //printf("\tmeas=%f, ", lastMeasPosz );
+      //printf("\r\t\t\t\t\t\t%f, %f, %f, %f\n", cmdThrust, cmdAngVel[0], cmdAngVel[1], cmdAngVel[2]);
       RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
                                                           float(cmdThrust),
                                                           Vec3f(cmdAngVel),

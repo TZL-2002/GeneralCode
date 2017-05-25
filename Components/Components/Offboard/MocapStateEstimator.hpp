@@ -94,7 +94,7 @@ class MocapStateEstimator {
   //Our prediction info:
   Vec3d _predictedAcceleration, _predictedAngularVelocity;
 
-  unsigned _numMeasRejected;
+  unsigned _numMeasRejected, _numMeasRejectedConsecutively;
 
   //Constants:
   double _lowPassFiltTimeConstEquivAttitude;  //Equivalent cts-time first-order filter time constant for attitude [s]
