@@ -61,7 +61,8 @@ void OnTimer(void* p) {
 
 static void usage() {
   printf("usage:\n");
-  printf("Normal operation: quad {start|stop|status|test|setQuadType|setVehicleId}\n");
+  printf(
+      "Normal operation: quad {start|stop|status|test|setQuadType|setVehicleId}\n");
   printf("To print ranging results, use `quad start v`\n");
   printf("\tTest modes:\n");
   printf("\t`quad test thrust 0.5` -> Test thrust = 0.5 weight\n");
@@ -369,12 +370,13 @@ int quad_main(int argc, char *argv[]) {
     }
 
     int vehId = 0;
-    if (0 != param_get(param_find("VEHICLE_ID"), &quadType)) {
+    if (0 != param_get(param_find("VEHICLE_ID"), &vehId)) {
       printf("Failed to get param <VEHICLE_ID>\n");
       vehId = 0;
     }
 
-    logic.Initialise(Onboard::QuadcopterConstants::QuadcopterType(quadType), vehId);
+    logic.Initialise(Onboard::QuadcopterConstants::QuadcopterType(quadType),
+                     vehId);
 
     daemon_task = px4_task_spawn_cmd("logic_quad", SCHED_DEFAULT,
     SCHED_PRIORITY_DEFAULT,
@@ -460,12 +462,10 @@ int quad_main(int argc, char *argv[]) {
           printf("Now you *MUST* run `param save` to store the params\n");
         }
         return 0;
-      }
-      else{
+      } else {
         printf("Invalid type\n");
       }
-    }
-    else{
+    } else {
       printf("Too few arguments\n");
     }
 
@@ -484,8 +484,7 @@ int quad_main(int argc, char *argv[]) {
   if (!strcmp(argv[1], "setVehicleId")) {
     if (argc >= 3) {
       int vehIdIn = atoi(argv[2]);
-      if ((vehIdIn >= 1)
-          && (vehIdIn <= 255)){
+      if ((vehIdIn >= 1) && (vehIdIn <= 255)) {
         //valid argument
         printf("setting vehicle ID to %d\n", vehIdIn);
 
@@ -496,12 +495,10 @@ int quad_main(int argc, char *argv[]) {
           printf("Now you *MUST* run `param save` to store the params\n");
         }
         return 0;
-      }
-      else{
+      } else {
         printf("Invalid type\n");
       }
-    }
-    else{
+    } else {
       printf("Too few arguments\n");
     }
 
