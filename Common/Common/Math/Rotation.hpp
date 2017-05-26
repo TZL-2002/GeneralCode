@@ -131,7 +131,7 @@ class Rotation {
   }
 
   Vec3<Real> ToRotationVector(void) const {
-    const Vec3<Real> n(_v[1], _v[2], _v[3]);
+    const Vec3<Real> n = ToVectorPartOfQuaternion();
     const Real norm = n.GetNorm2();
     const Real angle = tasin(norm) * 2;
     if (angle < MIN_ANGLE) {
