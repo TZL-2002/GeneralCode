@@ -21,6 +21,7 @@ enum Type {
   positionCommand = 3,
   externalAccelerationCmd = 4,
   externalRatesCmd = 5,
+  idleCommand = 6,
 };
 
 struct RadioMessageDecoded {
@@ -116,6 +117,14 @@ struct RadioMessageDecoded {
                                           uint8_t rawOut[RAW_PACKET_SIZE]) {
     rawOut[IDX_TYPE] = emergencyKillAll;
     rawOut[IDX_TARGET_ID] = 0;  //goes to all vehicles anyway
+    rawOut[IDX_FLAGS] = flags;
+  }
+
+  static inline void CreateIdleCommand(uint8_t const targetId,
+                                           uint8_t const flags,
+                                           uint8_t rawOut[RAW_PACKET_SIZE]) {
+    rawOut[IDX_TYPE] = idleCommand;
+    rawOut[IDX_TARGET_ID] = targetId;
     rawOut[IDX_FLAGS] = flags;
   }
 

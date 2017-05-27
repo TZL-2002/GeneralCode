@@ -80,9 +80,36 @@ int main(int argc, char **argv) {
       std::this_thread::sleep_for(std::chrono::milliseconds(50));
     }
   }
-  cout << "Estimator initialized, continuing.\n";
 
+  int const STARTUP_TIME = 1;
+  cout << "Estimator initialized, continuing. Now sending " << STARTUP_TIME
+       << "s worth of `idle` commands.\n";
+
+  Timer t2(&timer);
   ros::Rate loop_rate(mainLoopFrequency);
+
+  while (t2.GetSeconds<double>() < STARTUP_TIME) {
+    ros::spinOnce();
+
+    uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
+    muellerlab_rostools::radio_command cmdMsg;
+    cmdMsg.header.stamp = ros::Time::now();
+    cmdMsg.vehicleID = vehicleId;
+    RadioTypes::RadioMessageDecoded::CreateIdleCommand(vehicleId, 0, rawMsg);
+    for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
+      cmdMsg.raw[i] = rawMsg[i];
+    }
+    cmdMsg.debugvals[0] = 0;
+    cmdMsg.debugvals[1] = 0;
+    cmdMsg.debugvals[2] = 0;
+    cmdMsg.debugvals[3] = 0;
+    pubCmd.publish(cmdMsg);
+
+    loop_rate.sleep();
+  }
+
+  cout << "Done. Starting main controller.\n";
+
   while (ros::ok()) {
     ros::spinOnce();
 

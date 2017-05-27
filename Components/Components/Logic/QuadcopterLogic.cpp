@@ -203,6 +203,9 @@ void QuadcopterLogic::Run() {
           case RadioTypes::externalRatesCmd:
             _state = FS_EXTERNAL_RATES_CONTROL;
             break;
+          case RadioTypes::idleCommand:
+            _state = FS_IDLE;
+            break;
         }  // switch (_radioMessage.msg.type)
       }  // if ((_state != FS_PANIC) && (_state != FS_KILLED))
     }

@@ -22,9 +22,9 @@ double volatile lastMeasPosz = 0;
 void callback_estimator(const muellerlab_rostools::mocap_output& msg) {
   //TODO FIXME: For now, we always assume the mocap is us. Mocap doesn't know about IDs yet.
 //  if (est->GetID() == msg.vehicleID) {
-    est->UpdateWithMeasurement(
-        Vec3d(msg.posx, msg.posy, msg.posz),
-        Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
+  est->UpdateWithMeasurement(
+      Vec3d(msg.posx, msg.posy, msg.posz),
+      Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
   lastMeasPosz = msg.posz;
 //  }
 }
@@ -38,7 +38,7 @@ int main(int argc, char **argv) {
   }
 
   int vehicleId = atol(argv[1]);
-  if(vehicleId <=0 || vehicleId >255){
+  if (vehicleId <= 0 || vehicleId > 255) {
     printf("ERROR: invalid vehicle ID\n");
     return -1;
   }
@@ -79,9 +79,36 @@ int main(int argc, char **argv) {
       std::this_thread::sleep_for(std::chrono::milliseconds(50));
     }
   }
-  cout << "Estimator initialized, continuing.\n";
 
+  int const STARTUP_TIME = 1;
+  cout << "Estimator initialized, continuing. Now sending " << STARTUP_TIME
+       << "s worth of `idle` commands.\n";
+
+  Timer t2(&timer);
   ros::Rate loop_rate(mainLoopFrequency);
+
+  while (t2.GetSeconds<double>() < STARTUP_TIME) {
+    ros::spinOnce();
+
+    uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
+    muellerlab_rostools::radio_command cmdMsg;
+    cmdMsg.header.stamp = ros::Time::now();
+    cmdMsg.vehicleID = vehicleId;
+    RadioTypes::RadioMessageDecoded::CreateIdleCommand(vehicleId, 0, rawMsg);
+    for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
+      cmdMsg.raw[i] = rawMsg[i];
+    }
+    cmdMsg.debugvals[0] = 0;
+    cmdMsg.debugvals[1] = 0;
+    cmdMsg.debugvals[2] = 0;
+    cmdMsg.debugvals[3] = 0;
+    pubCmd.publish(cmdMsg);
+
+    loop_rate.sleep();
+  }
+
+  cout << "Done. Starting main controller.\n";
+
   while (ros::ok()) {
     ros::spinOnce();
 
@@ -122,10 +149,9 @@ int main(int argc, char **argv) {
              Vec3d(0, 0, 0), Vec3d(0, 0, 0), cmdAngVel, cmdThrust);
 
     //todo, fixme: hack-ish thrust limits.
-    if (cmdThrust < 0){
+    if (cmdThrust < 0) {
       cmdThrust = 0;
-    }
-    else if(cmdThrust > 20){
+    } else if (cmdThrust > 20) {
       cmdThrust = 20;
     }
 
@@ -140,9 +166,6 @@ int main(int argc, char **argv) {
     cmdMsg.vehicleID = vehicleId;
     uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
     if (useRatesCommands) {
-      //printf("%f, %f, %f", estState.pos[0],estState.pos[1],  estState.pos[2]);
-      //printf("\tmeas=%f, ", lastMeasPosz );
-      //printf("\r\t\t\t\t\t\t%f, %f, %f, %f\n", cmdThrust, cmdAngVel[0], cmdAngVel[1], cmdAngVel[2]);
       RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
                                                           float(cmdThrust),
                                                           Vec3f(cmdAngVel),
