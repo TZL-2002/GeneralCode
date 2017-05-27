@@ -97,11 +97,21 @@ void readJSThread(int joy_fd, js_event js, int num_of_axis,
 int main(int argc, char **argv) {
   ros::init(argc, argv, "joystick_controller");
 
+  if (argc < 2) {
+    printf("ERROR: Must specify the vehicle ID\n");
+    return -1;
+  }
+
+  int vehicleId = atol(argv[1]);
+  if (vehicleId <= 0 || vehicleId > 255) {
+    printf("ERROR: invalid vehicle ID\n");
+    return -1;
+  }
+
   ros::NodeHandle n;
   ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
       "radio_command", 1000);
 
-  unsigned const vehicleId = 1;
   int joy_fd, num_of_axis = 0, num_of_buttons = 0, x;
   char name_of_joystick[80];
   struct js_event js;
