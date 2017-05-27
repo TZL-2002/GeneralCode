@@ -39,9 +39,9 @@ struct RadioMessageDecoded {
   };
 
   enum {
-    MAX_VAL_CMD_THRUST = 15,
-    MAX_VAL_CMD_ANG_RATES = 10,
-    MAX_VAL_CMD_POS = 10,
+    MAX_VAL_CMD_THRUST = 35,
+    MAX_VAL_CMD_ANG_RATES = 35,
+    MAX_VAL_CMD_POS = 20,
     MAX_VAL_CMD_ACCELERATION = 30,
     MAX_VAL_DEFAULT = 1,
   };
@@ -53,12 +53,23 @@ struct RadioMessageDecoded {
   static void encodeToRadioByte(float const valIn, float const limit,
                                 unsigned const indx,
                                 uint8_t bytes[RAW_PACKET_SIZE]) {
-    int out = int(valIn * RADIO_FLOAT_ENCODED_HALF / limit + 0.5f)
-        + RADIO_FLOAT_ENCODED_HALF;
-    if (out < 0) {
-      out = 0;
-    } else if (out >= RADIO_FLOAT_ENCODED_MAX) {
+    int out;
+    if((valIn > -limit) && (valIn < limit)){
+      //in acceptable range
+      out = int(valIn * RADIO_FLOAT_ENCODED_HALF / limit + 0.5f)
+            + RADIO_FLOAT_ENCODED_HALF;
+    }
+    else if(valIn > -limit){
+      //max value:
       out = RADIO_FLOAT_ENCODED_MAX - 1;
+    }
+    else if(valIn < limit){
+      //min value:
+      out = 0;
+    }
+    else{
+      //NAN:
+      out = 0;
     }
 
     //This is probably super non-portable, and a total hack...

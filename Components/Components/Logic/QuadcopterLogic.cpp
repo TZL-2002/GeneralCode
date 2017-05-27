@@ -459,6 +459,10 @@ void QuadcopterLogic::RunControllerExternalRatesControl() {
                           _radioMessage.msg.floats[2],
                           _radioMessage.msg.floats[3]);
 
+  _debug[0] = totalNormThrust;
+  _debug[1] = desAngVel[0];
+  _debug[2] = desAngVel[1];
+
   Vec3f const desTorque = _angVelCtrl.GetDesiredTorques(desAngVel, estAngVel);
 
   _mixer.GetMotorForces(totalNormThrust * _mass, desTorque,

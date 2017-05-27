@@ -122,8 +122,8 @@ int main(void) {
   const float posControl_damping = 0.7f;
   ctrlPos.SetParameters(posControl_natFreq, posControl_damping);
 
-//  controllerType = CTRL_OFFBOARD_RATES;
-  controllerType = CTRL_OFFBOARD_ACCELERATION;
+  controllerType = CTRL_OFFBOARD_RATES;
+//  controllerType = CTRL_OFFBOARD_ACCELERATION;
 
   //create an initial error:
   Vec3d const initErrPos = Vec3d(1, 0, 0);
@@ -133,9 +133,6 @@ int main(void) {
   //where we want the quadcopter to fly to:
   Vec3d desiredPosition(0, 0, 1.5);
   double desYawAngleDeg = 0;  //[deg]
-
-  double posAmpl = 0.0;  //[m]
-  double posFreq = 1.0;  //[rad/s]
 
   //file for logging:
   ofstream logfile;
@@ -154,8 +151,6 @@ int main(void) {
   Timer timerOffboardMainLoop(&simTimer);
 
   while (t.GetSeconds<double>() < endTime) {
-    //want to fly a sinusoid:
-    desiredPosition.x = posAmpl * sin(posFreq * t.GetSeconds<double>());
     quad->Run();
     uwbNetwork->Run();
     simTimer.AdvanceMicroSeconds(uint64_t(dt * 1e6));
