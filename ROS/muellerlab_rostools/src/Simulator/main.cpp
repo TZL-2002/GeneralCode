@@ -271,6 +271,14 @@ int main(int argc, char **argv) {
         telMsgOut.rateGyro[i] = dataPacket1.gyro[i];
       }
 
+      for (int i = 0; i < 4; i++) {
+        telMsgOut.motorForces[i] = dataPacket1.motorForces[i];
+      }
+      telMsgOut.batteryVoltage = dataPacket1.battVoltage;
+      for (int i = 0; i < 3; i++) {
+        telMsgOut.debugVals[i] = dataPacket1.debugVals[i];
+      }
+
       Vec3f attYPR = Rotationf::FromVectorPartOfQuaternion(
           Vec3f(dataPacket2.attitude[0], dataPacket2.attitude[1],
                 dataPacket2.attitude[2])).ToEulerYPR();
