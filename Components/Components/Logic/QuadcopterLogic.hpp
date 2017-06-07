@@ -261,4 +261,43 @@ class QuadcopterLogic {
   uint32_t _telPacketCounter;
 };
 
+class LowPassFilter {
+ public:
+  LowPassFilter(float cutoff_freq) :
+    _cutOffFreq(cutoff_freq),
+    _prev_sample(0.0f){
+    // empty here
+  }
+
+  void initialize(float input){
+    _prev_sample(input);
+  }
+
+  float apply(float input){
+
+    if (_cutOffFreq <= 0.0f) {
+      // no filtering
+      _prev_sample(input);
+      return input;
+  }
+
+    float output = _cutOffFreq * _prev_sample + (1 - _cutOffFreq) * input;
+
+    _prev_sample = output;
+
+    return output;
+  }
+
+  float GetCutOffFreq(void) const {
+          return _cutOffFreq;
+  }
+
+ private:
+
+  float _cutOffFreq;
+//  float _sample;
+  float _prev_sample;
+
+};
+
 }  // namespace Onboard

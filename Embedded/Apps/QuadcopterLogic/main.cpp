@@ -45,11 +45,15 @@ int logicThread(int argc, char *argv[]);
 
 const unsigned ONBOARD_FREQUENCY = 500;  //Hz
 
+const float ONBOARD_CUTOFF_FREQUENCY = 0.85;  // between 0 and one
+
 static bool verbose = false;
 
 static HardwareTimer hwtimer;
 
 Onboard::QuadcopterLogic logic(&hwtimer);
+
+Onboard::LowPassFilter lowpassfilter(ONBOARD_CUTOFF_FREQUENCY);
 
 void OnTimer(void* p) {
   sem_t* _sem = (sem_t*) p;
