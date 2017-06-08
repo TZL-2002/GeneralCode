@@ -1,5 +1,4 @@
 #include "Components/Logic/QuadcopterLogic.hpp"
-#include "Common/Math/LowPassFilter.hpp"
 #include <cerrno>
 
 using namespace Onboard;
