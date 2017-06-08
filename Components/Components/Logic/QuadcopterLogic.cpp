@@ -1,4 +1,5 @@
 #include "Components/Logic/QuadcopterLogic.hpp"
+#include "Common/Math/LowPassFilter.hpp"
 #include <cerrno>
 
 using namespace Onboard;
@@ -9,7 +10,9 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
       _kf(timer),
       _timeSinceLastGoodBattery(timer),
       _timeSinceLastUwb(timer),
-      _timeSinceLastRadioMessage(timer) {
+      _timeSinceLastRadioMessage(timer),
+      _gyrolowpassfilter(1/500, 0.2, Vec3f(0, 0, 0)),
+      _accellowpassfilter(1/500, 0.2, Vec3f(0, 0, 0)) {
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = 0;
     _desMotorForcesForTelemetry[i] = 0;
@@ -24,10 +27,14 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
 
   _imuRateGyro.isNew = false;
   _imuRateGyro.count = 0;
-  _imuRateGyro.meas = Vec3f(0, 0, 0);
+  _imuRateGyro.rawMeas = Vec3f(0, 0, 0);
+
   _imuAccelerometer.isNew = false;
   _imuAccelerometer.count = 0;
-  _imuAccelerometer.meas = Vec3f(0, 0, 0);
+  _imuAccelerometer.rawMeas = Vec3f(0, 0, 0);
+
+  _imuRateGyro.filteredMeas = _gyrolowpassfilter.apply(_imuRateGyro.rawMeas - _gyroCalibrationBias);
+  _imuAccelerometer.filteredMeas = _accellowpassfilter.apply(_imuAccelerometer.rawMeas);
 
   _radioMessage.isNew = false;
   _radioMessage.count = 0;
@@ -136,11 +143,11 @@ void QuadcopterLogic::Run() {
   //////////////////////////////////////////////////////////
   //update the estimator
   if (_imuRateGyro.isNew && _imuAccelerometer.isNew) {
-    Vec3f const gyroCorr = _imuRateGyro.meas - _gyroCalibrationBias;
-    _kf.Predict(gyroCorr, _imuAccelerometer.meas);
+    Vec3f const gyroCorr = _imuRateGyro.rawMeas - _gyroCalibrationBias;
+    _kf.Predict(gyroCorr, _imuAccelerometer.rawMeas);
 
     if (_gyroCalibrationEnabled) {
-      _gyroCalibrationAccumulated += _imuRateGyro.meas;
+      _gyroCalibrationAccumulated += _imuRateGyro.rawMeas;
       _gyroCalibrationNumSamples++;
     }
 
@@ -500,22 +507,28 @@ void QuadcopterLogic::GetTelemetryDataPackets(
   telemetryPacket.type = TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT1;
   telemetryPacket.packetNumber = _telPacketCounter % 256;  //mod to fit in uint8
 
-  telemetryPacket.accel[0] = _imuAccelerometer.meas.x;
-  telemetryPacket.accel[1] = _imuAccelerometer.meas.y;
-  telemetryPacket.accel[2] = _imuAccelerometer.meas.z;
+  telemetryPacket.accel[0] = _imuAccelerometer.rawMeas.x;
+  telemetryPacket.accel[1] = _imuAccelerometer.rawMeas.y;
+  telemetryPacket.accel[2] = _imuAccelerometer.rawMeas.z;
+  telemetryPacket.filteredAccel[0] = _imuAccelerometer.filteredMeas.x;
+  telemetryPacket.filteredAccel[0] = _imuAccelerometer.filteredMeas.y;
+  telemetryPacket.filteredAccel[0] = _imuAccelerometer.filteredMeas.z;
 
   //use the bias corrected value:
-  telemetryPacket.gyro[0] = _imuRateGyro.meas.x - _gyroCalibrationBias.x;
-  telemetryPacket.gyro[1] = _imuRateGyro.meas.y - _gyroCalibrationBias.y;
-  telemetryPacket.gyro[2] = _imuRateGyro.meas.z - _gyroCalibrationBias.z;
+  telemetryPacket.gyro[0] = _imuRateGyro.rawMeas.x - _gyroCalibrationBias.x;
+  telemetryPacket.gyro[1] = _imuRateGyro.rawMeas.y - _gyroCalibrationBias.y;
+  telemetryPacket.gyro[2] = _imuRateGyro.rawMeas.z - _gyroCalibrationBias.z;
+  telemetryPacket.debugVals[0] = _imuRateGyro.filteredMeas.x;
+  telemetryPacket.debugVals[0] = _imuRateGyro.filteredMeas.y;
+  telemetryPacket.debugVals[0] = _imuRateGyro.filteredMeas.z;
 
   for (int i = 0; i < 4; i++) {
     telemetryPacket.motorForces[i] = _desMotorForcesForTelemetry[i];
   }
 
-  for (int i = 0; i < 3; i++) {
-    telemetryPacket.debugVals[i] = _debug[i];
-  }
+//  for (int i = 0; i < 3; i++) {
+//    telemetryPacket.debugVals[i] = _debug[i];
+//  }
 
   telemetryPacket.battVoltage = _battMeas.voltage;
 
@@ -577,24 +590,24 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   printf("\n");
 
   printf("\tBattery:\n");
-  printf("\t\tnum meas = %d, last = [%.3fV, %.3fA]\n", _battMeas.count,
+  printf("\t\tnum rawMeas = %d, last = [%.3fV, %.3fA]\n", _battMeas.count,
          double(_battMeas.voltage), double(_battMeas.current));
   printf("\tAccelerometer:\n");
-  printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)m/s**2\n",
-         _imuAccelerometer.count, double(_imuAccelerometer.meas.x),
-         double(_imuAccelerometer.meas.y), double(_imuAccelerometer.meas.z));
+  printf("\t\tnum rawMeas = %d, last = (%.3f, %.3f, %.3f)m/s**2\n",
+         _imuAccelerometer.count, double(_imuAccelerometer.rawMeas.x),
+         double(_imuAccelerometer.rawMeas.y), double(_imuAccelerometer.rawMeas.z));
   printf("\tRate gyro (raw):\n");
-  printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)rad/s\n",
-         _imuRateGyro.count, double(_imuRateGyro.meas.x),
-         double(_imuRateGyro.meas.y), double(_imuRateGyro.meas.z));
+  printf("\t\tnum rawMeas = %d, last = (%.3f, %.3f, %.3f)rad/s\n",
+         _imuRateGyro.count, double(_imuRateGyro.rawMeas.x),
+         double(_imuRateGyro.rawMeas.y), double(_imuRateGyro.rawMeas.z));
   printf("\tRate gyro (corr):\n");
-  printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)rad/s\n",
+  printf("\t\tnum rawMeas = %d, last = (%.3f, %.3f, %.3f)rad/s\n",
          _imuRateGyro.count,
-         double(_imuRateGyro.meas.x - _gyroCalibrationBias.x),
-         double(_imuRateGyro.meas.y - _gyroCalibrationBias.y),
-         double(_imuRateGyro.meas.z - _gyroCalibrationBias.z));
+         double(_imuRateGyro.rawMeas.x - _gyroCalibrationBias.x),
+         double(_imuRateGyro.rawMeas.y - _gyroCalibrationBias.y),
+         double(_imuRateGyro.rawMeas.z - _gyroCalibrationBias.z));
   printf("\tUWB ranges:\n");
-  printf("\t\tnum meas = %d, last id = %d, range = %.3fm\n",
+  printf("\t\tnum rawMeas = %d, last id = %d, range = %.3fm\n",
          _uwbRangeMeas.count, _uwbRangeMeas.targetId,
          double(_uwbRangeMeas.range));
   printf("\t\tnext target = %d; all targets:\n", GetNextUWBRangingTarget());
@@ -619,7 +632,7 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   printf("\t\tangVel  = (%.3f, %.3f, %.3f)rad/s\n",
          double(_kf.GetAngularVelocity().x), double(_kf.GetAngularVelocity().y),
          double(_kf.GetAngularVelocity().z));
-  printf("\t\tnum rejected meas = %d\n", _kf.GetMeasurementRejectionCount());
+  printf("\t\tnum rejected rawMeas = %d\n", _kf.GetMeasurementRejectionCount());
 
   printf("\tDesired motor speeds:\n");
   printf("\t\t[%.3f, %.3f, %.3f, %.3f]\n", double(_desMotorSpeeds[0]),

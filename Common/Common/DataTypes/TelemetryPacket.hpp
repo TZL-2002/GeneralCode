@@ -96,11 +96,12 @@ struct TelemetryPacket {
   float gyro[3];
   float motorForces[4];
   float battVoltage;
-  float debugVals[3];
+  float debugVals[3];   // filteredGyro
   /* seqNum = 1 -> packet includes position, attitude, velocity, panicReason */
   float position[3];
   float attitude[3];
   float velocity[3];
+  float filteredAccel[3];
   uint8_t panicReason;
 };
 
@@ -126,8 +127,9 @@ inline void EncodeTelemetryPacket(TelemetryPacket &src, data_packet_t &out) {
       out.data[i+0] = EncodeOnesRange(MapToOnesRange(src.position[i], TEL_RANGE_POS_MIN, TEL_RANGE_POS_MAX));
       out.data[i+3] = EncodeOnesRange(MapToOnesRange(src.velocity[i], TEL_RANGE_VEL_MIN, TEL_RANGE_VEL_MAX));
       out.data[i+6] = EncodeOnesRange(MapToOnesRange(src.attitude[i], TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX));
+      out.data[i+9] = EncodeOnesRange(MapToOnesRange(src.filteredAccel[i], TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX));
     }
-    memset(&out.data[10], (int) src.panicReason, 1);
+    memset(&out.data[13], (int) src.panicReason, 1);
   }
   return;
 }
@@ -153,8 +155,9 @@ inline void DecodeTelemetryPacket(data_packet_t &out, TelemetryPacket &src) {
       src.position[i] = MapToAB(DecodeOnesRange(out.data[i+0]), TEL_RANGE_POS_MIN, TEL_RANGE_POS_MAX);
       src.velocity[i] = MapToAB(DecodeOnesRange(out.data[i+3]), TEL_RANGE_VEL_MIN, TEL_RANGE_VEL_MAX);
       src.attitude[i] = MapToAB(DecodeOnesRange(out.data[i+6]), TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX);
+      src.filteredAccel[i] = MapToAB(DecodeOnesRange(out.data[i+9]), TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX);
     }
-    memcpy(&src.panicReason, &out.data[10], 1);
+    memcpy(&src.panicReason, &out.data[13], 1);
   }
   return;
 }

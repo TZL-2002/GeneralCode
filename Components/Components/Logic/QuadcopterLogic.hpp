@@ -3,6 +3,7 @@
 #include "Common/Time/Timer.hpp"
 #include "Common/DataTypes/TelemetryPacket.hpp"
 #include "Common/DataTypes/RadioTypes.hpp"
+#include "Common/Math/LowPassFilter.hpp"
 
 #include "Components/Logic/QuadcopterPositionController.hpp"
 #include "Components/Logic/QuadcopterAttitudeController.hpp"
@@ -31,13 +32,15 @@ class QuadcopterLogic {
   void SetIMUMeasurementRateGyro(float x, float y, float z) {
     _imuRateGyro.isNew = true;
     _imuRateGyro.count++;
-    _imuRateGyro.meas = Vec3f(x, y, z);
+    _imuRateGyro.rawMeas = Vec3f(x, y, z);
+    _imuRateGyro.filteredMeas = _gyrolowpassfilter.apply(Vec3f(x, y, z) - _gyroCalibrationBias); // input to the lpf is (raw measurement - bias)
   }
 
   void SetIMUMeasurementAccelerometer(float x, float y, float z) {
     _imuAccelerometer.isNew = true;
     _imuAccelerometer.count++;
-    _imuAccelerometer.meas = Vec3f(x, y, z);
+    _imuAccelerometer.rawMeas = Vec3f(x, y, z);
+    _imuAccelerometer.filteredMeas = _accellowpassfilter.apply(Vec3f(x, y, z));
   }
 
   void SetUWBMeasurement(float const range, uint8_t const responderId, bool const failure) {
@@ -194,6 +197,10 @@ class QuadcopterLogic {
   //state estimator
   KalmanFilter6DOF _kf;
 
+  // low pass filter
+  LowPassFilterVec _gyrolowpassfilter;
+  LowPassFilterVec _accellowpassfilter;
+
   //desired position:
   Vec3f _desPos;
 
@@ -212,7 +219,8 @@ class QuadcopterLogic {
   struct Vec3fMeas {
     bool isNew;
     unsigned count;
-    Vec3f meas;
+    Vec3f rawMeas;
+    Vec3f filteredMeas;
   };
 
   Vec3fMeas _imuRateGyro, _imuAccelerometer;  //imu measurements
@@ -259,45 +267,6 @@ class QuadcopterLogic {
   uint8_t _myId;  //each vehicle should have a unique identifier.
 
   uint32_t _telPacketCounter;
-};
-
-class LowPassFilter {
- public:
-  LowPassFilter(float cutoff_freq) :
-    _cutOffFreq(cutoff_freq),
-    _prev_sample(0.0f){
-    // empty here
-  }
-
-  void initialize(float input){
-    _prev_sample(input);
-  }
-
-  float apply(float input){
-
-    if (_cutOffFreq <= 0.0f) {
-      // no filtering
-      _prev_sample(input);
-      return input;
-  }
-
-    float output = _cutOffFreq * _prev_sample + (1 - _cutOffFreq) * input;
-
-    _prev_sample = output;
-
-    return output;
-  }
-
-  float GetCutOffFreq(void) const {
-          return _cutOffFreq;
-  }
-
- private:
-
-  float _cutOffFreq;
-//  float _sample;
-  float _prev_sample;
-
 };
 
 }  // namespace Onboard
