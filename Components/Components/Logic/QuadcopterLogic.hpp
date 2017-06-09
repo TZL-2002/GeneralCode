@@ -16,7 +16,7 @@
 namespace Onboard {
 class QuadcopterLogic {
  public:
-  QuadcopterLogic(BaseTimer* const timer);
+  QuadcopterLogic(BaseTimer* const timer, unsigned runningFrequency);
 
   void Initialise(QuadcopterConstants::QuadcopterType type, uint8_t vehId);
 
@@ -33,14 +33,14 @@ class QuadcopterLogic {
     _imuRateGyro.isNew = true;
     _imuRateGyro.count++;
     _imuRateGyro.rawMeas = Vec3f(x, y, z);
-    _imuRateGyro.filteredMeas = _gyrolowpassfilter.apply(Vec3f(x, y, z) - _gyroCalibrationBias); // input to the lpf is (raw measurement - bias)
+    _imuRateGyro.filteredMeas = _gyrolowpassfilter.Apply(Vec3f(x, y, z) - _gyroCalibrationBias);
   }
 
   void SetIMUMeasurementAccelerometer(float x, float y, float z) {
     _imuAccelerometer.isNew = true;
     _imuAccelerometer.count++;
     _imuAccelerometer.rawMeas = Vec3f(x, y, z);
-    _imuAccelerometer.filteredMeas = _accellowpassfilter.apply(Vec3f(x, y, z));
+    _imuAccelerometer.filteredMeas = _accellowpassfilter.Apply(Vec3f(x, y, z));
   }
 
   void SetUWBMeasurement(float const range, uint8_t const responderId, bool const failure) {
@@ -197,10 +197,6 @@ class QuadcopterLogic {
   //state estimator
   KalmanFilter6DOF _kf;
 
-  // low pass filter
-  LowPassFilterVec _gyrolowpassfilter;
-  LowPassFilterVec _accellowpassfilter;
-
   //desired position:
   Vec3f _desPos;
 
@@ -267,6 +263,10 @@ class QuadcopterLogic {
   uint8_t _myId;  //each vehicle should have a unique identifier.
 
   uint32_t _telPacketCounter;
+
+  // low pass filter
+  LowPassFilter<float, Vec3f> _gyrolowpassfilter;
+  LowPassFilter<float, Vec3f> _accellowpassfilter;
 };
 
 }  // namespace Onboard

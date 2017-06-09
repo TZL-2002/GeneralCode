@@ -17,7 +17,7 @@ Quadcopter::Quadcopter(
       _vel(0, 0, 0),
       _att(Rotationd::Identity()),
       _angVel(0, 0, 0),
-      _logic(masterTimer),
+      _logic(masterTimer, 500),//TODO SAMAN
       _stdDevAccNoise(0.2),//No idea if this is accurate or not...
       _stdDevRateGyroNoise(0.1),//guesstimated from some flight data. Probably not very accurate
       _generator(),

@@ -95,13 +95,12 @@ struct TelemetryPacket {
   float accel[3];
   float gyro[3];
   float motorForces[4];
-  float battVoltage;
-  float debugVals[3];   // filteredGyro
-  /* seqNum = 1 -> packet includes position, attitude, velocity, panicReason */
   float position[3];
+  float battVoltage;
+  /* seqNum = 1 -> packet includes position, attitude, velocity, panicReason */
   float attitude[3];
   float velocity[3];
-  float filteredAccel[3];
+  float debugVals[6];
   uint8_t panicReason;
 };
 
@@ -118,18 +117,21 @@ inline void EncodeTelemetryPacket(TelemetryPacket &src, data_packet_t &out) {
     for (int i = 0; i < 4; i++) {
       out.data[i+6] = EncodeOnesRange(MapToOnesRange(src.motorForces[i], TEL_RANGE_FORCE_MIN, TEL_RANGE_FORCE_MAX));
     }
-    out.data[10] = EncodeOnesRange(MapToOnesRange(src.battVoltage, TEL_RANGE_BATTVOLTAGE_MIN, TEL_RANGE_BATTVOLTAGE_MAX));
     for (int i = 0; i < 3; i++) {
-      out.data[11+i] = EncodeOnesRange(MapToOnesRange(src.debugVals[i], TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX));
-    }
+          out.data[i+10] = EncodeOnesRange(MapToOnesRange(src.position[i], TEL_RANGE_POS_MIN, TEL_RANGE_POS_MAX));
+        }
+    out.data[13] = EncodeOnesRange(MapToOnesRange(src.battVoltage, TEL_RANGE_BATTVOLTAGE_MIN, TEL_RANGE_BATTVOLTAGE_MAX));
+
   } else if (out.type == PACKET_TYPE_QUAD_TELEMETRY_PT2) {
     for (int i = 0; i < 3; i++) {
-      out.data[i+0] = EncodeOnesRange(MapToOnesRange(src.position[i], TEL_RANGE_POS_MIN, TEL_RANGE_POS_MAX));
-      out.data[i+3] = EncodeOnesRange(MapToOnesRange(src.velocity[i], TEL_RANGE_VEL_MIN, TEL_RANGE_VEL_MAX));
-      out.data[i+6] = EncodeOnesRange(MapToOnesRange(src.attitude[i], TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX));
-      out.data[i+9] = EncodeOnesRange(MapToOnesRange(src.filteredAccel[i], TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX));
+      out.data[i+0] = EncodeOnesRange(MapToOnesRange(src.velocity[i], TEL_RANGE_VEL_MIN, TEL_RANGE_VEL_MAX));
+      out.data[i+3] = EncodeOnesRange(MapToOnesRange(src.attitude[i], TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX));
     }
-    memset(&out.data[13], (int) src.panicReason, 1);
+    for (int i = 0; i < 6; i++) {
+      out.data[i+6] = EncodeOnesRange(MapToOnesRange(src.debugVals[i], TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX));
+    }
+
+    memset(&out.data[12], (int) src.panicReason, 1);
   }
   return;
 }
@@ -146,18 +148,20 @@ inline void DecodeTelemetryPacket(data_packet_t &out, TelemetryPacket &src) {
     for (int i = 0; i < 4; i++) {
       src.motorForces[i] = MapToAB(DecodeOnesRange(out.data[i+6]), TEL_RANGE_FORCE_MIN, TEL_RANGE_FORCE_MAX);
     }
-    src.battVoltage = MapToAB(DecodeOnesRange(out.data[10]), TEL_RANGE_BATTVOLTAGE_MIN, TEL_RANGE_BATTVOLTAGE_MAX);
     for (int i = 0; i < 3; i++) {
-      src.debugVals[i] = MapToAB(DecodeOnesRange(out.data[i+11]), TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX);
+          src.position[i] = MapToAB(DecodeOnesRange(out.data[i+10]), TEL_RANGE_POS_MIN, TEL_RANGE_POS_MAX);
     }
+    src.battVoltage = MapToAB(DecodeOnesRange(out.data[13]), TEL_RANGE_BATTVOLTAGE_MIN, TEL_RANGE_BATTVOLTAGE_MAX);
+
   } else if (src.type == PACKET_TYPE_QUAD_TELEMETRY_PT2) {
     for (int i = 0; i < 3; i++) {
-      src.position[i] = MapToAB(DecodeOnesRange(out.data[i+0]), TEL_RANGE_POS_MIN, TEL_RANGE_POS_MAX);
-      src.velocity[i] = MapToAB(DecodeOnesRange(out.data[i+3]), TEL_RANGE_VEL_MIN, TEL_RANGE_VEL_MAX);
-      src.attitude[i] = MapToAB(DecodeOnesRange(out.data[i+6]), TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX);
-      src.filteredAccel[i] = MapToAB(DecodeOnesRange(out.data[i+9]), TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX);
+      src.velocity[i] = MapToAB(DecodeOnesRange(out.data[i+0]), TEL_RANGE_VEL_MIN, TEL_RANGE_VEL_MAX);
+      src.attitude[i] = MapToAB(DecodeOnesRange(out.data[i+3]), TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX);
     }
-    memcpy(&src.panicReason, &out.data[13], 1);
+    for (int i = 0; i < 6; i++) {
+      src.debugVals[i] = MapToAB(DecodeOnesRange(out.data[i+6]), TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX);
+    }
+    memcpy(&src.panicReason, &out.data[12], 1);
   }
   return;
 }

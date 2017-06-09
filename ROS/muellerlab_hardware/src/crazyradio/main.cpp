@@ -122,14 +122,13 @@ int handle_message(int status, crtp_message_t *msg) {
       for (int i = 0; i < 3; i++) {
         latestTelemetry.telMsgOut.accelerometer[i] = src.accel[i];
         latestTelemetry.telMsgOut.rateGyro[i] = src.gyro[i];
+        latestTelemetry.telMsgOut.position[i] = src.position[i];
       }
       for (int i = 0; i < 4; i++) {
         latestTelemetry.telMsgOut.motorForces[i] = src.motorForces[i];
       }
       latestTelemetry.telMsgOut.batteryVoltage = src.battVoltage;
-      for (int i = 0; i < 3; i++) {
-        latestTelemetry.telMsgOut.debugVals[i] = src.debugVals[i];
-      }
+
     } else if (data.type == TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT2) {
       //expect a continuation
       TelemetryPacket::TelemetryPacket src;
@@ -152,11 +151,12 @@ int handle_message(int status, crtp_message_t *msg) {
                 Vec3f(src.attitude[0], src.attitude[1], src.attitude[2]))
                 .ToEulerYPR();
         for (int i = 0; i < 3; i++) {
-          latestTelemetry.telMsgOut.position[i] = src.position[i];
           latestTelemetry.telMsgOut.velocity[i] = src.velocity[i];
           latestTelemetry.telMsgOut.attitude[i] = src.attitude[i];
           latestTelemetry.telMsgOut.attitudeYPR[i] = attYPR[i];
-
+        }
+        for (int i = 0; i < 6; i++) {
+          latestTelemetry.telMsgOut.debugVals[i] = src.debugVals[i];
         }
         latestTelemetry.telMsgOut.panicReason = src.panicReason;
 

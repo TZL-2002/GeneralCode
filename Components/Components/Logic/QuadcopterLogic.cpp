@@ -3,15 +3,16 @@
 
 using namespace Onboard;
 
-QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
+QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer, unsigned runningFrequency)
     : _timer(timer),
       _timerControlLoop(timer),
       _kf(timer),
       _timeSinceLastGoodBattery(timer),
       _timeSinceLastUwb(timer),
-      _timeSinceLastRadioMessage(timer),
-      _gyrolowpassfilter(1/500, 0.2, Vec3f(0, 0, 0)),
-      _accellowpassfilter(1/500, 0.2, Vec3f(0, 0, 0)) {
+      _timeSinceLastRadioMessage(timer) {
+
+  //_accellowpassfilter;
+  //_gyrolowpassfilter;
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = 0;
     _desMotorForcesForTelemetry[i] = 0;
@@ -31,9 +32,6 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
   _imuAccelerometer.isNew = false;
   _imuAccelerometer.count = 0;
   _imuAccelerometer.rawMeas = Vec3f(0, 0, 0);
-
-  _imuRateGyro.filteredMeas = _gyrolowpassfilter.apply(_imuRateGyro.rawMeas - _gyroCalibrationBias);
-  _imuAccelerometer.filteredMeas = _accellowpassfilter.apply(_imuAccelerometer.rawMeas);
 
   _radioMessage.isNew = false;
   _radioMessage.count = 0;
@@ -63,6 +61,7 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
   _telPacketCounter = 0;
 
   ResetGyroCalibration();
+
 }
 
 void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type, uint8_t vehId) {
@@ -75,6 +74,8 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type, uint8
 
   const float angVelControl_timeConst_z = 0.5f;
   const float attControl_timeConst_z = 1.0f;
+
+  const float lowPassFilter_timeConst = 0.05f;  // between 0 and 1, well below the control time constants.
 
   _myId = vehId;
 
@@ -98,6 +99,12 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type, uint8
   uint8_t motorID_FrLe = 2;
   uint8_t motorID_ReRi = 3;
   uint8_t motorID_ReLe = 1;
+
+  _gyrolowpassfilter.Initialise(1/float(500), lowPassFilter_timeConst, _imuRateGyro.rawMeas);
+  _accellowpassfilter.Initialise(1/float(500), lowPassFilter_timeConst, _imuRateGyro.rawMeas);
+
+  _imuAccelerometer.filteredMeas = _accellowpassfilter.Apply(_imuAccelerometer.rawMeas);
+  _imuRateGyro.filteredMeas = _gyrolowpassfilter.Apply(_imuRateGyro.rawMeas);
 
   _posCtrl.SetParameters(posControl_natFreq, posControl_damping);
   _attCtr.SetParameters(attControl_timeConst_xy, attControl_timeConst_z);
@@ -501,6 +508,13 @@ int QuadcopterLogic::GetRangingTargetPosition(uint8_t const id, Vec3f &posOut) {
 void QuadcopterLogic::GetTelemetryDataPackets(
     TelemetryPacket::data_packet_t &dataPacket1,
     TelemetryPacket::data_packet_t &dataPacket2) {
+  _debug[0] = _imuRateGyro.filteredMeas.x;
+  _debug[1] = _imuRateGyro.filteredMeas.y;
+  _debug[2] = _imuRateGyro.filteredMeas.z;
+  _debug[3] = _imuAccelerometer.filteredMeas.x;
+  _debug[4] = _imuAccelerometer.filteredMeas.y;
+  _debug[5] = _imuAccelerometer.filteredMeas.z;
+
   // Packet 1
   TelemetryPacket::TelemetryPacket telemetryPacket;  // telemetry packet
   telemetryPacket.type = TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT1;
@@ -509,25 +523,19 @@ void QuadcopterLogic::GetTelemetryDataPackets(
   telemetryPacket.accel[0] = _imuAccelerometer.rawMeas.x;
   telemetryPacket.accel[1] = _imuAccelerometer.rawMeas.y;
   telemetryPacket.accel[2] = _imuAccelerometer.rawMeas.z;
-  telemetryPacket.filteredAccel[0] = _imuAccelerometer.filteredMeas.x;
-  telemetryPacket.filteredAccel[0] = _imuAccelerometer.filteredMeas.y;
-  telemetryPacket.filteredAccel[0] = _imuAccelerometer.filteredMeas.z;
 
   //use the bias corrected value:
   telemetryPacket.gyro[0] = _imuRateGyro.rawMeas.x - _gyroCalibrationBias.x;
   telemetryPacket.gyro[1] = _imuRateGyro.rawMeas.y - _gyroCalibrationBias.y;
   telemetryPacket.gyro[2] = _imuRateGyro.rawMeas.z - _gyroCalibrationBias.z;
-  telemetryPacket.debugVals[0] = _imuRateGyro.filteredMeas.x;
-  telemetryPacket.debugVals[0] = _imuRateGyro.filteredMeas.y;
-  telemetryPacket.debugVals[0] = _imuRateGyro.filteredMeas.z;
 
   for (int i = 0; i < 4; i++) {
     telemetryPacket.motorForces[i] = _desMotorForcesForTelemetry[i];
   }
 
-//  for (int i = 0; i < 3; i++) {
-//    telemetryPacket.debugVals[i] = _debug[i];
-//  }
+  for (int i = 0; i < 6; i++) {
+    telemetryPacket.debugVals[i] = _debug[i];
+  }
 
   telemetryPacket.battVoltage = _battMeas.voltage;
 

@@ -49,7 +49,7 @@ static bool verbose = false;
 
 static HardwareTimer hwtimer;
 
-Onboard::QuadcopterLogic logic(&hwtimer);
+Onboard::QuadcopterLogic logic(&hwtimer, ONBOARD_FREQUENCY);
 
 void OnTimer(void* p) {
   sem_t* _sem = (sem_t*) p;
