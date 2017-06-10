@@ -160,7 +160,13 @@ class QuadcopterLogic {
     return _cycleCounter;
   }
 
+  const unsigned GetRunningFrequency(){
+    return _onboardRunningFrequency;
+  }
+
  private:
+
+  const unsigned _onboardRunningFrequency;
 
   int GetRangingTargetPosition(const uint8_t id, Vec3f &posOut);
 

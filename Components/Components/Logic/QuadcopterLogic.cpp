@@ -4,7 +4,8 @@
 using namespace Onboard;
 
 QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer, unsigned runningFrequency)
-    : _timer(timer),
+    : _onboardRunningFrequency(runningFrequency),
+      _timer(timer),
       _timerControlLoop(timer),
       _kf(timer),
       _timeSinceLastGoodBattery(timer),
@@ -75,7 +76,8 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type, uint8
   const float angVelControl_timeConst_z = 0.5f;
   const float attControl_timeConst_z = 1.0f;
 
-  const float lowPassFilter_timeConst = 0.05f;  // between 0 and 1, well below the control time constants.
+  const float lowPassFilter_timeConst_accel = 0.01f;  // between 0 and 1, well below the control time constants.
+  const float lowPassFilter_timeConst_gyro = 0.01f;  // between 0 and 1, well below the control time constants.
 
   _myId = vehId;
 
@@ -100,8 +102,8 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type, uint8
   uint8_t motorID_ReRi = 3;
   uint8_t motorID_ReLe = 1;
 
-  _gyrolowpassfilter.Initialise(1/float(500), lowPassFilter_timeConst, _imuRateGyro.rawMeas);
-  _accellowpassfilter.Initialise(1/float(500), lowPassFilter_timeConst, _imuRateGyro.rawMeas);
+  _accellowpassfilter.Initialise(1/float(_onboardRunningFrequency), lowPassFilter_timeConst_accel, _imuRateGyro.rawMeas);
+  _gyrolowpassfilter.Initialise(1/float(_onboardRunningFrequency), lowPassFilter_timeConst_gyro, _imuRateGyro.rawMeas);
 
   _imuAccelerometer.filteredMeas = _accellowpassfilter.Apply(_imuAccelerometer.rawMeas);
   _imuRateGyro.filteredMeas = _gyrolowpassfilter.Apply(_imuRateGyro.rawMeas);
@@ -508,26 +510,26 @@ int QuadcopterLogic::GetRangingTargetPosition(uint8_t const id, Vec3f &posOut) {
 void QuadcopterLogic::GetTelemetryDataPackets(
     TelemetryPacket::data_packet_t &dataPacket1,
     TelemetryPacket::data_packet_t &dataPacket2) {
-  _debug[0] = _imuRateGyro.filteredMeas.x;
-  _debug[1] = _imuRateGyro.filteredMeas.y;
-  _debug[2] = _imuRateGyro.filteredMeas.z;
-  _debug[3] = _imuAccelerometer.filteredMeas.x;
-  _debug[4] = _imuAccelerometer.filteredMeas.y;
-  _debug[5] = _imuAccelerometer.filteredMeas.z;
+  _debug[0] = _imuRateGyro.rawMeas.x - _gyroCalibrationBias.x;
+  _debug[1] = _imuRateGyro.rawMeas.y - _gyroCalibrationBias.y;
+  _debug[2] = _imuRateGyro.rawMeas.z - _gyroCalibrationBias.z;
+  _debug[3] = _imuAccelerometer.rawMeas.x;
+  _debug[4] = _imuAccelerometer.rawMeas.y;
+  _debug[5] = _imuAccelerometer.rawMeas.z;
 
   // Packet 1
   TelemetryPacket::TelemetryPacket telemetryPacket;  // telemetry packet
   telemetryPacket.type = TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT1;
   telemetryPacket.packetNumber = _telPacketCounter % 256;  //mod to fit in uint8
 
-  telemetryPacket.accel[0] = _imuAccelerometer.rawMeas.x;
-  telemetryPacket.accel[1] = _imuAccelerometer.rawMeas.y;
-  telemetryPacket.accel[2] = _imuAccelerometer.rawMeas.z;
+  telemetryPacket.accel[0] = _imuAccelerometer.filteredMeas.x;
+  telemetryPacket.accel[1] = _imuAccelerometer.filteredMeas.y;
+  telemetryPacket.accel[2] = _imuAccelerometer.filteredMeas.z;
 
   //use the bias corrected value:
-  telemetryPacket.gyro[0] = _imuRateGyro.rawMeas.x - _gyroCalibrationBias.x;
-  telemetryPacket.gyro[1] = _imuRateGyro.rawMeas.y - _gyroCalibrationBias.y;
-  telemetryPacket.gyro[2] = _imuRateGyro.rawMeas.z - _gyroCalibrationBias.z;
+  telemetryPacket.gyro[0] = _imuRateGyro.filteredMeas.x;
+  telemetryPacket.gyro[1] = _imuRateGyro.filteredMeas.y;
+  telemetryPacket.gyro[2] = _imuRateGyro.filteredMeas.z;
 
   for (int i = 0; i < 4; i++) {
     telemetryPacket.motorForces[i] = _desMotorForcesForTelemetry[i];

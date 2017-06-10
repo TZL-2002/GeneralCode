@@ -136,7 +136,7 @@ int logicThread(int argc, char *argv[]) {
   sem_t _sem;
   sem_init(&_sem, 0, 0);
 
-  const hrt_abstime updatePeriod = 1000000 / ONBOARD_FREQUENCY;
+  const hrt_abstime updatePeriod = 1000000 / logic.GetRunningFrequency();
   hrt_call_every(&ol_tick_call, updatePeriod, updatePeriod, &OnTimer, &_sem);
 
   perf_counter_t perf_timer_obLogic;
