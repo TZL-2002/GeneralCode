@@ -145,15 +145,14 @@ void PublishedRigidBody::publish(RigidBody &body)
 
 bool PublishedRigidBody::validateParam(XmlRpc::XmlRpcValue &config_node, const std::string &name)
 {
-  if (!config_node.hasMember(name))
+  if (config_node[name].getType() == XmlRpc::XmlRpcValue::TypeString)
   {
-    return false;
+    return true;
+  }
+  else if (config_node[name].getType() == XmlRpc::XmlRpcValue::TypeBoolean)
+  {
+    return static_cast<bool>(XmlRpc::XmlRpcValue(config_node[name]));
   }
 
-  if (config_node[name].getType() != XmlRpc::XmlRpcValue::TypeString)
-  {
-    return false;
-  }
-
-  return true;
+  return false;
 }

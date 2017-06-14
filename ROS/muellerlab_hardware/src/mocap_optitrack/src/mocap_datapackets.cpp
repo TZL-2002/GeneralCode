@@ -75,6 +75,62 @@ ModelFrame::~ModelFrame()
   delete[] rigidBodies;
 }
 
+Version::Version()
+  : v_major(0), v_minor(0), v_revision(0), v_build(0)
+{
+}
+
+Version::Version(int major, int minor, int revision, int build)
+  : v_major(major), v_minor(minor), v_revision(revision), v_build(build)
+{
+  std::ostringstream ostr;
+  ostr << v_major << "." << v_minor << "." << v_revision << "." << v_build;
+  v_string  = ostr.str();
+}
+
+Version::Version(const std::string& version)
+  : v_string(version)
+{
+  std::sscanf(version.c_str(), "%d.%d.%d.%d", &v_major, &v_minor, &v_revision, &v_build);
+}
+
+Version::~Version()
+{
+}
+void Version::setVersion(int major, int minor, int revision, int build)
+{
+  v_major = major;
+  v_minor = minor;
+  v_revision = revision;
+  v_build = build;
+
+}
+
+const std::string& Version::getVersionString()
+{
+  return this->v_string;
+}
+
+bool Version::operator > (const Version& comparison)
+{
+  if (v_major > comparison.v_major)
+    return true;
+  if (v_minor > comparison.v_minor)
+    return true;
+  if (v_revision > comparison.v_revision)
+    return true;
+  if (v_build > comparison.v_build)
+    return true;
+  return false;
+}
+bool Version::operator == (const Version& comparison)
+{
+  return v_major == comparison.v_major
+      && v_minor == comparison.v_minor
+      && v_revision == comparison.v_revision
+      && v_build == comparison.v_build;
+}
+
 MoCapDataFormat::MoCapDataFormat(const char *packet, unsigned short length) 
   : packet(packet), length(length), frameNumber(0)
 {
@@ -92,10 +148,12 @@ void MoCapDataFormat::seek(size_t count)
 
 void MoCapDataFormat::parse()
 {
-  seek(4);
+  seek(4); // skip 4-bytes. Header and size.
+
 
   // parse frame number
   read_and_seek(frameNumber);
+  ROS_DEBUG("Frame number: %d", frameNumber);
 
   // count number of packetsets
   read_and_seek(model.numMarkerSets);
@@ -112,12 +170,16 @@ void MoCapDataFormat::parse()
     // read number of markers that belong to the model
     read_and_seek(model.markerSets[i].numMarkers);
     ROS_DEBUG("Number of markers in set: %d\n", model.markerSets[i].numMarkers);
-
     model.markerSets[i].markers = new Marker[model.markerSets[i].numMarkers];
+
     for (int k = 0; k < model.markerSets[i].numMarkers; k++)
     {
       // read marker positions
       read_and_seek(model.markerSets[i].markers[k]);
+      float x = model.markerSets[i].markers[k].positionX;
+      float y = model.markerSets[i].markers[k].positionY;
+      float z = model.markerSets[i].markers[k].positionZ;
+      ROS_DEBUG("\t marker %d: [x=%3.2f,y=%3.2f,z=%3.2f]", k, x, y, z);
     }
   }
 
@@ -125,6 +187,7 @@ void MoCapDataFormat::parse()
   read_and_seek(model.numOtherMarkers);
   model.otherMarkers = new Marker[model.numOtherMarkers];
   ROS_DEBUG("Number of markers not in sets: %d\n", model.numOtherMarkers);
+
   for (int l = 0; l < model.numOtherMarkers; l++)
   {
     // read positions of 'other' markers
@@ -134,8 +197,8 @@ void MoCapDataFormat::parse()
   // read number of rigid bodies of the model
   read_and_seek(model.numRigidBodies);
   ROS_DEBUG("Number of rigid bodies: %d\n", model.numRigidBodies);
-
   model.rigidBodies = new RigidBody[model.numRigidBodies];
+
   for (int m = 0; m < model.numRigidBodies; m++)
   {
     // read id, position and orientation of each rigid body
@@ -144,11 +207,14 @@ void MoCapDataFormat::parse()
 
     // get number of markers per rigid body
     read_and_seek(model.rigidBodies[m].NumberOfMarkers);
+
     ROS_DEBUG("Rigid body ID: %d\n", model.rigidBodies[m].ID);
     ROS_DEBUG("Number of rigid body markers: %d\n", model.rigidBodies[m].NumberOfMarkers);
+
     if (model.rigidBodies[m].NumberOfMarkers > 0)
     {
       model.rigidBodies[m].marker = new Marker [model.rigidBodies[m].NumberOfMarkers];
+
       size_t byte_count = model.rigidBodies[m].NumberOfMarkers * sizeof(Marker);
       memcpy(model.rigidBodies[m].marker, packet, byte_count);
       seek(byte_count);
@@ -163,8 +229,14 @@ void MoCapDataFormat::parse()
     }
 
     // skip mean marker error
-    //seek(sizeof(float));
-    seek(sizeof(float) + 2);
+    seek(sizeof(float) + 2);  //seek(sizeof(float));
+
+    // 2.6 or later.
+    if (NatNetVersion > Version("2.6"))
+    {
+      seek(sizeof(short));
+    }
+
   }
 
   // TODO: read skeletons
@@ -174,5 +246,3 @@ void MoCapDataFormat::parse()
   // get latency
   read_and_seek(model.latency);
 }
-
-
