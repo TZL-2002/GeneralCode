@@ -196,6 +196,7 @@ void MoCapDataFormat::parse()
     float y = model.otherMarkers[l].positionY;
     float z = model.otherMarkers[l].positionZ;
     ROS_DEBUG("\t marker %d: [x=%3.2f,y=%3.2f,z=%3.2f]", l, x, y, z);
+    printf("marker %d: [x=%3.2f,y=%3.2f,z=%3.2f] \n", l, x, y, z);
   }
 
   // read number of rigid bodies of the model

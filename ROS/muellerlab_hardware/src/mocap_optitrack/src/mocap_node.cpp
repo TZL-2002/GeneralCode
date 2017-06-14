@@ -27,10 +27,10 @@
 
 // ip on multicast group - cannot be changed in Arena
 const std::string MULTICAST_IP_KEY = "optitrack_config/multicast_address";
-const std::string MULTICAST_IP_DEFAULT = "224.0.0.1";
+const std::string MULTICAST_IP_DEFAULT = "239.255.42.99";
 
 const std::string MOCAP_MODEL_KEY = "mocap_model";
-const std::string RIGID_BODIES_KEY = "rigid_bodies";
+const std::string RIGID_BODIES_KEY = "vehicles";
 const char ** DEFAULT_MOCAP_MODEL = SKELETON_WITHOUT_TOES;
 
 const int COMMAND_PORT = 1510;
@@ -209,7 +209,7 @@ int main( int argc, char* argv[] )
   if (n.hasParam(RIGID_BODIES_KEY))
   {
       XmlRpc::XmlRpcValue body_list;
-      n.getParam("rigid_bodies", body_list);
+      n.getParam("vehicles", body_list);
       if (body_list.getType() == XmlRpc::XmlRpcValue::TypeStruct && body_list.size() > 0)
       {
           XmlRpc::XmlRpcValue::iterator i;
