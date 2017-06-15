@@ -2,7 +2,7 @@
 # Definition of all trackable objects
 # Identifier corresponds to Trackable ID set in Tracking Tools
 #
-rigid_bodies:
+vehicles:
     '1':
         pose: mocap_output
         child_frame_id: vehicle_1/base_link
