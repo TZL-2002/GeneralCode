@@ -99,7 +99,7 @@ void PublishedRigidBody::publish(RigidBody &body)
   }
 
   // TODO Below was const, see if there a way to keep it like that.
-  muellerlab_rostools::mocap_output pose = body.get_ros_pose();
+  muellerlab_rostools::mocap_output pose = body.get_ros_pose(body.ID);
 
   if (publish_pose)
   {

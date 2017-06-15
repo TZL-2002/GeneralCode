@@ -18,11 +18,11 @@ RigidBody::~RigidBody()
   delete[] marker;
 }
 
-const muellerlab_rostools::mocap_output RigidBody::get_ros_pose()
+const muellerlab_rostools::mocap_output RigidBody::get_ros_pose(int vehicleID)
 {
   muellerlab_rostools::mocap_output mocapOutMsg;
   mocapOutMsg.header.stamp = ros::Time::now();
-  mocapOutMsg.vehicleID = 1; //TODO: FIX this later for
+  mocapOutMsg.vehicleID = vehicleID; //TODO: FIX this later for
   // y & z axes are swapped in the Optitrack coordinate system
   mocapOutMsg.posx = pose.position.x;
   mocapOutMsg.posy = -pose.position.z;

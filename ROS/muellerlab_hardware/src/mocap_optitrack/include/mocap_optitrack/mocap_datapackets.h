@@ -90,7 +90,7 @@ class RigidBody
     int NumberOfMarkers;
     Marker *marker;
 
-    const muellerlab_rostools::mocap_output get_ros_pose();
+    const muellerlab_rostools::mocap_output get_ros_pose(int vehicleID);
     bool has_data();
 };
 
