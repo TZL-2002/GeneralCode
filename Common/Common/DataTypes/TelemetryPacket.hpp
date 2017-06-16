@@ -118,7 +118,7 @@ inline void EncodeTelemetryPacket(TelemetryPacket &src, data_packet_t &out) {
       out.data[i+6] = EncodeOnesRange(MapToOnesRange(src.motorForces[i], TEL_RANGE_FORCE_MIN, TEL_RANGE_FORCE_MAX));
     }
     for (int i = 0; i < 3; i++) {
-      out.data[i+10] = EncodeOnesRange(MapToOnesRange(src.position[i], TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX));
+      out.data[i+10] = EncodeOnesRange(MapToOnesRange(src.position[i], TEL_RANGE_POS_MIN, TEL_RANGE_POS_MAX));
     }
     out.data[13] = EncodeOnesRange(MapToOnesRange(src.battVoltage, TEL_RANGE_BATTVOLTAGE_MIN, TEL_RANGE_BATTVOLTAGE_MAX));
 
@@ -149,7 +149,7 @@ inline void DecodeTelemetryPacket(data_packet_t &out, TelemetryPacket &src) {
       src.motorForces[i] = MapToAB(DecodeOnesRange(out.data[i+6]), TEL_RANGE_FORCE_MIN, TEL_RANGE_FORCE_MAX);
     }
     for (int i = 0; i < 3; i++) {
-      src.position[i] = MapToAB(DecodeOnesRange(out.data[i+10]), TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX);
+      src.position[i] = MapToAB(DecodeOnesRange(out.data[i+10]), TEL_RANGE_POS_MIN, TEL_RANGE_POS_MAX);
     }
     src.battVoltage = MapToAB(DecodeOnesRange(out.data[13]), TEL_RANGE_BATTVOLTAGE_MIN, TEL_RANGE_BATTVOLTAGE_MAX);
 
