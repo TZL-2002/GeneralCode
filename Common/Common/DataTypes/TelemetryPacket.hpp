@@ -98,8 +98,8 @@ struct TelemetryPacket {
   float position[3];
   float battVoltage;
   /* seqNum = 1 -> packet includes position, attitude, velocity, panicReason */
-  float attitude[3];
   float velocity[3];
+  float attitude[3];
   float debugVals[6];
   uint8_t panicReason;
 };
@@ -118,8 +118,8 @@ inline void EncodeTelemetryPacket(TelemetryPacket &src, data_packet_t &out) {
       out.data[i+6] = EncodeOnesRange(MapToOnesRange(src.motorForces[i], TEL_RANGE_FORCE_MIN, TEL_RANGE_FORCE_MAX));
     }
     for (int i = 0; i < 3; i++) {
-          out.data[i+10] = EncodeOnesRange(MapToOnesRange(src.position[i], TEL_RANGE_POS_MIN, TEL_RANGE_POS_MAX));
-        }
+      out.data[i+10] = EncodeOnesRange(MapToOnesRange(src.position[i], TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX));
+    }
     out.data[13] = EncodeOnesRange(MapToOnesRange(src.battVoltage, TEL_RANGE_BATTVOLTAGE_MIN, TEL_RANGE_BATTVOLTAGE_MAX));
 
   } else if (out.type == PACKET_TYPE_QUAD_TELEMETRY_PT2) {
@@ -128,7 +128,7 @@ inline void EncodeTelemetryPacket(TelemetryPacket &src, data_packet_t &out) {
       out.data[i+3] = EncodeOnesRange(MapToOnesRange(src.attitude[i], TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX));
     }
     for (int i = 0; i < 6; i++) {
-      out.data[i+6] = EncodeOnesRange(MapToOnesRange(src.debugVals[i], TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX));
+          out.data[i+6] = EncodeOnesRange(MapToOnesRange(src.debugVals[i], TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX));
     }
 
     memset(&out.data[12], (int) src.panicReason, 1);
@@ -149,7 +149,7 @@ inline void DecodeTelemetryPacket(data_packet_t &out, TelemetryPacket &src) {
       src.motorForces[i] = MapToAB(DecodeOnesRange(out.data[i+6]), TEL_RANGE_FORCE_MIN, TEL_RANGE_FORCE_MAX);
     }
     for (int i = 0; i < 3; i++) {
-          src.position[i] = MapToAB(DecodeOnesRange(out.data[i+10]), TEL_RANGE_POS_MIN, TEL_RANGE_POS_MAX);
+      src.position[i] = MapToAB(DecodeOnesRange(out.data[i+10]), TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX);
     }
     src.battVoltage = MapToAB(DecodeOnesRange(out.data[13]), TEL_RANGE_BATTVOLTAGE_MIN, TEL_RANGE_BATTVOLTAGE_MAX);
 
@@ -159,7 +159,7 @@ inline void DecodeTelemetryPacket(data_packet_t &out, TelemetryPacket &src) {
       src.attitude[i] = MapToAB(DecodeOnesRange(out.data[i+3]), TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX);
     }
     for (int i = 0; i < 6; i++) {
-      src.debugVals[i] = MapToAB(DecodeOnesRange(out.data[i+6]), TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX);
+          src.debugVals[i] = MapToAB(DecodeOnesRange(out.data[i+6]), TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX);
     }
     memcpy(&src.panicReason, &out.data[12], 1);
   }
