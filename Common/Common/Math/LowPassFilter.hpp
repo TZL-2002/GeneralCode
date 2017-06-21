@@ -13,7 +13,10 @@ template<typename TYPE_RATE, typename TYPE_SAMPLE>
 class LowPassFilter {
 
  public:
-  LowPassFilter() { }
+  LowPassFilter()
+   : _coefficient(0.0f) {
+    // empty here
+  }
 
   void Initialise(TYPE_RATE sample_rate, TYPE_RATE time_constant, TYPE_SAMPLE initial_input){
     _sampleRate = sample_rate;

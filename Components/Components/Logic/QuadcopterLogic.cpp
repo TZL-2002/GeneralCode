@@ -10,10 +10,10 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer, unsigned runningFrequen
       _kf(timer),
       _timeSinceLastGoodBattery(timer),
       _timeSinceLastUwb(timer),
-      _timeSinceLastRadioMessage(timer) {
+      _timeSinceLastRadioMessage(timer),
+      _accellowpassfilter(),
+      _gyrolowpassfilter() {
 
-  //_accellowpassfilter;
-  //_gyrolowpassfilter;
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = 0;
     _desMotorForcesForTelemetry[i] = 0;
@@ -151,11 +151,11 @@ void QuadcopterLogic::Run() {
   //////////////////////////////////////////////////////////
   //update the estimator
   if (_imuRateGyro.isNew && _imuAccelerometer.isNew) {
-    Vec3f const gyroCorr = _imuRateGyro.filteredMeas;
-    _kf.Predict(gyroCorr, _imuAccelerometer.filteredMeas);
+
+    _kf.Predict(_imuRateGyro.filteredMeas, _imuAccelerometer.filteredMeas);
 
     if (_gyroCalibrationEnabled) {
-      _gyroCalibrationAccumulated += _imuRateGyro.filteredMeas;
+      _gyroCalibrationAccumulated += _imuRateGyro.rawMeas;
       _gyroCalibrationNumSamples++;
     }
 
