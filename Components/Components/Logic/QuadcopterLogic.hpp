@@ -166,7 +166,7 @@ class QuadcopterLogic {
 
  private:
 
-  const unsigned _onboardRunningFrequency;
+  const unsigned _onboardRunningFrequency; //[Hz]
 
   int GetRangingTargetPosition(const uint8_t id, Vec3f &posOut);
 

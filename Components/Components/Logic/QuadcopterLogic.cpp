@@ -102,7 +102,7 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type, uint8
   uint8_t motorID_ReRi = 3;
   uint8_t motorID_ReLe = 1;
 
-  _accellowpassfilter.Initialise(1/float(_onboardRunningFrequency), lowPassFilter_timeConst_accel, _imuRateGyro.rawMeas);
+  _accellowpassfilter.Initialise(1/float(_onboardRunningFrequency), lowPassFilter_timeConst_accel, _imuAccelerometer.rawMeas);
   _gyrolowpassfilter.Initialise(1/float(_onboardRunningFrequency), lowPassFilter_timeConst_gyro, _imuRateGyro.rawMeas);
 
   _imuAccelerometer.filteredMeas = _accellowpassfilter.Apply(_imuAccelerometer.rawMeas);
@@ -155,6 +155,7 @@ void QuadcopterLogic::Run() {
     _kf.Predict(_imuRateGyro.filteredMeas, _imuAccelerometer.filteredMeas);
 
     if (_gyroCalibrationEnabled) {
+      // use raw measurement for bias calculation
       _gyroCalibrationAccumulated += _imuRateGyro.rawMeas;
       _gyroCalibrationNumSamples++;
     }
@@ -510,12 +511,13 @@ int QuadcopterLogic::GetRangingTargetPosition(uint8_t const id, Vec3f &posOut) {
 void QuadcopterLogic::GetTelemetryDataPackets(
     TelemetryPacket::data_packet_t &dataPacket1,
     TelemetryPacket::data_packet_t &dataPacket2) {
-  _debug[0] = _imuRateGyro.rawMeas.x - _gyroCalibrationBias.x;
-  _debug[1] = _imuRateGyro.rawMeas.y - _gyroCalibrationBias.y;
-  _debug[2] = _imuRateGyro.rawMeas.z - _gyroCalibrationBias.z;
-  _debug[3] = _imuAccelerometer.rawMeas.x;
-  _debug[4] = _imuAccelerometer.rawMeas.y;
-  _debug[5] = _imuAccelerometer.rawMeas.z;
+
+//  _debug[0] = _imuRateGyro.rawMeas.x - _gyroCalibrationBias.x;
+//  _debug[1] = _imuRateGyro.rawMeas.y - _gyroCalibrationBias.y;
+//  _debug[2] = _imuRateGyro.rawMeas.z - _gyroCalibrationBias.z;
+//  _debug[3] = _imuAccelerometer.rawMeas.x;
+//  _debug[4] = _imuAccelerometer.rawMeas.y;
+//  _debug[5] = _imuAccelerometer.rawMeas.z;
 
   // Packet 1
   TelemetryPacket::TelemetryPacket telemetryPacket;  // telemetry packet
