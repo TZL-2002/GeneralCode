@@ -160,7 +160,7 @@ class QuadcopterLogic {
     return _cycleCounter;
   }
 
-  const unsigned GetRunningFrequency() const {
+  unsigned GetRunningFrequency() const {
     return _onboardRunningFrequency;
   }
 
