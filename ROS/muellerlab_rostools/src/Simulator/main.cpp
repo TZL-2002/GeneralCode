@@ -117,7 +117,8 @@ int main(int argc, char **argv) {
                                  centreOfMassOffset, motorMinSpeed,
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
-                                 motorInertia, vehicleId, quadcopterType));
+                                 motorInertia, vehicleId, quadcopterType,
+                                 frequencySimulation));
 
   //The communication transport delay:
   double const timeDelayOffboardControlLoop = 20e-3;  //[s] TODO: we should measure this!

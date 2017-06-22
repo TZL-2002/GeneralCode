@@ -3,6 +3,7 @@
 #include "Common/Time/Timer.hpp"
 #include "Common/DataTypes/TelemetryPacket.hpp"
 #include "Common/DataTypes/RadioTypes.hpp"
+#include "Common/Math/LowPassFilter.hpp"
 
 #include "Components/Logic/QuadcopterPositionController.hpp"
 #include "Components/Logic/QuadcopterAttitudeController.hpp"
@@ -15,7 +16,7 @@
 namespace Onboard {
 class QuadcopterLogic {
  public:
-  QuadcopterLogic(BaseTimer* const timer);
+  QuadcopterLogic(BaseTimer* const timer, unsigned runningFrequency);
 
   void Initialise(QuadcopterConstants::QuadcopterType type, uint8_t vehId);
 
@@ -31,13 +32,15 @@ class QuadcopterLogic {
   void SetIMUMeasurementRateGyro(float x, float y, float z) {
     _imuRateGyro.isNew = true;
     _imuRateGyro.count++;
-    _imuRateGyro.meas = Vec3f(x, y, z);
+    _imuRateGyro.rawMeas = Vec3f(x, y, z);
+    _imuRateGyro.filteredMeas = _gyrolowpassfilter.Apply(Vec3f(x, y, z) - _gyroCalibrationBias);
   }
 
   void SetIMUMeasurementAccelerometer(float x, float y, float z) {
     _imuAccelerometer.isNew = true;
     _imuAccelerometer.count++;
-    _imuAccelerometer.meas = Vec3f(x, y, z);
+    _imuAccelerometer.rawMeas = Vec3f(x, y, z);
+    _imuAccelerometer.filteredMeas = _accellowpassfilter.Apply(Vec3f(x, y, z));
   }
 
   void SetUWBMeasurement(float const range, uint8_t const responderId, bool const failure) {
@@ -153,11 +156,17 @@ class QuadcopterLogic {
     _testMotorsThrustFrac = thrustFrac;
   }
 
-  int GetLogicRunNumber(){
+  int GetLogicRunNumber() const {
     return _cycleCounter;
   }
 
+  const unsigned GetRunningFrequency() const {
+    return _onboardRunningFrequency;
+  }
+
  private:
+
+  const unsigned _onboardRunningFrequency; //[Hz]
 
   int GetRangingTargetPosition(const uint8_t id, Vec3f &posOut);
 
@@ -212,7 +221,8 @@ class QuadcopterLogic {
   struct Vec3fMeas {
     bool isNew;
     unsigned count;
-    Vec3f meas;
+    Vec3f rawMeas;
+    Vec3f filteredMeas;
   };
 
   Vec3fMeas _imuRateGyro, _imuAccelerometer;  //imu measurements
@@ -259,6 +269,10 @@ class QuadcopterLogic {
   uint8_t _myId;  //each vehicle should have a unique identifier.
 
   uint32_t _telPacketCounter;
+
+  // low pass filter
+  LowPassFilter<float, Vec3f> _gyrolowpassfilter;
+  LowPassFilter<float, Vec3f> _accellowpassfilter;
 };
 
 }  // namespace Onboard
