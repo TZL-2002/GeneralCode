@@ -512,13 +512,6 @@ void QuadcopterLogic::GetTelemetryDataPackets(
     TelemetryPacket::data_packet_t &dataPacket1,
     TelemetryPacket::data_packet_t &dataPacket2) {
 
-//  _debug[0] = _imuRateGyro.rawMeas.x - _gyroCalibrationBias.x;
-//  _debug[1] = _imuRateGyro.rawMeas.y - _gyroCalibrationBias.y;
-//  _debug[2] = _imuRateGyro.rawMeas.z - _gyroCalibrationBias.z;
-//  _debug[3] = _imuAccelerometer.rawMeas.x;
-//  _debug[4] = _imuAccelerometer.rawMeas.y;
-//  _debug[5] = _imuAccelerometer.rawMeas.z;
-
   // Packet 1
   TelemetryPacket::TelemetryPacket telemetryPacket;  // telemetry packet
   telemetryPacket.type = TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT1;
