@@ -11,8 +11,8 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer, unsigned runningFrequen
       _timeSinceLastGoodBattery(timer),
       _timeSinceLastUwb(timer),
       _timeSinceLastRadioMessage(timer),
-      _accellowpassfilter(),
-      _gyrolowpassfilter() {
+      _gyrolowpassfilter(),
+      _accellowpassfilter() {
 
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = 0;
