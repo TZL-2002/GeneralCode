@@ -36,27 +36,27 @@ class MocapStateEstimator {
   MocapEstimatedState GetPrediction(double const dt) const;
 
   unsigned GetPredictedMeasurementRejectionCount() const {
-    std::lock_guard < std::mutex > guard(_mutexEstimate);
+    std::lock_guard<std::mutex> guard(_mutexEstimate);
     return _numMeasRejected;
   }
 
   void SetPosition(Vec3d in) {
-    std::lock_guard < std::mutex > guard(_mutexEstimate);
+    std::lock_guard<std::mutex> guard(_mutexEstimate);
     _pos = in;
   }
 
   void SetVelocity(Vec3d in) {
-    std::lock_guard < std::mutex > guard(_mutexEstimate);
+    std::lock_guard<std::mutex> guard(_mutexEstimate);
     _vel = in;
   }
 
   void SetAttitude(Rotationd in) {
-    std::lock_guard < std::mutex > guard(_mutexEstimate);
+    std::lock_guard<std::mutex> guard(_mutexEstimate);
     _att = in;
   }
 
   void SetAngularVelocity(Vec3d in) {
-    std::lock_guard < std::mutex > guard(_mutexEstimate);
+    std::lock_guard<std::mutex> guard(_mutexEstimate);
     _angVel = in;
   }
 
@@ -78,6 +78,11 @@ class MocapStateEstimator {
 
   void Reset();  //Hard reset of all internal states
 
+  void SetAngularVelocityTimeConstant(double const tau) {
+    _timeConstantTrackAngVel = tau;
+  }
+  ;
+
  private:
   //void PredictState(Vec3d const predAcc, Vec3d const predAngVel);//filter prediction step.
 
@@ -91,12 +96,15 @@ class MocapStateEstimator {
   Vec3d _pos, _vel, _angVel;
   Rotationd _att;  //<vector in world frame> = _att*<vector in body frame>
 
+  Rotationd _lastMeasAtt;  //for "measuring" of angular velocity
+
   //Our prediction info:
   Vec3d _predictedAcceleration, _predictedAngularVelocity;
 
   unsigned _numMeasRejected, _numMeasRejectedConsecutively;
 
   //Constants:
+  double _timeConstantTrackAngVel;  // the time constant with which the system tracks the predicted angular velocity.
   double _lowPassFiltTimeConstEquivAttitude;  //Equivalent cts-time first-order filter time constant for attitude [s]
   double _posGainPos, _posGainVel;  //gain values on the position
   double _measRejectDistTranslation, _measRejectDistRotation;  //if the measurement is too far from where we expect, we reject it.
