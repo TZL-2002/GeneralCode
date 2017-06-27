@@ -106,7 +106,7 @@ struct TelemetryPacket {
 
 
 /* Encode a TelemetryPacket into a data_packet_t */
-inline void EncodeTelemetryPacket(TelemetryPacket &src, data_packet_t &out) {
+inline void EncodeTelemetryPacket(TelemetryPacket const &src, data_packet_t &out) {
   out.type = src.type;
   out.packetNumber = src.packetNumber;
   if (out.type == PACKET_TYPE_QUAD_TELEMETRY_PT1) {
@@ -131,37 +131,37 @@ inline void EncodeTelemetryPacket(TelemetryPacket &src, data_packet_t &out) {
           out.data[i+6] = EncodeOnesRange(MapToOnesRange(src.debugVals[i], TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX));
     }
 
-    memset(&out.data[12], (int) src.panicReason, 1);
+    memcpy(&out.data[12], &src.panicReason, 1);
   }
   return;
 }
 
 /* Decode a data_packet_t into a TelemetryPacket */
-inline void DecodeTelemetryPacket(data_packet_t &out, TelemetryPacket &src) {
-  src.type = out.type;
-  src.packetNumber = out.packetNumber;
-  if (src.type == PACKET_TYPE_QUAD_TELEMETRY_PT1) {
+inline void DecodeTelemetryPacket(data_packet_t const &in, TelemetryPacket &out) {
+  out.type = in.type;
+  out.packetNumber = in.packetNumber;
+  if (in.type == PACKET_TYPE_QUAD_TELEMETRY_PT1) {
     for (int i = 0; i < 3; i++) {
-      src.accel[i] = MapToAB(DecodeOnesRange(out.data[i+0]), TEL_RANGE_ACC_MIN, TEL_RANGE_ACC_MAX);
-      src.gyro[i] = MapToAB(DecodeOnesRange(out.data[i+3]), TEL_RANGE_GYRO_MIN, TEL_RANGE_GYRO_MAX);
+      out.accel[i] = MapToAB(DecodeOnesRange(in.data[i+0]), TEL_RANGE_ACC_MIN, TEL_RANGE_ACC_MAX);
+      out.gyro[i] = MapToAB(DecodeOnesRange(in.data[i+3]), TEL_RANGE_GYRO_MIN, TEL_RANGE_GYRO_MAX);
     }
     for (int i = 0; i < 4; i++) {
-      src.motorForces[i] = MapToAB(DecodeOnesRange(out.data[i+6]), TEL_RANGE_FORCE_MIN, TEL_RANGE_FORCE_MAX);
+      out.motorForces[i] = MapToAB(DecodeOnesRange(in.data[i+6]), TEL_RANGE_FORCE_MIN, TEL_RANGE_FORCE_MAX);
     }
     for (int i = 0; i < 3; i++) {
-      src.position[i] = MapToAB(DecodeOnesRange(out.data[i+10]), TEL_RANGE_POS_MIN, TEL_RANGE_POS_MAX);
+      out.position[i] = MapToAB(DecodeOnesRange(in.data[i+10]), TEL_RANGE_POS_MIN, TEL_RANGE_POS_MAX);
     }
-    src.battVoltage = MapToAB(DecodeOnesRange(out.data[13]), TEL_RANGE_BATTVOLTAGE_MIN, TEL_RANGE_BATTVOLTAGE_MAX);
+    out.battVoltage = MapToAB(DecodeOnesRange(in.data[13]), TEL_RANGE_BATTVOLTAGE_MIN, TEL_RANGE_BATTVOLTAGE_MAX);
 
-  } else if (src.type == PACKET_TYPE_QUAD_TELEMETRY_PT2) {
+  } else if (in.type == PACKET_TYPE_QUAD_TELEMETRY_PT2) {
     for (int i = 0; i < 3; i++) {
-      src.velocity[i] = MapToAB(DecodeOnesRange(out.data[i+0]), TEL_RANGE_VEL_MIN, TEL_RANGE_VEL_MAX);
-      src.attitude[i] = MapToAB(DecodeOnesRange(out.data[i+3]), TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX);
+      out.velocity[i] = MapToAB(DecodeOnesRange(in.data[i+0]), TEL_RANGE_VEL_MIN, TEL_RANGE_VEL_MAX);
+      out.attitude[i] = MapToAB(DecodeOnesRange(in.data[i+3]), TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX);
     }
     for (int i = 0; i < 6; i++) {
-          src.debugVals[i] = MapToAB(DecodeOnesRange(out.data[i+6]), TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX);
+          out.debugVals[i] = MapToAB(DecodeOnesRange(in.data[i+6]), TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX);
     }
-    memcpy(&src.panicReason, &out.data[12], 1);
+    memcpy(&out.panicReason, &in.data[12], 1);
   }
   return;
 }
@@ -171,25 +171,25 @@ inline void DecodeTelemetryPacket(data_packet_t &out, TelemetryPacket &src) {
 ** FLOAT PACKETS **
 ******************/
 /* Reverts uints to floats in range [-1,1] */
-inline void DecodeFloatPacket(data_packet_t &packet, float out[], int numFloats) {
+inline void DecodeFloatPacket(data_packet_t const &packetIn, float out[], int const numFloats) {
   for (int i = 0; i < numFloats; i++) {
     if (i >= 14) break;
-    out[i] = DecodeOnesRange(packet.data[i]);
+    out[i] = DecodeOnesRange(packetIn.data[i]);
   }
 }
 
 /* Assume floats in range [-1,1] */
-inline void EncodeFloatPacket(data_packet_t &packet, float floats[], int numFloats) {
-  packet.type = PACKET_TYPE_GENERIC_FLOAT;
+inline void EncodeFloatPacket(data_packet_t &packetOut, float const floats[], int const numFloats) {
+  packetOut.type = PACKET_TYPE_GENERIC_FLOAT;
 
   int i;
   for (i = 0; i < numFloats; i++) {
     if (i >= 14) break;
-    packet.data[i] = EncodeOnesRange(floats[i]);
+    packetOut.data[i] = EncodeOnesRange(floats[i]);
   }
 
   for (; i < 14; i++) {
-    packet.data[i] = EncodeOnesRange(0);
+    packetOut.data[i] = EncodeOnesRange(0);
   }
 }
 
