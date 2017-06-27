@@ -276,7 +276,7 @@ int main(int argc, char **argv) {
         telMsgOut.motorForces[i] = dataPacket1.motorForces[i];
       }
       telMsgOut.batteryVoltage = dataPacket1.battVoltage;
-      for (int i = 0; i < 3; i++) {
+      for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_DEBUG_FLOATS; i++) {
         telMsgOut.debugVals[i] = dataPacket1.debugVals[i];
       }
 

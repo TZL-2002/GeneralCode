@@ -85,9 +85,13 @@ enum TelemetryRanges{
   TEL_RANGE_ATT_MIN = -TEL_RANGE_ATT_MAX  ,
   TEL_RANGE_GENERIC_MAX = 100,
   TEL_RANGE_GENERIC_MIN = -TEL_RANGE_GENERIC_MAX  ,
+
 };
 
 struct TelemetryPacket {
+  enum {
+    NUM_DEBUG_FLOATS = 6,
+  };
   // Header Info
   uint8_t type;
   uint8_t packetNumber; // The ID of the packet, is shared amongst all sub-packets.
@@ -100,7 +104,7 @@ struct TelemetryPacket {
   /* seqNum = 1 -> packet includes position, attitude, velocity, panicReason */
   float velocity[3];
   float attitude[3];
-  float debugVals[6];
+  float debugVals[NUM_DEBUG_FLOATS];
   uint8_t panicReason;
 };
 
@@ -127,7 +131,7 @@ inline void EncodeTelemetryPacket(TelemetryPacket const &src, data_packet_t &out
       out.data[i+0] = EncodeOnesRange(MapToOnesRange(src.velocity[i], TEL_RANGE_VEL_MIN, TEL_RANGE_VEL_MAX));
       out.data[i+3] = EncodeOnesRange(MapToOnesRange(src.attitude[i], TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX));
     }
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < TelemetryPacket::NUM_DEBUG_FLOATS; i++) {
           out.data[i+6] = EncodeOnesRange(MapToOnesRange(src.debugVals[i], TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX));
     }
 
@@ -158,7 +162,7 @@ inline void DecodeTelemetryPacket(data_packet_t const &in, TelemetryPacket &out)
       out.velocity[i] = MapToAB(DecodeOnesRange(in.data[i+0]), TEL_RANGE_VEL_MIN, TEL_RANGE_VEL_MAX);
       out.attitude[i] = MapToAB(DecodeOnesRange(in.data[i+3]), TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX);
     }
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < TelemetryPacket::NUM_DEBUG_FLOATS; i++) {
           out.debugVals[i] = MapToAB(DecodeOnesRange(in.data[i+6]), TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX);
     }
     memcpy(&out.panicReason, &in.data[12], 1);

@@ -155,7 +155,7 @@ int handle_message(int status, crtp_message_t *msg) {
           latestTelemetry.telMsgOut.attitude[i] = src.attitude[i];
           latestTelemetry.telMsgOut.attitudeYPR[i] = attYPR[i];
         }
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_DEBUG_FLOATS; i++) {
           latestTelemetry.telMsgOut.debugVals[i] = src.debugVals[i];
         }
         latestTelemetry.telMsgOut.panicReason = src.panicReason;
