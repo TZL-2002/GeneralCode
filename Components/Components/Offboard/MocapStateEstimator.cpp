@@ -88,9 +88,10 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
     _pos = pos + vel * dtPredict;
     _vel = vel + _predictedAcceleration * dtPredict;
     _att = att * Rotationd::FromRotationVector(angVel * dtPredict);
-    double const mixConstAngVelPredict = exp(-dtPredict / _timeConstantTrackAngVel);
-    _angVel = (1 - mixConstAngVelPredict) * _angVel
-        + mixConstAngVelPredict * _predictedAngularVelocity;
+    double const mixConstAngVelPredict = exp(
+        -dtPredict / _timeConstantTrackAngVel);
+    _angVel = mixConstAngVelPredict * angVel
+        + (1 - mixConstAngVelPredict) * _predictedAngularVelocity;
     _estimateTimer.Reset();
   }
 
@@ -125,7 +126,7 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
 
     Vec3d const measAngVel = -(_att.Inverse() * _lastMeasAtt).ToRotationVector()
         / dtMeas;
-    _angVel = (1 - c) * _angVel + c * measAngVel;
+    _angVel = c * _angVel + (1 - c) * measAngVel;
 
     _lastMeasAtt = _att;
 
