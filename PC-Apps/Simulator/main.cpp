@@ -12,6 +12,7 @@
 
 #include "Components/Offboard/MocapStateEstimator.hpp"
 #include "Components/Offboard/QuadcopterController.hpp"
+#include "Components/Offboard/SafetyNet.hpp"
 
 #include <fstream>
 
@@ -79,7 +80,8 @@ int main(void) {
                                  centreOfMassError, motorMinSpeed,
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
-                                 motorInertia, vehicleId, quadcopterType, 1.0/periodOffboardMainLoop));
+                                 motorInertia, vehicleId, quadcopterType,
+                                 1.0 / periodOffboardMainLoop));
 
   //Create other UWB objects:
   double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.
@@ -112,11 +114,12 @@ int main(void) {
   quad->AddUWBRadioTarget(r4->GetId(), r4->GetPosition());
 
   //Offboard estimation / control code:
-  shared_ptr < MocapStateEstimator > est;
+  shared_ptr<MocapStateEstimator> est;
   est.reset(new MocapStateEstimator(&simTimer, vehicleId));
   QuadcopterController ctrl;
   Onboard::QuadcopterPositionController ctrlPos;
 
+  SafetyNet safetyNet;
   const float timeConstYaw = 1.0f;
   const float posControl_natFreq = 1.0f;
   const float posControl_damping = 0.7f;
@@ -177,6 +180,8 @@ int main(void) {
       if (controllerType == CTRL_OFFBOARD_RATES) {
         MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
             timeDelayOffboardControlLoopEstimate);
+        safetyNet.UpdateWithEstimator(estState,
+                                      est->GetTimeSinceLastGoodMeasurement());
 
         Vec3d cmdAngVel;
         double cmdThrust;
@@ -187,9 +192,16 @@ int main(void) {
                                                             float(cmdThrust),
                                                             Vec3f(cmdAngVel),
                                                             rawMsg.raw);
+        //We disable this for now, since it triggers on the first run.
+//        if (!safetyNet.GetIsSafe()) {
+//          RadioTypes::RadioMessageDecoded::CreateKillOneCommand(vehicleId, 0,
+//                                                                rawMsg.raw);
+//        }
       } else if (controllerType == CTRL_OFFBOARD_ACCELERATION) {
         MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
             timeDelayOffboardControlLoopEstimate);
+        safetyNet.UpdateWithEstimator(estState,
+                                      est->GetTimeSinceLastGoodMeasurement());
 
         Vec3f const cmdAcc = ctrlPos.GetDesAcceleration(Vec3f(estState.pos),
                                                         Vec3f(estState.vel),
@@ -221,50 +233,67 @@ int main(void) {
                                                                desiredPosition,
                                                                rawMsg.raw);
       }
+
+      TelemetryPacket::data_packet_t dataPacketRaw1, dataPacketRaw2;
+      quad->GetTelemetryDataPackets(dataPacketRaw1, dataPacketRaw2);
+
+      TelemetryPacket::TelemetryPacket dataPacket;
+      TelemetryPacket::DecodeTelemetryPacket(dataPacketRaw1, dataPacket);
+      TelemetryPacket::DecodeTelemetryPacket(dataPacketRaw2, dataPacket);
+
       //add message to command radio queue
       cmdRadioChannel.AddMessage(rawMsg);
-    }
+
+      //Write the simulation state to a file:
+      logfile << t.GetSeconds<double>() << ",";
+      logfile << toCSV(quad->GetPosition());
+      logfile << toCSV(quad->GetVelocity());
+      logfile << toCSV(quad->GetAttitude().ToEulerYPR());
+      logfile << toCSV(quad->GetAngularVelocity());
+      logfile << quad->GetMotorForce(0) << ",";
+      logfile << quad->GetMotorForce(1) << ",";
+      logfile << quad->GetMotorForce(2) << ",";
+      logfile << quad->GetMotorForce(3) << ",";
+
+      //estimator state:
+      Vec3f pos;
+      Vec3f vel;
+      Rotationf att;
+      Vec3f angVel;
+      if (controllerType != CTRL_ONBOARD_UWB) {
+        MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
+            0);
+        safetyNet.UpdateWithEstimator(estState,
+                                      est->GetTimeSinceLastGoodMeasurement());
+        pos = estState.pos;
+        vel = estState.vel;
+        att = estState.att;
+        angVel = estState.angVel;
+      } else {
+        pos = Vec3d(dataPacket.position);
+        vel = Vec3d(dataPacket.velocity);
+        att = Rotationd::FromVectorPartOfQuaternion(Vec3d(dataPacket.attitude));
+        angVel = Vec3d(dataPacket.gyro);
+      }
+      logfile << toCSV(pos);
+      logfile << toCSV(vel);
+      logfile << toCSV(att.ToEulerYPR());
+      logfile << toCSV(angVel);
+
+      //desired position:
+      logfile << toCSV(desiredPosition);
+
+      logfile << int(dataPacket.panicReason) << ",";
+
+      logfile << "\n";
+    }  //main loop
 
     //Check if we have a new message to transmit:
     if (cmdRadioChannel.HaveNewMessage()) {
       quad->SetCommandRadioMsg(cmdRadioChannel.GetMessage());
     }
 
-    //Write the simulation state to a file:
-    logfile << t.GetSeconds<double>() << ",";
-    logfile << toCSV(quad->GetPosition());
-    logfile << toCSV(quad->GetVelocity());
-    logfile << toCSV(quad->GetAttitude().ToEulerYPR());
-    logfile << toCSV(quad->GetAngularVelocity());
-    logfile << quad->GetMotorForce(0) << ",";
-    logfile << quad->GetMotorForce(1) << ",";
-    logfile << quad->GetMotorForce(2) << ",";
-    logfile << quad->GetMotorForce(3) << ",";
-
-    //estimator state:
-    Vec3f pos;
-    Vec3f vel;
-    Rotationf att;
-    Vec3f angVel;
-//    if (useMocapEstimator) {
-//      MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(0);
-//      pos = estState.pos;
-//      vel = estState.vel;
-//      att = estState.att;
-//      angVel = estState.angVel;
-//    } else {
-    quad->GetEstimate(pos, vel, att, angVel);
-//    }
-    logfile << toCSV(pos);
-    logfile << toCSV(vel);
-    logfile << toCSV(att.ToEulerYPR());
-    logfile << toCSV(angVel);
-
-    //desired position:
-    logfile << toCSV(desiredPosition);
-
-    logfile << "\n";
-  }
+  }  //sim loop
   printf("Done.\n");
   logfile.close();
 }
