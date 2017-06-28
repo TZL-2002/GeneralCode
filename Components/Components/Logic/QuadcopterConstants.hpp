@@ -34,16 +34,16 @@ class QuadcopterConstants {
         valid = true;
         return;
       case QC_TYPE_CF_BIGMOTORSPROPS:
-        mass = 38e-3;
-        inertia_xx = 29e-6f;
-        inertia_zz = 58e-6f;
+        mass = 39e-3;
+        inertia_xx = 30e-6f;
+        inertia_zz = 60e-6f;
         armLength = 48e-3f;
 
         propellerThrustFromSpeedSqr = float(4.14e-8f);  //[N/(rad/s)**2]  //Standard CF motors and props
-        propellerTorqueFromThrust = 0.006;  //[N.m/N]
+        propellerTorqueFromThrust = 0.001;  //[N.m/N]
         prop0SpinDir = 1;  //prop zero spins upwards
 
-        maxThrustValue = 1.5f * 9.81f * mass;  //todo (?)
+        maxThrustValue = 2.5f * 9.81f * mass;  //todo (?)
 
         valid = true;
         return;
