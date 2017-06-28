@@ -11,6 +11,7 @@
 #include "Common/Time/HardwareTimer.hpp"
 #include "Components/Offboard/MocapStateEstimator.hpp"
 #include "Components/Offboard/QuadcopterController.hpp"
+#include "Components/Offboard/SafetyNet.hpp"
 
 using namespace Offboard;
 using namespace std;
@@ -58,6 +59,7 @@ int main(int argc, char **argv) {
 
   est.reset(new MocapStateEstimator(&timer, vehicleId));
   QuadcopterController ctrl;
+  SafetyNet safetyNet;
 
   double const mainLoopFrequency = 50;  //Hz
 
@@ -119,6 +121,8 @@ int main(int argc, char **argv) {
 
     MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
         systemLatencyTime);
+    safetyNet.UpdateWithEstimator(estState,
+                                  est->GetTimeSinceLastGoodMeasurement());
 
     estOutMsg.posx = estState.pos.x;
     estOutMsg.posy = estState.pos.y;
@@ -165,34 +169,29 @@ int main(int argc, char **argv) {
     cmdMsg.header.stamp = ros::Time::now();
     cmdMsg.vehicleID = vehicleId;
     uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
-    if (useRatesCommands) {
-      RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
-                                                          float(cmdThrust),
-                                                          Vec3f(cmdAngVel),
-                                                          rawMsg);
-      for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE;
-          i++) {
-        cmdMsg.raw[i] = rawMsg[i];
-      }
-      cmdMsg.debugvals[0] = float(cmdThrust);
-      cmdMsg.debugvals[1] = float(cmdAngVel.x);
-      cmdMsg.debugvals[2] = float(cmdAngVel.y);
-      cmdMsg.debugvals[3] = float(cmdAngVel.z);
-      pubCmd.publish(cmdMsg);
-    } else {
-      RadioTypes::RadioMessageDecoded::CreatePositionCommand(vehicleId, 0,
-                                                             desiredPosition,
-                                                             rawMsg);
-      for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE;
-          i++) {
-        cmdMsg.raw[i] = rawMsg[i];
-      }
-      cmdMsg.debugvals[0] = float(desiredPosition.x);
-      cmdMsg.debugvals[1] = float(desiredPosition.y);
-      cmdMsg.debugvals[2] = float(desiredPosition.z);
-      cmdMsg.debugvals[3] = float(0);
-      pubCmd.publish(cmdMsg);
+
+    RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
+                                                        float(cmdThrust),
+                                                        Vec3f(cmdAngVel),
+                                                        rawMsg);
+    cmdMsg.debugvals[0] = float(cmdThrust);
+    cmdMsg.debugvals[1] = float(cmdAngVel.x);
+    cmdMsg.debugvals[2] = float(cmdAngVel.y);
+    cmdMsg.debugvals[3] = float(cmdAngVel.z);
+    cmdMsg.debugtype = RadioTypes::externalRatesCmd;
+
+    if (!safetyNet.GetIsSafe()) {
+      printf("Unsafe conditions! Net state = <%s>\n",
+             safetyNet.GetStatusString().c_str());
+      RadioTypes::RadioMessageDecoded::CreateKillOneCommand(vehicleId, 0,
+                                                            rawMsg);
+      cmdMsg.debugtype = RadioTypes::emergencyKillOne;
     }
+
+    for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
+      cmdMsg.raw[i] = rawMsg[i];
+    }
+    pubCmd.publish(cmdMsg);
 
     loop_rate.sleep();
   }

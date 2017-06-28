@@ -262,11 +262,6 @@ void QuadcopterLogic::Run() {
       unsafeReason = 3;
     }
 
-    if ((estAtt * Vec3f(0, 0, 1)).z < 0) {
-      //pointing downwards
-      unsafeReason = 3;
-    }
-
     if (_timeSinceLastRadioMessage.GetMicroSeconds()
         > NO_RADIO_CMD_PANIC_TIMEOUT_us) {
       //Lost the radio connection

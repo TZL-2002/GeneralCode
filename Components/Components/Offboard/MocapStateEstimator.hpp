@@ -72,6 +72,10 @@ class MocapStateEstimator {
     return _lastGoodMeasUpdate.GetMicroSeconds();
   }
 
+  double GetTimeSinceLastGoodMeasurement() const {
+    return _lastGoodMeasUpdate.GetSeconds<double>();
+  }
+
   bool GetIsInitialized() const {
     return _initialized;
   }
