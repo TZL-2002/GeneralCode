@@ -551,7 +551,7 @@ void QuadcopterLogic::GetTelemetryDataPackets(
   telemetryPacket.attitude[1] = att.y;
   telemetryPacket.attitude[2] = att.z;
 
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_DEBUG_FLOATS; i++) {
     telemetryPacket.debugVals[i] = _debug[i];
   }
 

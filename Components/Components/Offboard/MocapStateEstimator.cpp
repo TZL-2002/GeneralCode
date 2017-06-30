@@ -21,6 +21,8 @@ MocapStateEstimator::MocapStateEstimator(BaseTimer* const masterTimer,
   _posGainPos = 0.0951531591751;
   _posGainVel = 0.951234377441;
 
+  _timeConstantTrackAngVel = 0.03;  //TODO!
+
   Reset();
 }
 
@@ -29,6 +31,7 @@ void MocapStateEstimator::Reset() {
   _pos = Vec3d(0, 0, 0);
   _vel = Vec3d(0, 0, 0);
   _att = Rotationd::Identity();
+  _lastMeasAtt = Rotationd::Identity();
   _angVel = Vec3d(0, 0, 0);
 
   _predictedAcceleration = Vec3d(0, 0, 0);
@@ -51,7 +54,10 @@ MocapStateEstimator::MocapEstimatedState MocapStateEstimator::GetPrediction(
       + _predictedAcceleration * dtPredict * dtPredict / 2;
   est.vel = _vel + _predictedAcceleration * dtPredict;
   est.att = _att * Rotationd::FromRotationVector(_angVel * dtPredict);
-  est.angVel = _predictedAngularVelocity;  //assume no change here, either
+
+  double const mixConstAngVelPredict = exp(-dt / _timeConstantTrackAngVel);
+  est.angVel = mixConstAngVelPredict * _angVel
+      + (1 - mixConstAngVelPredict) * _predictedAngularVelocity;
 
   return est;
 }
@@ -64,6 +70,7 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
     _pos = measPos;
     _vel = Vec3d(0, 0, 0);
     _att = measAtt;
+    _lastMeasAtt = measAtt;
     _angVel = Vec3d(0, 0, 0);
 
     _lastGoodMeasUpdate.Reset();
@@ -81,7 +88,10 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
     _pos = pos + vel * dtPredict;
     _vel = vel + _predictedAcceleration * dtPredict;
     _att = att * Rotationd::FromRotationVector(angVel * dtPredict);
-    _angVel = _predictedAngularVelocity;  //assume no change here, either
+    double const mixConstAngVelPredict = exp(
+        -dtPredict / _timeConstantTrackAngVel);
+    _angVel = mixConstAngVelPredict * angVel
+        + (1 - mixConstAngVelPredict) * _predictedAngularVelocity;
     _estimateTimer.Reset();
   }
 
@@ -113,6 +123,12 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
      */
     _att = Rotationd::FromRotationVector(
         c * (measAtt * _att.Inverse()).ToRotationVector()) * _att;
+
+    Vec3d const measAngVel = -(_att.Inverse() * _lastMeasAtt).ToRotationVector()
+        / dtMeas;
+    _angVel = c * _angVel + (1 - c) * measAngVel;
+
+    _lastMeasAtt = _att;
 
     /////////Run the position estimate:
     Vec3d measErr = measPos - _pos;
