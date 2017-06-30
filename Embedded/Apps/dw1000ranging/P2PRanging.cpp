@@ -567,7 +567,15 @@ void P2PRanging::runLoop() {
   if(_expectedMsg == MSG_RANGING_INIT){
     if (_newRangingRequestId) {
       transmitRangingInit();
+      return;
     }
+
+    //ugly low level hack.
+    DW1000.idle();
+    DW1000.clearReceiveStatus();
+    DW1000.writeSystemEventMaskRegister();
+    rangingReceiver();
+
     return;
   }
 
