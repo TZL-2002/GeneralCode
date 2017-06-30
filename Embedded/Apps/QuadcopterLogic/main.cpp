@@ -71,12 +71,12 @@ static void usage() {
 }
 
 //UORB STUFF
-static struct actuator_direct_s actuatorCmds;
 static orb_advert_t orb_pub_actuatorCmds = 0;
-static struct ranging_request_s rangingRequest;
 static orb_advert_t orb_pub_rangingRequest = 0;
-static struct radio_send_s radio_send;
 static orb_advert_t orb_pub_radioSend = 0;
+static struct actuator_direct_s actuatorCmds;
+static struct ranging_request_s rangingRequest;
+static struct radio_send_s radio_send;
 static int orb_sub_battery = 0;
 static int orb_sub_imuAccel = 0;
 static int orb_sub_imuGyro = 0;
@@ -84,7 +84,7 @@ static int orb_sub_rangingReport = 0;
 static int orb_sub_radioReceived = 0;
 static int orb_sub_radioSendReady = 0;
 
-static volatile unsigned numUWBCommsInits = 0;
+perf_counter_t pc_count_rangingRadioTimeouts(perf_alloc(PC_COUNT, "quad_num_ranging_radio_timeouts"));
 
 int logicThread(int argc, char *argv[]) {
   if (!orb_pub_actuatorCmds) {
@@ -197,6 +197,14 @@ int logicThread(int argc, char *argv[]) {
   logic.AddRangingTargetId(104, Vec3f(-2.538f, 0.15f, 2.076f));
 #endif
 
+  //We have a problem where the P2P ranging can sometimes
+  // "forget" about a ranging request, and return to an
+  // idle state without sending a ranging report. We will
+  // implement an ugly hack here, to work around this is
+  const unsigned RANGING_RADIO_TIMEOUT_us = 30*1000; //[us] should be much longer than a typical ranging coversatio
+  Timer rangingRadioTimeoutDetection_timeSinceRequest(&hwtimer);
+  bool rangingRadioTimeoutDetection_areWaiting(false);
+
   battery_status_s batt;
   sensor_accel_s acc;
   sensor_gyro_s gyro;
@@ -252,6 +260,7 @@ int logicThread(int argc, char *argv[]) {
     updated = false;
     orb_check(orb_sub_rangingReport, &updated);
     if (updated) {
+      rangingRadioTimeoutDetection_areWaiting = false;
       orb_copy(ORB_ID(ranging_report), orb_sub_rangingReport, &rangingReport);
       logic.SetUWBMeasurement(rangingReport.range, rangingReport.responderId,
                               rangingReport.failure);
@@ -259,6 +268,17 @@ int logicThread(int argc, char *argv[]) {
         if (!rangingReport.failure) {
           printf("%d, %.4f, ", rangingReport.responderId,
                  double(rangingReport.range));
+        }
+      }
+    }
+    //P2P ranging bug workaround:
+    if(rangingRadioTimeoutDetection_areWaiting){
+      if(rangingRadioTimeoutDetection_timeSinceRequest.GetMicroSeconds() > RANGING_RADIO_TIMEOUT_us){
+        perf_count(pc_count_rangingRadioTimeouts);
+        rangingRadioTimeoutDetection_areWaiting = false;
+        logic.SetUWBMeasurement(0, 0, true);//failure!
+        if (verbose) {
+          printf("RANGING RADIO TIMEOUT!\n");
         }
       }
     }
@@ -320,7 +340,8 @@ int logicThread(int argc, char *argv[]) {
     }
 
     if (logic.ShouldStartNewUWBConversation()) {
-      numUWBCommsInits++;
+      rangingRadioTimeoutDetection_areWaiting = true;
+      rangingRadioTimeoutDetection_timeSinceRequest.Reset();
       orbErr |= orb_publish(ORB_ID(ranging_request), orb_pub_rangingRequest,
                             &rangingRequest);
     }
@@ -508,8 +529,6 @@ int quad_main(int argc, char *argv[]) {
 
   if (!strcmp(argv[1], "status")) {
     if (thread_running) {
-      printf("quad is running.\n");
-      printf("\tpublished %d UWB comms inits\n", numUWBCommsInits);
       logic.PrintStatus();
     } else {
       printf("\tquad not started\n");
