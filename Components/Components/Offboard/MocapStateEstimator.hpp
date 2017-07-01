@@ -6,19 +6,23 @@
 
 #include <mutex>
 
+#include <Eigen/Dense>
+
 #include "Common/Math/Vec3.hpp"
 #include "Common/Math/Rotation.hpp"
 #include "Common/Time/Timer.hpp"
+
 
 //TODO FIXME: this needs to be thread-safe, mutex
 
 namespace Offboard {
 
 /**! A state estimator that tracks a 6DOF object, using mocap measurements
- * No assumptions on the dynamics are made. (which implies that there will be
- *   a time delay)
+ * The estimator totally decouples position from attitude, and treats each position axis
+ * separately.
  *
- * The 6DOF are three in position, three in orientation.
+ * In translation, we don't do anything funny. For attitude, we assumea  first order
+ * system is tracking attitude commands.
  */
 class MocapStateEstimator {
  public:
@@ -28,6 +32,14 @@ class MocapStateEstimator {
   };
 
   MocapStateEstimator(BaseTimer* const masterTimer, unsigned const id);
+
+  void SetStatistics(double measNoiseStdDevPos, double measNoiseStdDevAtt,
+                     double procNoiseStdDevPos, double procNoiseStdDevAtt) {
+    _measNoiseStdDevPos = measNoiseStdDevPos;
+    _measNoiseStdDevAtt = measNoiseStdDevAtt;
+    _procNoiseStdDevPos = procNoiseStdDevPos;
+    _procNoiseStdDevAtt = procNoiseStdDevAtt;
+  }
 
   unsigned GetID() const {
     return _id;
@@ -85,11 +97,8 @@ class MocapStateEstimator {
   void SetAngularVelocityTimeConstant(double const tau) {
     _timeConstantTrackAngVel = tau;
   }
-  ;
 
  private:
-  //void PredictState(Vec3d const predAcc, Vec3d const predAngVel);//filter prediction step.
-
   unsigned _id;
   Timer _estimateTimer;  //time since we last updated our estimate (whether or not the meas was rejected)
   Timer _lastGoodMeasUpdate;  //time since we last used a measurement
@@ -100,6 +109,10 @@ class MocapStateEstimator {
   Vec3d _pos, _vel, _angVel;
   Rotationd _att;  //<vector in world frame> = _att*<vector in body frame>
 
+  //filter variance
+  Eigen::Matrix<double, 2, 2> _variancePosition;
+  Eigen::Matrix<double, 2, 2> _varianceAttitude;
+
   Rotationd _lastMeasAtt;  //for "measuring" of angular velocity
 
   //Our prediction info:
@@ -109,9 +122,13 @@ class MocapStateEstimator {
 
   //Constants:
   double _timeConstantTrackAngVel;  // the time constant with which the system tracks the predicted angular velocity.
-  double _lowPassFiltTimeConstEquivAttitude;  //Equivalent cts-time first-order filter time constant for attitude [s]
-  double _posGainPos, _posGainVel;  //gain values on the position
-  double _measRejectDistTranslation, _measRejectDistRotation;  //if the measurement is too far from where we expect, we reject it.
+  double _measRejectDist; //[std deviations] how unlikely a measurement do we accept?
+
+  //Noise model:
+  double _measNoiseStdDevPos; // [m]
+  double _measNoiseStdDevAtt; // [rad]
+  double _procNoiseStdDevPos; // translational acceleration [m/s**2]
+  double _procNoiseStdDevAtt; // angular velocity [rad/s**2]
 
   //Thread safety:
   std::mutex mutable _mutexEstimate;

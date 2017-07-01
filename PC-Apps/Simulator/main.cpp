@@ -180,6 +180,7 @@ int main(void) {
       if (controllerType == CTRL_OFFBOARD_RATES) {
         MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
             timeDelayOffboardControlLoopEstimate);
+
         safetyNet.UpdateWithEstimator(estState,
                                       est->GetTimeSinceLastGoodMeasurement());
 
@@ -192,6 +193,11 @@ int main(void) {
                                                             float(cmdThrust),
                                                             Vec3f(cmdAngVel),
                                                             rawMsg.raw);
+
+        est->SetPredictedValues(
+            cmdAngVel,
+            (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
+
         //We disable this for now, since it triggers on the first run.
 //        if (!safetyNet.GetIsSafe()) {
 //          RadioTypes::RadioMessageDecoded::CreateKillOneCommand(vehicleId, 0,
