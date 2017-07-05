@@ -35,7 +35,7 @@ string toCSV(const Vec3<Real> v) {
 int main(void) {
   ////////////////////////////////////////////
   //Basic timing:
-  const double dt = 1.0 / 250.0;  //run the simulation at this rate
+  const double dt = 1.0 / 500.0;  //run the simulation at this rate
 
   const double endTime = 10.0f;  //[s]
   ManualTimer simTimer;
@@ -115,7 +115,7 @@ int main(void) {
 
   //Offboard estimation / control code:
   shared_ptr<MocapStateEstimator> est;
-  est.reset(new MocapStateEstimator(&simTimer, vehicleId));
+  est.reset(new MocapStateEstimator(&simTimer, vehicleId, timeDelayOffboardControlLoopEstimate));
   QuadcopterController ctrl;
   Onboard::QuadcopterPositionController ctrlPos;
 
@@ -129,7 +129,7 @@ int main(void) {
 //  controllerType = CTRL_OFFBOARD_ACCELERATION;
 
   //create an initial error:
-  Vec3d const initErrPos = Vec3d(1, 0, 0);
+  Vec3d const initErrPos = Vec3d(2, 0, 0);
   Rotationd const initErrAtt = Rotationd::FromEulerYPR(20 * M_PI / 180.0,
                                                        0 * M_PI / 180.0, 0);
 
@@ -269,8 +269,6 @@ int main(void) {
       if (controllerType != CTRL_ONBOARD_UWB) {
         MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
             0);
-        safetyNet.UpdateWithEstimator(estState,
-                                      est->GetTimeSinceLastGoodMeasurement());
         pos = estState.pos;
         vel = estState.vel;
         att = estState.att;

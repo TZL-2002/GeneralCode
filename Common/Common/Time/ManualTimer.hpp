@@ -26,10 +26,14 @@ class __EXPORT ManualTimer : public BaseTimer {
     _currentTime += dt_us;
   }
 
+  template<typename Real>
+  Real GetSeconds(void) const {
+    return (Real) (GetMicroSeconds() * Real(1e-6));  //from microseconds, to seconds
+  }
+
   virtual uint64_t GetMicroSeconds(void) const {
     return _currentTime;
   }
-
 
  private:
 

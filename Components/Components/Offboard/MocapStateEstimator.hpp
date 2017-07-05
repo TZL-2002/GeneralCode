@@ -5,17 +5,85 @@
 #pragma once
 
 #include <mutex>
+#include <deque>
 
 #include <Eigen/Dense>
 
 #include "Common/Math/Vec3.hpp"
 #include "Common/Math/Rotation.hpp"
 #include "Common/Time/Timer.hpp"
-
+#include "Common/Time/ManualTimer.hpp"
 
 //TODO FIXME: this needs to be thread-safe, mutex
 
 namespace Offboard {
+
+template<class T_msg>
+class PredictionPipe {
+  static constexpr double SMALL_TIME = 1e-6;  // [s]
+ public:
+  PredictionPipe(BaseTimer* const timer, double delayTime)
+      : _timer(timer),
+        _delayTime(delayTime) {
+    //Do nothing
+  }
+
+  void AddMessage(T_msg msg) {
+    TimedMessage tmsg;
+    tmsg.timeActive = _timer.GetSeconds<double>() + _delayTime;  //message is sent now, will be active after _delayTime
+    tmsg.msg = msg;
+    _messages.push_back(tmsg);
+  }
+
+  bool GetActiveMessage(double t, T_msg &out, double &timeRemaining) const {
+    if (!_messages.size()) {
+      return false;
+    }
+    //beginning at the end, find the newest message that's valid now.
+    // Returns false if no valid message exists.
+    auto msg = _messages.cend();
+    double tLastMsg = 1e10;
+    for (;;) {
+      msg--;
+      if ((t + SMALL_TIME) >= msg->timeActive) {
+        out = msg->msg;
+        timeRemaining = tLastMsg - msg->timeActive;
+        return true;
+      }
+      tLastMsg = msg->timeActive;
+      if (msg == _messages.cbegin()) {
+        break;
+      }
+    }
+    return false;
+  }
+
+  void ClearExpiredMessages(double currentTime) {
+    int N = _messages.size();
+    //this is inelegant
+    for (int i = 0; i < N; i++) {
+      if (_messages.size() < 2) {
+        //last message always stays active.
+        return;
+      }
+
+      if (_messages[1].timeActive <= currentTime) {
+        _messages.pop_front();
+      }
+    };
+  }
+
+ private:
+  struct TimedMessage {
+    double timeActive;  //[s]
+    T_msg msg;
+  };
+
+  Timer _timer;
+  double _delayTime;
+  std::deque<TimedMessage> _messages;
+
+};
 
 /**! A state estimator that tracks a 6DOF object, using mocap measurements
  * The estimator totally decouples position from attitude, and treats each position axis
@@ -31,7 +99,8 @@ class MocapStateEstimator {
     Rotationd att;
   };
 
-  MocapStateEstimator(BaseTimer* const masterTimer, unsigned const id);
+  MocapStateEstimator(BaseTimer* const masterTimer, unsigned const id,
+                      double standardCommunicationsDelay);
 
   void SetStatistics(double measNoiseStdDevPos, double measNoiseStdDevAtt,
                      double procNoiseStdDevPos, double procNoiseStdDevAtt) {
@@ -73,8 +142,10 @@ class MocapStateEstimator {
   }
 
   void SetPredictedValues(Vec3d angVel, Vec3d acceleration) {
-    _predictedAcceleration = acceleration;
-    _predictedAngularVelocity = angVel;
+    PredictionType p;
+    p.acc = acceleration;
+    p.angVel = angVel;
+    _predictionPipe.AddMessage(p);
   }
 
   // This is the whole process of state estimation including initialization, prediction, and measurement update.
@@ -100,12 +171,13 @@ class MocapStateEstimator {
 
  private:
   unsigned _id;
-  Timer _estimateTimer;  //time since we last updated our estimate (whether or not the meas was rejected)
+  ManualTimer _estimateTimer;  //time at which estimate is valid
+  Timer _timer;  //wall clock
   Timer _lastGoodMeasUpdate;  //time since we last used a measurement
 
   bool _initialized;
 
-  //our state estimate, updated with measurements, true at time _estimateTimer in the past:
+  //our state estimate, updated with measurements, true at time _estimateTimer
   Vec3d _pos, _vel, _angVel;
   Rotationd _att;  //<vector in world frame> = _att*<vector in body frame>
 
@@ -115,20 +187,25 @@ class MocapStateEstimator {
 
   Rotationd _lastMeasAtt;  //for "measuring" of angular velocity
 
-  //Our prediction info:
-  Vec3d _predictedAcceleration, _predictedAngularVelocity;
-
   unsigned _numMeasRejected, _numMeasRejectedConsecutively;
 
   //Constants:
   double _timeConstantTrackAngVel;  // the time constant with which the system tracks the predicted angular velocity.
-  double _measRejectDist; //[std deviations] how unlikely a measurement do we accept?
+  double _measRejectDist;  //[std deviations] how unlikely a measurement do we accept?
+  double _systemLatency;  //[s]
 
   //Noise model:
-  double _measNoiseStdDevPos; // [m]
-  double _measNoiseStdDevAtt; // [rad]
-  double _procNoiseStdDevPos; // translational acceleration [m/s**2]
-  double _procNoiseStdDevAtt; // angular velocity [rad/s**2]
+  double _measNoiseStdDevPos;  // [m]
+  double _measNoiseStdDevAtt;  // [rad]
+  double _procNoiseStdDevPos;  // translational acceleration [m/s**2]
+  double _procNoiseStdDevAtt;  // angular velocity [rad/s**2]
+
+  //Our prediction info:
+  struct PredictionType {
+    Vec3d acc;
+    Vec3d angVel;
+  };
+  PredictionPipe<PredictionType> _predictionPipe;
 
   //Thread safety:
   std::mutex mutable _mutexEstimate;

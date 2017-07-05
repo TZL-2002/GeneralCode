@@ -3,24 +3,29 @@
 using namespace Offboard;
 
 unsigned const MAX_NUM_CONSECUTIVE_REJECTION = 20;  //TODO: make this a parameter
+double const SMALL_TIME = 1e-6;  // [s]
 
 MocapStateEstimator::MocapStateEstimator(BaseTimer* const masterTimer,
-                                         unsigned const id)
+                                         unsigned const id,
+                                         double standardCommunicationsDelay)
     : _id(id),
-      _estimateTimer(masterTimer),
+      _estimateTimer(),
+      _timer(masterTimer),
       _lastGoodMeasUpdate(masterTimer),
-      _initialized(false) {
+      _initialized(false),
+      _predictionPipe(masterTimer, standardCommunicationsDelay) {
   _numMeasRejected = 0;
 
   _measRejectDist = 3.0;
 
-  _timeConstantTrackAngVel = 0.03;  //TODO!
+  _timeConstantTrackAngVel = 0.04;  //TODO!
+  _systemLatency = 0.0;
 
   //rough guesses!
-  _measNoiseStdDevPos = 0.01;//[m]
-  _measNoiseStdDevAtt = 5*M_PI/180; //[rad]
-  _procNoiseStdDevPos = 0.25*9.81; // [m/s**2]
-  _procNoiseStdDevAtt = 100; // [rad/s**2]
+  _measNoiseStdDevPos = 0.01;  //[m]
+  _measNoiseStdDevAtt = 5 * M_PI / 180;  //[rad]
+  _procNoiseStdDevPos = 0.25 * 9.81;  // [m/s**2]
+  _procNoiseStdDevAtt = 100;  // [rad/s**2]
 
   Reset();
 }
@@ -33,9 +38,6 @@ void MocapStateEstimator::Reset() {
   _lastMeasAtt = Rotationd::Identity();
   _angVel = Vec3d(0, 0, 0);
 
-  _predictedAcceleration = Vec3d(0, 0, 0);
-  _predictedAngularVelocity = Vec3d(0, 0, 0);
-
   _variancePosition(0, 0) = 1.0;  //Magic numbers, but should get drowned out quickly by measurements
   _variancePosition(1, 1) = 1.0;  //Magic numbers, but should get drowned out quickly by measurements
   _variancePosition(0, 1) = _variancePosition(1, 0) = 0.0;
@@ -45,25 +47,61 @@ void MocapStateEstimator::Reset() {
   _varianceAttitude(0, 1) = _varianceAttitude(1, 0) = 0.0;
 
   //estimate is valid *now*:
-  _estimateTimer.Reset();
+  _estimateTimer.AdvanceMicroSeconds(_timer.GetMicroSeconds());
   _lastGoodMeasUpdate.Reset();
 }
 
 MocapStateEstimator::MocapEstimatedState MocapStateEstimator::GetPrediction(
     double const dt) const {
 
-  double dtPredict = dt + _estimateTimer.GetSeconds<double>();
+  //we want to predict for "dt" and whatever the estimate is behind the wall clock.
+  double tStart;
+  double tEnd = dt + _timer.GetSeconds<double>();
 
   MocapEstimatedState est;
 
-  est.pos = _pos + _vel * dtPredict
-      + _predictedAcceleration * dtPredict * dtPredict / 2;
-  est.vel = _vel + _predictedAcceleration * dtPredict;
-  est.att = _att * Rotationd::FromRotationVector(_angVel * dtPredict);
+  {
+    std::lock_guard<std::mutex> guard(_mutexEstimate);
+    tStart = _estimateTimer.GetSeconds<double>();
+    est.pos = _pos;
+    est.vel = _vel;
+    est.att = _att;
+    est.angVel = _angVel;
+  }
 
-  double const mixConstAngVelPredict = exp(-dt / _timeConstantTrackAngVel);
-  est.angVel = mixConstAngVelPredict * _angVel
-      + (1 - mixConstAngVelPredict) * _predictedAngularVelocity;
+  double t = tStart;
+  while ((t + SMALL_TIME) < tEnd) {
+    double predictionTime = 0;
+    PredictionType cmd;
+    if (!_predictionPipe.GetActiveMessage(t, cmd, predictionTime)) {
+      //no messages
+      cmd.acc = Vec3d(0, 0, 0);
+      cmd.angVel = Vec3d(0, 0, 0);
+      predictionTime = 1e10;
+    }
+
+    //make sure the prediction is valid for the whole period:
+    double dtInt = tEnd - t;  //integration time remaining
+    if (dtInt > (predictionTime + SMALL_TIME)) {  //add 1e-6 to ensure no shenanigans due to float precision
+      dtInt = predictionTime;
+    }
+
+    Vec3d newPos = est.pos + _vel * dtInt + cmd.acc * dtInt * dtInt / 2;
+    Vec3d newVel = est.vel + cmd.acc * dtInt;
+    Rotationd newAtt = est.att * Rotationd::FromRotationVector(_angVel * dtInt);
+
+    double const discreteTimeConstAngVel = exp(
+        -dtInt / _timeConstantTrackAngVel);
+    Vec3d newAngVel = discreteTimeConstAngVel * est.angVel
+        + (1 - discreteTimeConstAngVel) * cmd.angVel;
+
+    est.pos = newPos;
+    est.vel = newVel;
+    est.att = newAtt;
+    est.angVel = newAngVel;
+
+    t += dtInt;
+  }
 
   return est;
 }
@@ -83,29 +121,53 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
     return;
   }
 
-  double const dtPredict = _estimateTimer.GetSeconds<double>();
-  if (dtPredict > 0) {
-    Vec3d const pos(_pos);
-    Vec3d const vel(_vel);
-    Rotationd const att(_att);
-    Vec3d const angVel(_angVel);
+  double const t0 = _estimateTimer.GetSeconds<double>();
+  double const tEnd = _timer.GetSeconds<double>();  //measurement is true *now*
+  if (tEnd > t0) {
+    for (;;) {
+      double tNow = _estimateTimer.GetSeconds<double>();
+      if ((tNow + SMALL_TIME) >= tEnd) {
+        break;
+      }
+      double predictionTime = 0;
+      PredictionType p;
+      if (!_predictionPipe.GetActiveMessage(_estimateTimer.GetSeconds<double>(),
+                                            p, predictionTime)) {
+        //no messages
+        p.acc = Vec3d(0, 0, 0);
+        p.angVel = Vec3d(0, 0, 0);
+        predictionTime = 1e10;
+      }
 
-    //TODO should be stored, somehow.
-    _pos = pos + vel * dtPredict;
-    _vel = vel + _predictedAcceleration * dtPredict;
-    _att = att * Rotationd::FromRotationVector(angVel * dtPredict);
-    double const mixConstAngVelPredict = exp(
-        -dtPredict / _timeConstantTrackAngVel);
-    _angVel = mixConstAngVelPredict * angVel
-        + (1 - mixConstAngVelPredict) * _predictedAngularVelocity;
-    _estimateTimer.Reset();
+      //make sure the prediction is valid for the whole period:
+      double dtInt = tEnd - _estimateTimer.GetSeconds<double>();
+      if (dtInt > (predictionTime + SMALL_TIME)) {  //add some margin to ensure no shenanigans due to float precision
+        dtInt = predictionTime;
+      }
 
-    //update the variance
+      Vec3d const pos(_pos);
+      Vec3d const vel(_vel);
+      Rotationd const att(_att);
+      Vec3d const angVel(_angVel);
+
+      _pos = pos + vel * dtInt;
+      _vel = vel + p.acc * dtInt;
+      _att = att * Rotationd::FromRotationVector(angVel * dtInt);
+      double const discreteTimeConstAngVel = exp(
+          -dtInt / _timeConstantTrackAngVel);
+      _angVel = discreteTimeConstAngVel * angVel
+          + (1 - discreteTimeConstAngVel) * p.angVel;
+
+      _estimateTimer.AdvanceMicroSeconds(uint64_t(0.5 + dtInt * 1e6));
+    }
+
+    //update the variance, all in one shot
+    double dtPredict = tEnd - t0;
     Eigen::Matrix<double, 2, 2> Apos, Qpos;
     Apos << 1, dtPredict, 0, 1;
     Qpos << 0, 0, 0, dtPredict * dtPredict * _procNoiseStdDevPos;
     Eigen::Matrix<double, 2, 2> Aatt, Qatt;
-    Aatt << 1, dtPredict, 0, exp(-dtPredict/_timeConstantTrackAngVel);
+    Aatt << 1, dtPredict, 0, exp(-dtPredict / _timeConstantTrackAngVel);
     Qatt << 0, 0, 0, dtPredict * dtPredict * _procNoiseStdDevAtt;
 
     auto newPosVar = Apos * _variancePosition * Apos.transpose() + Qpos;
@@ -169,5 +231,8 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
 
   _variancePosition = newPosVar;
   _varianceAttitude = newAttVar;
+
+  //clear expired messages
+  _predictionPipe.ClearExpiredMessages(_estimateTimer.GetSeconds<double>());
 }
 
