@@ -565,9 +565,21 @@ void P2PRanging::runLoop() {
   }
 
   if(_expectedMsg == MSG_RANGING_INIT){
+    // We are waiting for someone to talk to us.
     if (_newRangingRequestId) {
       transmitRangingInit();
+      return;
     }
+
+    //ugly low level hack. It seems there should be a low level timing issue that
+    // doesn't allow the radio to work continuously.
+    //Just workaround to clear everything, and start from the beginning (idle mode).
+    DW1000.idle();
+    DW1000.clearReceiveStatus();
+    DW1000.writeSystemEventMaskRegister();
+    // sets the radio to default, and restarts the radio permanently every time.
+    rangingReceiver();
+
     return;
   }
 
