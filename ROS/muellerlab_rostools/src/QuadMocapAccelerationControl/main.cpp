@@ -53,7 +53,7 @@ int main(int argc, char **argv) {
   //Set everything up.
   HardwareTimer timer;
 
-  est.reset(new MocapStateEstimator(&timer, vehicleId));
+  est.reset(new MocapStateEstimator(&timer, vehicleId, systemLatencyTime));
   Onboard::QuadcopterPositionController ctrlPos;
   SafetyNet safetyNet;
 

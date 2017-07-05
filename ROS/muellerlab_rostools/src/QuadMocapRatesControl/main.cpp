@@ -18,7 +18,9 @@ using namespace std;
 
 shared_ptr<MocapStateEstimator> est;
 
-double volatile lastMeasPosz = 0;
+//Definitions:
+double const mainLoopFrequency = 50;  //Hz
+double const systemLatencyTime = 30e-3;  // latency in measurements & commands[s]
 
 void callback_estimator(const muellerlab_rostools::mocap_output& msg) {
   //TODO FIXME: For now, we always assume the mocap is us. Mocap doesn't know about IDs yet.
@@ -26,7 +28,6 @@ void callback_estimator(const muellerlab_rostools::mocap_output& msg) {
   est->UpdateWithMeasurement(
       Vec3d(msg.posx, msg.posy, msg.posz),
       Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
-  lastMeasPosz = msg.posz;
 //  }
 }
 
@@ -57,13 +58,9 @@ int main(int argc, char **argv) {
   //Set everything up.
   HardwareTimer timer;
 
-  est.reset(new MocapStateEstimator(&timer, vehicleId));
+  est.reset(new MocapStateEstimator(&timer, vehicleId, systemLatencyTime));
   QuadcopterController ctrl;
   SafetyNet safetyNet;
-
-  double const mainLoopFrequency = 50;  //Hz
-
-  double const systemLatencyTime = 30e-3;  // latency in measurements & commands[s]
 
   Vec3d desiredPosition(1, 0, 2.0);
 
