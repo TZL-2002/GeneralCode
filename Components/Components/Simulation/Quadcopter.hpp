@@ -33,7 +33,7 @@ class Quadcopter : public SimulationObject {
              double propTorqueFromSpeedSqr, double motorTimeConst,
              double motorInertia, uint8_t id,
              Onboard::QuadcopterConstants::QuadcopterType quadcopterType,
-             float onboardLogicPeriod);
+             double onboardLogicPeriod);
 
   virtual ~Quadcopter() {
   }
