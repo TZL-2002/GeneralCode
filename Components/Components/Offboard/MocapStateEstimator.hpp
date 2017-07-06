@@ -145,6 +145,15 @@ class MocapStateEstimator {
     PredictionType p;
     p.acc = acceleration;
     p.angVel = angVel;
+    p.ballistic = false;
+    _predictionPipe.AddMessage(p);
+  }
+
+  void SetBallistic() {
+    PredictionType p;
+    p.acc = Vec3d(0, 0, -9.81);
+    p.angVel = Vec3d(0, 0, 0);
+    p.ballistic = true;
     _predictionPipe.AddMessage(p);
   }
 
@@ -204,6 +213,7 @@ class MocapStateEstimator {
   struct PredictionType {
     Vec3d acc;
     Vec3d angVel;
+    bool ballistic;  //set to true if we assume ballistic free-fall (ignore acc/angvel)
   };
   PredictionPipe<PredictionType> _predictionPipe;
 

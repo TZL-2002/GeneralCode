@@ -22,10 +22,10 @@ MocapStateEstimator::MocapStateEstimator(BaseTimer* const masterTimer,
   _systemLatency = 0.0;
 
   //rough guesses!
-  _measNoiseStdDevPos = 0.01;  //[m]
+  _measNoiseStdDevPos = 0.05;  //[m]
   _measNoiseStdDevAtt = 5 * M_PI / 180;  //[rad]
-  _procNoiseStdDevPos = 0.25 * 9.81;  // [m/s**2]
-  _procNoiseStdDevAtt = 100;  // [rad/s**2]
+  _procNoiseStdDevPos = 0.5 * 9.81;  // [m/s**2]
+  _procNoiseStdDevAtt = 200;  // [rad/s**2]
 
   Reset();
 }
@@ -38,12 +38,12 @@ void MocapStateEstimator::Reset() {
   _lastMeasAtt = Rotationd::Identity();
   _angVel = Vec3d(0, 0, 0);
 
-  _variancePosition(0, 0) = 1.0;  //Magic numbers, but should get drowned out quickly by measurements
-  _variancePosition(1, 1) = 1.0;  //Magic numbers, but should get drowned out quickly by measurements
+  _variancePosition(0, 0) = 25.0;  //Magic numbers, but should get drowned out quickly by measurements
+  _variancePosition(1, 1) = 25.0;  //Magic numbers, but should get drowned out quickly by measurements
   _variancePosition(0, 1) = _variancePosition(1, 0) = 0.0;
 
-  _varianceAttitude(0, 0) = 0.2;  //Magic numbers, but should get drowned out quickly by measurements
-  _varianceAttitude(1, 1) = 1.0;  //Magic numbers, but should get drowned out quickly by measurements
+  _varianceAttitude(0, 0) = 1.0;  //Magic numbers, but should get drowned out quickly by measurements
+  _varianceAttitude(1, 1) = 400;  //Magic numbers, but should get drowned out quickly by measurements
   _varianceAttitude(0, 1) = _varianceAttitude(1, 0) = 0.0;
 
   //estimate is valid *now*:
@@ -77,6 +77,7 @@ MocapStateEstimator::MocapEstimatedState MocapStateEstimator::GetPrediction(
       //no messages
       cmd.acc = Vec3d(0, 0, 0);
       cmd.angVel = Vec3d(0, 0, 0);
+      cmd.ballistic = true;
       predictionTime = 1e10;
     }
 
@@ -90,8 +91,11 @@ MocapStateEstimator::MocapEstimatedState MocapStateEstimator::GetPrediction(
     Vec3d newVel = est.vel + cmd.acc * dtInt;
     Rotationd newAtt = est.att * Rotationd::FromRotationVector(_angVel * dtInt);
 
-    double const discreteTimeConstAngVel = exp(
-        -dtInt / _timeConstantTrackAngVel);
+    double discreteTimeConstAngVel = exp(-dtInt / _timeConstantTrackAngVel);
+
+    if (cmd.ballistic) {
+      discreteTimeConstAngVel = 1;  //ignore cmd
+    }
     Vec3d newAngVel = discreteTimeConstAngVel * est.angVel
         + (1 - discreteTimeConstAngVel) * cmd.angVel;
 
@@ -136,6 +140,7 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
         //no messages
         p.acc = Vec3d(0, 0, 0);
         p.angVel = Vec3d(0, 0, 0);
+        p.ballistic = true;
         predictionTime = 1e10;
       }
 
@@ -153,28 +158,30 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
       _pos = pos + vel * dtInt;
       _vel = vel + p.acc * dtInt;
       _att = att * Rotationd::FromRotationVector(angVel * dtInt);
-      double const discreteTimeConstAngVel = exp(
-          -dtInt / _timeConstantTrackAngVel);
+      double discreteTimeConstAngVel = exp(-dtInt / _timeConstantTrackAngVel);
+      if (p.ballistic) {
+        discreteTimeConstAngVel = 1;
+      }
       _angVel = discreteTimeConstAngVel * angVel
           + (1 - discreteTimeConstAngVel) * p.angVel;
 
       _estimateTimer.AdvanceMicroSeconds(uint64_t(0.5 + dtInt * 1e6));
+
+      //update the variance
+      Eigen::Matrix<double, 2, 2> Apos, Qpos;
+      Apos << 1, dtInt, 0, 1;
+      Qpos << 0, 0, 0, dtInt * dtInt * _procNoiseStdDevPos;
+      Eigen::Matrix<double, 2, 2> Aatt, Qatt;
+      Aatt << 1, dtInt, 0, 1;  //this should really have the last value be == discreteTimeConstAngVel, but that leads to poor performance
+      Qatt << 0, 0, 0, dtInt * dtInt * _procNoiseStdDevAtt;
+
+      auto newPosVar = Apos * _variancePosition * Apos.transpose() + Qpos;
+      auto newAttVar = Aatt * _varianceAttitude * Aatt.transpose() + Qatt;
+
+      _variancePosition = newPosVar;
+      _varianceAttitude = newAttVar;
+
     }
-
-    //update the variance, all in one shot
-    double dtPredict = tEnd - t0;
-    Eigen::Matrix<double, 2, 2> Apos, Qpos;
-    Apos << 1, dtPredict, 0, 1;
-    Qpos << 0, 0, 0, dtPredict * dtPredict * _procNoiseStdDevPos;
-    Eigen::Matrix<double, 2, 2> Aatt, Qatt;
-    Aatt << 1, dtPredict, 0, exp(-dtPredict / _timeConstantTrackAngVel);
-    Qatt << 0, 0, 0, dtPredict * dtPredict * _procNoiseStdDevAtt;
-
-    auto newPosVar = Apos * _variancePosition * Apos.transpose() + Qpos;
-    auto newAttVar = Aatt * _varianceAttitude * Aatt.transpose() + Qatt;
-
-    _variancePosition = newPosVar;
-    _varianceAttitude = newAttVar;
   }
 
   //decide whether to reject the measurements:
