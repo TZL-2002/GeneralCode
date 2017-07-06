@@ -3,10 +3,12 @@
 
 using namespace Onboard;
 
-QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer, unsigned runningFrequency)
-    : _onboardRunningFrequency(runningFrequency),
-      _timer(timer),
+QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
+                                 float onboardLogicPeriod)
+    : _timer(timer),
       _timerControlLoop(timer),
+      _cycleCounter(0),
+      _onboardPeriod(onboardLogicPeriod),
       _kf(timer),
       _timeSinceLastGoodBattery(timer),
       _timeSinceLastUwb(timer),
@@ -44,7 +46,6 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer, unsigned runningFrequen
 
   _numRangingTargets = 0;
   _nextRangingTargetIdx = 0;
-  _cycleCounter = 0;
 
   _desPos = Vec3f(0, 0, 0.5f);
 
@@ -65,7 +66,8 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer, unsigned runningFrequen
 
 }
 
-void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type, uint8_t vehId) {
+void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
+                                 uint8_t vehId) {
   //control (tuning) parameters:
   const float posControl_natFreq = 2.0f;
   const float posControl_damping = 0.7f;
@@ -76,8 +78,8 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type, uint8
   const float angVelControl_timeConst_z = 0.5f;
   const float attControl_timeConst_z = 1.0f;
 
-  const float lowPassFilter_timeConst_accel = 0.01f;  // between 0 and 1, well below the control time constants.
-  const float lowPassFilter_timeConst_gyro = 0.01f;  // between 0 and 1, well below the control time constants.
+  const float lowPassFilter_timeConst_accel = 0.01f;  // well below the control time constants.
+  const float lowPassFilter_timeConst_gyro = 0.01f;  // well below the control time constants.
 
   _myId = vehId;
 
@@ -102,10 +104,13 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type, uint8
   uint8_t motorID_ReRi = 3;
   uint8_t motorID_ReLe = 1;
 
-  _accellowpassfilter.Initialise(1/float(_onboardRunningFrequency), lowPassFilter_timeConst_accel, _imuAccelerometer.rawMeas);
-  _gyrolowpassfilter.Initialise(1/float(_onboardRunningFrequency), lowPassFilter_timeConst_gyro, _imuRateGyro.rawMeas);
+  _accellowpassfilter.Initialise(_onboardPeriod, lowPassFilter_timeConst_accel,
+                                 _imuAccelerometer.rawMeas);
+  _gyrolowpassfilter.Initialise(_onboardPeriod, lowPassFilter_timeConst_gyro,
+                                _imuRateGyro.rawMeas);
 
-  _imuAccelerometer.filteredMeas = _accellowpassfilter.Apply(_imuAccelerometer.rawMeas);
+  _imuAccelerometer.filteredMeas = _accellowpassfilter.Apply(
+      _imuAccelerometer.rawMeas);
   _imuRateGyro.filteredMeas = _gyrolowpassfilter.Apply(_imuRateGyro.rawMeas);
 
   _posCtrl.SetParameters(posControl_natFreq, posControl_damping);
@@ -126,8 +131,6 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type, uint8
   } else {
     _state = FS_KILLED;
   }
-
-  _cycleCounter = 0;
 
   _kf.Reset();
 }
@@ -446,7 +449,7 @@ void QuadcopterLogic::RunControllerExternalAcceleration() {
 
   //we need to construct a zero-yaw attitude estimate, since the controller is sending us commands in this frame
   float y, p, r;
-  estAtt.ToEulerYPR(y,p,r);
+  estAtt.ToEulerYPR(y, p, r);
   Rotationf estAttNoYaw = Rotationf::FromEulerYPR(0, p, r);
 
   Vec3f desAngVel = _attCtr.GetDesiredAngularVelocity(desAtt, estAttNoYaw);
@@ -594,15 +597,15 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   printf("\tAccelerometer:\n");
   printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)m/s**2\n",
          _imuAccelerometer.count, double(_imuAccelerometer.filteredMeas.x),
-         double(_imuAccelerometer.filteredMeas.y), double(_imuAccelerometer.filteredMeas.z));
+         double(_imuAccelerometer.filteredMeas.y),
+         double(_imuAccelerometer.filteredMeas.z));
   printf("\tRate gyro (raw):\n");
   printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)rad/s\n",
          _imuRateGyro.count, double(_imuRateGyro.rawMeas.x),
          double(_imuRateGyro.rawMeas.y), double(_imuRateGyro.rawMeas.z));
   printf("\tRate gyro (corr):\n");
   printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)rad/s\n",
-         _imuRateGyro.count,
-         double(_imuRateGyro.filteredMeas.x),
+         _imuRateGyro.count, double(_imuRateGyro.filteredMeas.x),
          double(_imuRateGyro.filteredMeas.y),
          double(_imuRateGyro.filteredMeas.z));
   printf("\tUWB ranges:\n");

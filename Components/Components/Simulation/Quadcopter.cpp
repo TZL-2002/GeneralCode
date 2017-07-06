@@ -9,7 +9,7 @@ Quadcopter::Quadcopter(
     double propThrustFromSpeedSqr, double propTorqueFromSpeedSqr,
     double motorTimeConst, double motorInertia, uint8_t id,
     Onboard::QuadcopterConstants::QuadcopterType quadcopterType,
-    unsigned onboardRunningFrequency)
+    float onboardLogicPeriod)
     : SimulationObject(masterTimer),
       _inertiaMatrix(inertiaMatrix),
       _inertiaMatrixInv(inertiaMatrix.inverse()),
@@ -18,7 +18,7 @@ Quadcopter::Quadcopter(
       _vel(0, 0, 0),
       _att(Rotationd::Identity()),
       _angVel(0, 0, 0),
-      _logic(masterTimer, onboardRunningFrequency),
+      _logic(masterTimer, onboardLogicPeriod),
       _stdDevAccNoise(0.2),//No idea if this is accurate or not...
       _stdDevRateGyroNoise(0.1),//guesstimated from some flight data. Probably not very accurate
       _generator(),

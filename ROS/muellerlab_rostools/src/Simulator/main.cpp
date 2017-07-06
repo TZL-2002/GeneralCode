@@ -80,8 +80,8 @@ int main(int argc, char **argv) {
   //Simulator setup
   ////////////////////////////////////////////////////////////////
   //Basic timing:
-  const double frequencySimulation = 250.0;  //run the simulation at this rate
-  const double frequencyMocapOutput = 100;  //[s] Ideally, 1/mocapOuptputFreq is a constant multiple of 1/frequencySimulation.
+  const double frequencySimulation = 500.0;  //run the simulation at this rate
+  const double frequencyMocapOutput = 200;  //[s] Ideally, 1/mocapOuptputFreq is a constant multiple of 1/frequencySimulation.
   const double frequencyTelemetry = 100;  //[s] Ideally, 1/mocapOuptputFreq is a constant multiple of 1/frequencySimulation.
 
   const double endTime = 10.0f;  //[s]
@@ -118,7 +118,7 @@ int main(int argc, char **argv) {
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
                                  motorInertia, vehicleId, quadcopterType,
-                                 frequencySimulation));
+                                 1.0/frequencySimulation));
 
   //The communication transport delay:
   double const timeDelayOffboardControlLoop = 20e-3;  //[s] TODO: we should measure this!
