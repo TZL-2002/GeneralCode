@@ -81,7 +81,7 @@ int main(void) {
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
                                  motorInertia, vehicleId, quadcopterType,
-                                 1.0 / periodOffboardMainLoop));
+                                 dt));
 
   //Create other UWB objects:
   double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.
