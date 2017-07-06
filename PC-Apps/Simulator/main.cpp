@@ -42,16 +42,16 @@ int main(void) {
 
   //Create the quadcopter:
   double const mass = 0.038;  //[kg]
-  double const inertia_xx = 16e-6;  //[kg.m*2]
-  double const inertia_yy = inertia_xx;  //[kg.m*2]
-  double const inertia_zz = 29e-6;  //[kg.m*2]
+  double const inertia_xx = 16e-6;  //[kg.m**2]
+  double const inertia_yy = inertia_xx;  //[kg.m**2]
+  double const inertia_zz = 29e-6;  //[kg.m**2]
   double armLength = 46e-3;  //[m]
-  double motorMinSpeed = 0;  //rad/s
-  double motorMaxSpeed = 2700;  //rad/s
-  double propThrustFromSpeedSqr = (3.58e-8);  //N/(rad/s)**2
+  double motorMinSpeed = 0;  //[rad/s]
+  double motorMaxSpeed = 2700;  //[rad/s]
+  double propThrustFromSpeedSqr = (3.58e-8);  //[N/(rad/s)**2]
   double propTorqueFromSpeedSqr = propThrustFromSpeedSqr * 0.005964552;
-  double motorTimeConst = 0.040;  //totally made up.
-  double motorInertia = 4.2e-8;
+  double motorTimeConst = 0.040;  //totally made up. [s]
+  double motorInertia = 0; //Motor & Propeller. Set to zero for now. [kg.m**2]
 
   Vec3d centreOfMassError = Vec3d(0, 0, 0);
 
@@ -81,7 +81,7 @@ int main(void) {
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
                                  motorInertia, vehicleId, quadcopterType,
-                                 1.0 / periodOffboardMainLoop));
+                                 dt));
 
   //Create other UWB objects:
   double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.

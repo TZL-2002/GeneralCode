@@ -18,40 +18,33 @@ class LowPassFilter {
     // empty here
   }
 
-  void Initialise(TYPE_RATE sample_rate, TYPE_RATE time_constant, TYPE_SAMPLE initial_input){
-    _sampleRate = sample_rate;
-    _timeConstant = time_constant;
-    _prevSample = initial_input;
-    _coefficient = SetCoefficient();
+  void Initialise(TYPE_RATE samplingPeriod, TYPE_RATE filterTimeConstant, TYPE_SAMPLE initValue){
+    _samplePeriod = samplingPeriod;
+    _timeConstant = filterTimeConstant;
+    _previousValue = initValue;
+    _coefficient = exp(- _samplePeriod / _timeConstant);;
   }
 
   TYPE_SAMPLE Apply(TYPE_SAMPLE input){
 
     if (_coefficient <= 0.0f) {
       // no filtering
-      _prevSample = input;
+      _previousValue = input;
       return input;
   }
 
-    TYPE_SAMPLE output = _coefficient * _prevSample + (1 - _coefficient) * input;
+    TYPE_SAMPLE output = _coefficient * _previousValue + (1 - _coefficient) * input;
 
-    _prevSample = output;
+    _previousValue = output;
 
     return output;
   }
 
-  TYPE_RATE GetTimeConstant(void) const {
-    return _timeConstant;
-  }
-
  private:
-  TYPE_RATE SetCoefficient(void) const{
-    return exp(- _sampleRate / _timeConstant);
-  }
 
   TYPE_RATE _timeConstant;
-  TYPE_RATE _sampleRate;
+  TYPE_RATE _samplePeriod;
   TYPE_RATE _coefficient;
-  TYPE_SAMPLE _prevSample;
+  TYPE_SAMPLE _previousValue;
 
 };
