@@ -16,7 +16,7 @@
 namespace Onboard {
 class QuadcopterLogic {
  public:
-  QuadcopterLogic(BaseTimer* const timer, unsigned runningFrequency);
+  QuadcopterLogic(BaseTimer* const timer, float onboardLogicPeriod);
 
   void Initialise(QuadcopterConstants::QuadcopterType type, uint8_t vehId);
 
@@ -160,13 +160,7 @@ class QuadcopterLogic {
     return _cycleCounter;
   }
 
-  unsigned GetRunningFrequency() const {
-    return _onboardRunningFrequency;
-  }
-
  private:
-
-  const unsigned _onboardRunningFrequency; //[Hz]
 
   int GetRangingTargetPosition(const uint8_t id, Vec3f &posOut);
 
@@ -192,6 +186,7 @@ class QuadcopterLogic {
   Timer _timerControlLoop;
 
   unsigned _cycleCounter;  //how many times has Run() been called?
+  const float _onboardPeriod; //expected time between calls to Run() [s]
 
   QuadcopterConstants::QuadcopterType _quadType;
   //controllers
