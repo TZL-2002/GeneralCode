@@ -1,6 +1,5 @@
 /* Quadcopter app
  *
- * TODO FIXME: We're only receiving IMU updates at 250Hz. Why?
  */
 
 #include <stdio.h>
