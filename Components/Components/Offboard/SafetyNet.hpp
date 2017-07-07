@@ -66,6 +66,7 @@ class SafetyNet {
                            double const timeSinceLastGoodMeas) {
     if (timeSinceLastGoodMeas > _vehicleNotSeenTimeout) {
       _safetyState.vehicleNotSeen = true;
+      printf("not seen, t = %.3f s\n", timeSinceLastGoodMeas);
     } else {
       _safetyState.vehicleNotSeen = false;
     }

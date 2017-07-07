@@ -60,7 +60,7 @@ int main(void) {
       Onboard::QuadcopterConstants::QC_TYPE_CF_STANDARD;
 
   //Mocap system:
-  double const periodMocapSystem = 1.0 / 100.0;  //[s] time between mocap measurments
+  double const periodMocapSystem = 1.0 / 200.0;  //[s] time between mocap measurments
   double const periodOffboardMainLoop = 1.0 / 50.0;  //[s] time between offboard main loop runs
 
   double const timeDelayOffboardControlLoopTrue = 0.03;  //[s] TODO: we should measure this!
@@ -80,8 +80,7 @@ int main(void) {
                                  centreOfMassError, motorMinSpeed,
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
-                                 motorInertia, vehicleId, quadcopterType,
-                                 dt));
+                                 motorInertia, vehicleId, quadcopterType, dt));
 
   //Create other UWB objects:
   double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.

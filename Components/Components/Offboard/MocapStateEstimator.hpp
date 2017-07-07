@@ -160,10 +160,6 @@ class MocapStateEstimator {
   // This is the whole process of state estimation including initialization, prediction, and measurement update.
   void UpdateWithMeasurement(Vec3d const position, Rotationd const attitude);
 
-  uint64_t GetTimeSinceLastGoodMeasurement_us() const {
-    return _lastGoodMeasUpdate.GetMicroSeconds();
-  }
-
   double GetTimeSinceLastGoodMeasurement() const {
     return _lastGoodMeasUpdate.GetSeconds<double>();
   }
