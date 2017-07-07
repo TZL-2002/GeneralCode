@@ -1,6 +1,5 @@
 /* Quadcopter app
  *
- * TODO FIXME: We're only receiving IMU updates at 250Hz. Why?
  */
 
 #include <stdio.h>
@@ -49,7 +48,7 @@ static bool verbose = false;
 
 static HardwareTimer hwtimer;
 
-Onboard::QuadcopterLogic logic(&hwtimer, ONBOARD_FREQUENCY);
+Onboard::QuadcopterLogic logic(&hwtimer, 1.0f/float(ONBOARD_FREQUENCY));
 
 void OnTimer(void* p) {
   sem_t* _sem = (sem_t*) p;
