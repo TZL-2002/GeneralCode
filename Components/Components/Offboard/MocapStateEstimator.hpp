@@ -169,6 +169,7 @@ class MocapStateEstimator {
   }
 
   void Reset();  //Hard reset of all internal states
+  void ResetVariance();
 
   void SetAngularVelocityTimeConstant(double const tau) {
     _timeConstantTrackAngVel = tau;

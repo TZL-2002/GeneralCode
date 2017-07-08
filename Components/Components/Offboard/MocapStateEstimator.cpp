@@ -1,8 +1,9 @@
 #include "MocapStateEstimator.hpp"
+#include <iostream>
 
 using namespace Offboard;
 
-unsigned const MAX_NUM_CONSECUTIVE_REJECTION = 20;  //TODO: make this a parameter
+unsigned const MAX_NUM_CONSECUTIVE_REJECTION = 10;  //TODO: make this a parameter
 double const SMALL_TIME = 1e-6;  // [s]
 
 MocapStateEstimator::MocapStateEstimator(BaseTimer* const masterTimer,
@@ -16,15 +17,16 @@ MocapStateEstimator::MocapStateEstimator(BaseTimer* const masterTimer,
       _predictionPipe(masterTimer, standardCommunicationsDelay) {
   _numMeasRejected = 0;
 
-  _measRejectDist = 3.0;
+  _measRejectDist = 6.0;
 
   _timeConstantTrackAngVel = 0.04;  //TODO!
   _systemLatency = 0.0;
 
   //rough guesses!
-  _measNoiseStdDevPos = 0.05;  //[m]
-  _measNoiseStdDevAtt = 5 * M_PI / 180;  //[rad]
-  _procNoiseStdDevPos = 0.5 * 9.81;  // [m/s**2]
+  _measNoiseStdDevPos = 0.10;  //[m]
+  _measNoiseStdDevAtt = 15 * M_PI / 180;  //[rad]
+
+  _procNoiseStdDevPos = 1.0 * 9.81;  // [m/s**2]
   _procNoiseStdDevAtt = 200;  // [rad/s**2]
 
   Reset();
@@ -38,6 +40,14 @@ void MocapStateEstimator::Reset() {
   _lastMeasAtt = Rotationd::Identity();
   _angVel = Vec3d(0, 0, 0);
 
+  ResetVariance();
+
+  //estimate is valid *now*:
+  _estimateTimer.ResetMicroseconds(_timer.GetMicroSeconds());
+  _lastGoodMeasUpdate.Reset();
+}
+
+void MocapStateEstimator::ResetVariance() {
   _variancePosition(0, 0) = 25.0;  //Magic numbers, but should get drowned out quickly by measurements
   _variancePosition(1, 1) = 25.0;  //Magic numbers, but should get drowned out quickly by measurements
   _variancePosition(0, 1) = _variancePosition(1, 0) = 0.0;
@@ -45,10 +55,6 @@ void MocapStateEstimator::Reset() {
   _varianceAttitude(0, 0) = 1.0;  //Magic numbers, but should get drowned out quickly by measurements
   _varianceAttitude(1, 1) = 400;  //Magic numbers, but should get drowned out quickly by measurements
   _varianceAttitude(0, 1) = _varianceAttitude(1, 0) = 0.0;
-
-  //estimate is valid *now*:
-  _estimateTimer.AdvanceMicroSeconds(_timer.GetMicroSeconds());
-  _lastGoodMeasUpdate.Reset();
 }
 
 MocapStateEstimator::MocapEstimatedState MocapStateEstimator::GetPrediction(
@@ -120,8 +126,8 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
     _att = measAtt;
     _lastMeasAtt = measAtt;
     _angVel = Vec3d(0, 0, 0);
-
     _lastGoodMeasUpdate.Reset();
+    ResetVariance();
     return;
   }
 
@@ -170,28 +176,31 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
       //update the variance
       Eigen::Matrix<double, 2, 2> Apos, Qpos;
       Apos << 1, dtInt, 0, 1;
-      Qpos << 0, 0, 0, dtInt * dtInt * _procNoiseStdDevPos;
+      Qpos << dtInt * dtInt * dtInt * dtInt * _procNoiseStdDevPos / 4, 0, 0, dtInt
+          * dtInt * _procNoiseStdDevPos;
       Eigen::Matrix<double, 2, 2> Aatt, Qatt;
       Aatt << 1, dtInt, 0, 1;  //this should really have the last value be == discreteTimeConstAngVel, but that leads to poor performance
-      Qatt << 0, 0, 0, dtInt * dtInt * _procNoiseStdDevAtt;
+      Qatt << dtInt * dtInt * dtInt * dtInt * _procNoiseStdDevAtt / 4, 0, 0, dtInt
+          * dtInt * _procNoiseStdDevAtt;
 
-      auto newPosVar = Apos * _variancePosition * Apos.transpose() + Qpos;
-      auto newAttVar = Aatt * _varianceAttitude * Aatt.transpose() + Qatt;
+      Eigen::Matrix<double, 2, 2> newPosVar = Apos * _variancePosition
+          * Apos.transpose() + Qpos;
+      Eigen::Matrix<double, 2, 2> newAttVar = Aatt * _varianceAttitude
+          * Aatt.transpose() + Qatt;
 
       _variancePosition = newPosVar;
       _varianceAttitude = newAttVar;
-
     }
   }
 
   //decide whether to reject the measurements:
 
-  double const innovationCovPos = _variancePosition(0, 0)
+  double innovationCovPos = _variancePosition(0, 0)
       + _measNoiseStdDevPos * _measNoiseStdDevPos;  //scalar measurement, so easy
-  double const innovationCovAtt = _varianceAttitude(0, 0)
+  double innovationCovAtt = _varianceAttitude(0, 0)
       + _measNoiseStdDevAtt * _measNoiseStdDevAtt;  //scalar measurement, so easy
 
-  double distMeasPos = (measPos - _pos).GetNorm2() / sqrt(innovationCovPos);
+  double distMeasPos = (measPos - _pos).GetNorm2() / sqrt(3 * innovationCovPos);  //3 times because it's in 3D
   double distMeasAtt = (measAtt.Inverse() * _att).GetAngle()
       / sqrt(innovationCovAtt);
 
@@ -205,6 +214,15 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
     _numMeasRejected++;
     _numMeasRejectedConsecutively++;
   } else {
+    if (_numMeasRejectedConsecutively >= MAX_NUM_CONSECUTIVE_REJECTION) {
+      //we're force-accpeting this, so we'll reset the variance.
+      printf("ESTIMATOR RESET!\n");
+      Reset();
+      double innovationCovPos = _variancePosition(0, 0)
+          + _measNoiseStdDevPos * _measNoiseStdDevPos;  //scalar measurement, so easy
+      double innovationCovAtt = _varianceAttitude(0, 0)
+          + _measNoiseStdDevAtt * _measNoiseStdDevAtt;  //scalar measurement, so easy
+    }
     _numMeasRejectedConsecutively = 0;
     _lastGoodMeasUpdate.Reset();
     //Compute KF gain:
@@ -218,9 +236,9 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
     _pos += gainPos(0, 0) * measErrPos;
     _vel += gainPos(1, 0) * measErrPos;
 
-    //update attitude (is slightly more delicat)
-    Vec3d measErrAtt = (measAtt * _att.Inverse()).ToRotationVector();
-    _att = Rotationd::FromRotationVector(gainAtt(0, 0) * measErrAtt) * _att;
+    //update attitude (is slightly more delicate)
+    Vec3d measErrAtt = (_att.Inverse() * measAtt).ToRotationVector();
+    _att = _att * Rotationd::FromRotationVector(gainAtt(0, 0) * measErrAtt);  // * _att;
     _angVel += gainAtt(1, 0) * measErrAtt;
 
     auto newPosVar = (Eigen::Matrix<double, 2, 2>::Identity() - gainPos * H)
@@ -241,5 +259,6 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
 
   //clear expired messages
   _predictionPipe.ClearExpiredMessages(_estimateTimer.GetSeconds<double>());
+
 }
 
