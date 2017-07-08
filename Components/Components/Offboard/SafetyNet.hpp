@@ -19,6 +19,7 @@ class SafetyNet {
       vehicleNotSeen = true;
       unsafePosition = false;
       unsafeState = false;
+      userUnsafe = false;
     }
 
     bool IsSafe() const {
@@ -34,12 +35,17 @@ class SafetyNet {
         return false;
       }
 
+      if (userUnsafe) {
+        return false;
+      }
+
       return true;
     }
 
     bool vehicleNotSeen;
     bool unsafePosition;
     bool unsafeState;
+    bool userUnsafe;
 
   };
 
@@ -81,7 +87,7 @@ class SafetyNet {
     }
 
     _safetyState.unsafeState = false;
-    if (est.pos.z < _minNormalHeight){
+    if (est.pos.z < _minNormalHeight) {
       if ((est.att * Vec3d(0, 0, 1)).z < 0) {
         //pointing downwards
         _safetyState.unsafeState = true;
@@ -91,6 +97,10 @@ class SafetyNet {
 
   bool GetIsSafe() const {
     return _safetyState.IsSafe();
+  }
+
+  void SetUnsafe() {
+    _safetyState.userUnsafe = true;
   }
 
   SafetyState GetSafetyState() const {
@@ -109,6 +119,9 @@ class SafetyNet {
     }
     if (_safetyState.vehicleNotSeen) {
       ss << "(not seen) ";
+    }
+    if (_safetyState.userUnsafe) {
+      ss << "(user triggered) ";
     }
     return ss.str();
   }
