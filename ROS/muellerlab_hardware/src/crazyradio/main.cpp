@@ -274,8 +274,9 @@ int main(int argc, char *argv[]) {
     if (counter > 500) {
       counter = 0;
       printf(
-          "Num cmds Rx (over ROS) = %d, Tx (over radio) = %d, telemetry Rx = %d, num tel decoding errs = %d\n",
+          "\rNum cmds Rx (over ROS) = %d, Tx (over radio) = %d, telemetry Rx = %d, num tel decoding errs = %d     ",
           numCmdsReceivedOverNetwork, numCmdsTx, numTelemetryRx, numTelemetryDecodingErrs);
+      fflush(stdout);
     }
 
     {
