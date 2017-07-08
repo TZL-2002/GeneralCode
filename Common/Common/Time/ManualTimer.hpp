@@ -22,6 +22,10 @@ class __EXPORT ManualTimer : public BaseTimer {
   virtual ~ManualTimer() {
   }
 
+  void ResetMicroseconds(uint64_t t_us) {
+    _currentTime = t_us;
+  }
+
   void AdvanceMicroSeconds(uint64_t dt_us) {
     _currentTime += dt_us;
   }
