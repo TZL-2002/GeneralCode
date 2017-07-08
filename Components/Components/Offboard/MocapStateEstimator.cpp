@@ -218,9 +218,9 @@ void MocapStateEstimator::UpdateWithMeasurement(Vec3d const measPos,
       //we're force-accpeting this, so we'll reset the variance.
       printf("ESTIMATOR RESET!\n");
       Reset();
-      double innovationCovPos = _variancePosition(0, 0)
+      innovationCovPos = _variancePosition(0, 0)
           + _measNoiseStdDevPos * _measNoiseStdDevPos;  //scalar measurement, so easy
-      double innovationCovAtt = _varianceAttitude(0, 0)
+      innovationCovAtt = _varianceAttitude(0, 0)
           + _measNoiseStdDevAtt * _measNoiseStdDevAtt;  //scalar measurement, so easy
     }
     _numMeasRejectedConsecutively = 0;
