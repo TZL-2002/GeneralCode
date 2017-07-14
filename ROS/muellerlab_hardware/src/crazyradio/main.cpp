@@ -138,10 +138,10 @@ int handle_message(int status, crtp_message_t *msg) {
 
       if (src.packetNumber != latestTelemetry.telMsgOut.packetNumber) {
         /*
-        printf(
-            "Telemetry packet Rx ID error, old | new: packetNumber %d | %d\n",
-            latestTelemetry.telMsgOut.packetNumber, src.packetNumber);
-            */
+         printf(
+         "Telemetry packet Rx ID error, old | new: packetNumber %d | %d\n",
+         latestTelemetry.telMsgOut.packetNumber, src.packetNumber);
+         */
         numTelemetryDecodingErrs++;
         //nothing to do, though
       } else {
@@ -155,7 +155,8 @@ int handle_message(int status, crtp_message_t *msg) {
           latestTelemetry.telMsgOut.attitude[i] = src.attitude[i];
           latestTelemetry.telMsgOut.attitudeYPR[i] = attYPR[i];
         }
-        for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_DEBUG_FLOATS; i++) {
+        for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_DEBUG_FLOATS;
+            i++) {
           latestTelemetry.telMsgOut.debugVals[i] = src.debugVals[i];
         }
         latestTelemetry.telMsgOut.panicReason = src.panicReason;
@@ -215,7 +216,8 @@ int main(int argc, char *argv[]) {
   ros::NodeHandle n;
   ros::Subscriber subRadioCmd = n.subscribe("radio_command", 1000,
                                             callbackRadioCmd);
-  pubTelemetry = n.advertise<muellerlab_rostools::telemetry>("telemetry", 1000);
+  pubTelemetry = n.advertise < muellerlab_rostools::telemetry
+      > ("telemetry", 1000);
 
   ////////////////////////////////////////////////////////////////
   //USB setup
@@ -275,7 +277,8 @@ int main(int argc, char *argv[]) {
       counter = 0;
       printf(
           "\rNum cmds Rx (over ROS) = %d, Tx (over radio) = %d, telemetry Rx = %d, num tel decoding errs = %d     ",
-          numCmdsReceivedOverNetwork, numCmdsTx, numTelemetryRx, numTelemetryDecodingErrs);
+          numCmdsReceivedOverNetwork, numCmdsTx, numTelemetryRx,
+          numTelemetryDecodingErrs);
       fflush(stdout);
     }
 

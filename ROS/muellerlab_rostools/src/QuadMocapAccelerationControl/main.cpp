@@ -43,10 +43,10 @@ int main(int argc, char **argv) {
   ros::NodeHandle n;
   ros::Subscriber subMocap = n.subscribe("mocap_output", 1000,
                                          callback_estimator);
-  ros::Publisher pubEstimate = n
-      .advertise<muellerlab_rostools::estimator_output>("estimator", 1000);
-  ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
-      "radio_command", 1000);
+  ros::Publisher pubEstimate = n.advertise
+      < muellerlab_rostools::estimator_output > ("estimator", 1000);
+  ros::Publisher pubCmd = n.advertise < muellerlab_rostools::radio_command
+      > ("radio_command", 1000);
 
   double const systemLatencyTime = 30e-3;  // latency in measurements & commands[s]
 

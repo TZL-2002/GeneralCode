@@ -12,8 +12,8 @@
 
 class __EXPORT BaseTimer {
  public:
-  BaseTimer()
- {}
+  BaseTimer() {
+  }
 
   virtual ~BaseTimer() {
   }

@@ -22,8 +22,8 @@ Quadcopter::Quadcopter(
       _att(Rotationd::Identity()),
       _angVel(0, 0, 0),
       _logic(masterTimer, float(onboardLogicPeriod)),
-      _stdDevAccNoise(ACCELEROMETER_NOISE_STD_DEV),//No idea if this is accurate or not...
-      _stdDevRateGyroNoise(RATE_GYRO_NOISE_STD_DEV),//guesstimated from some flight data. Probably not very accurate
+      _stdDevAccNoise(ACCELEROMETER_NOISE_STD_DEV),  //No idea if this is accurate or not...
+      _stdDevRateGyroNoise(RATE_GYRO_NOISE_STD_DEV),  //guesstimated from some flight data. Probably not very accurate
       _generator(),
       _normalDistribution(0, 1) {
   _motorSpeedCommands[0] = 0;
@@ -171,7 +171,8 @@ void Quadcopter::Run() {
   Vec3f accMeas = Vec3f(_att.Inverse() * (acc + Vec3d(0, 0, 9.81)));  // TODO + noise, scaling error, biases
   accMeas += Vec3f(float(_normalDistribution(_generator)),
                    float(_normalDistribution(_generator)),
-                   float(_normalDistribution(_generator))) * float(_stdDevAccNoise);
+                   float(_normalDistribution(_generator)))
+      * float(_stdDevAccNoise);
   _logic.SetIMUMeasurementAccelerometer(accMeas.x, accMeas.y, accMeas.z);
 
   //Run the logic TODO: This assumes that the simulation & logic run at the same frequency...

@@ -14,26 +14,29 @@ class LowPassFilter {
 
  public:
   LowPassFilter()
-   : _coefficient(0.0f) {
+      : _coefficient(0.0f) {
     // empty here
   }
 
-  void Initialise(TYPE_RATE samplingPeriod, TYPE_RATE filterTimeConstant, TYPE_SAMPLE initValue){
+  void Initialise(TYPE_RATE samplingPeriod, TYPE_RATE filterTimeConstant,
+                  TYPE_SAMPLE initValue) {
     _samplePeriod = samplingPeriod;
     _timeConstant = filterTimeConstant;
     _previousValue = initValue;
-    _coefficient = exp(- _samplePeriod / _timeConstant);;
+    _coefficient = exp(-_samplePeriod / _timeConstant);
+    ;
   }
 
-  TYPE_SAMPLE Apply(TYPE_SAMPLE input){
+  TYPE_SAMPLE Apply(TYPE_SAMPLE input) {
 
     if (_coefficient <= 0.0f) {
       // no filtering
       _previousValue = input;
       return input;
-  }
+    }
 
-    TYPE_SAMPLE output = _coefficient * _previousValue + (1 - _coefficient) * input;
+    TYPE_SAMPLE output = _coefficient * _previousValue
+        + (1 - _coefficient) * input;
 
     _previousValue = output;
 

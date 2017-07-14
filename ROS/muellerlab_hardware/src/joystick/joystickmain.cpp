@@ -98,8 +98,8 @@ int main(int argc, char **argv) {
   ros::init(argc, argv, "joystick_controller");
 
   ros::NodeHandle n;
-  ros::Publisher pubJs = n.advertise<muellerlab_rostools::joystick_values>(
-      "joystick_values", 1000);
+  ros::Publisher pubJs = n.advertise < muellerlab_rostools::joystick_values
+      > ("joystick_values", 1000);
 
   int joy_fd, num_of_axis = 0, num_of_buttons = 0, x;
   char name_of_joystick[80];
@@ -144,7 +144,7 @@ int main(int argc, char **argv) {
                          -roll * fabsf(roll) * JS_LATERAL_ACC_SCALE,
                          thrust * JS_THRUST_SCALE - 9.81f);
 
-    float desYawRate = - yaw * JS_YAW_RATE_SCALE;
+    float desYawRate = -yaw * JS_YAW_RATE_SCALE;
 
     if (tPrint.GetSeconds<double>() > printPeriod) {
       tPrint.Reset();

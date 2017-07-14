@@ -48,7 +48,7 @@ static bool verbose = false;
 
 static HardwareTimer hwtimer;
 
-Onboard::QuadcopterLogic logic(&hwtimer, 1.0f/float(ONBOARD_FREQUENCY));
+Onboard::QuadcopterLogic logic(&hwtimer, 1.0f / float(ONBOARD_FREQUENCY));
 
 void OnTimer(void* p) {
   sem_t* _sem = (sem_t*) p;
@@ -83,7 +83,8 @@ static int orb_sub_rangingReport = 0;
 static int orb_sub_radioReceived = 0;
 static int orb_sub_radioSendReady = 0;
 
-perf_counter_t pc_count_rangingRadioTimeouts(perf_alloc(PC_COUNT, "quad_num_ranging_radio_timeouts"));
+perf_counter_t pc_count_rangingRadioTimeouts(
+    perf_alloc(PC_COUNT, "quad_num_ranging_radio_timeouts"));
 
 int logicThread(int argc, char *argv[]) {
   if (!orb_pub_actuatorCmds) {
@@ -200,7 +201,7 @@ int logicThread(int argc, char *argv[]) {
   // "forget" about a ranging request, and return to an
   // idle state without sending a ranging report. We will
   // implement an ugly hack here, to work around this is
-  const unsigned RANGING_RADIO_TIMEOUT_us = 30*1000; //[us] should be much longer than a typical ranging coversatio
+  const unsigned RANGING_RADIO_TIMEOUT_us = 30 * 1000;  //[us] should be much longer than a typical ranging coversatio
   Timer rangingRadioTimeoutDetection_timeSinceRequest(&hwtimer);
   bool rangingRadioTimeoutDetection_areWaiting(false);
 
@@ -271,11 +272,12 @@ int logicThread(int argc, char *argv[]) {
       }
     }
     //P2P ranging bug workaround:
-    if(rangingRadioTimeoutDetection_areWaiting){
-      if(rangingRadioTimeoutDetection_timeSinceRequest.GetMicroSeconds() > RANGING_RADIO_TIMEOUT_us){
+    if (rangingRadioTimeoutDetection_areWaiting) {
+      if (rangingRadioTimeoutDetection_timeSinceRequest.GetMicroSeconds()
+          > RANGING_RADIO_TIMEOUT_us) {
         perf_count(pc_count_rangingRadioTimeouts);
         rangingRadioTimeoutDetection_areWaiting = false;
-        logic.SetUWBMeasurement(0, 0, true);//failure!
+        logic.SetUWBMeasurement(0, 0, true);  //failure!
         if (verbose) {
           printf("RANGING RADIO TIMEOUT!\n");
         }
@@ -399,8 +401,8 @@ int quad_main(int argc, char *argv[]) {
                      vehId);
 
     daemon_task = px4_task_spawn_cmd("logic_quad", SCHED_DEFAULT,
-    SCHED_PRIORITY_DEFAULT,
-                                     4096, logicThread, (char * const *) NULL);
+                                     SCHED_PRIORITY_DEFAULT, 4096, logicThread,
+                                     (char * const *) NULL);
 
     printf("Started\n");
     return 0;

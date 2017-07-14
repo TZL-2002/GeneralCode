@@ -190,8 +190,7 @@ int testMotors(float desiredSpeed[4]) {
       numBattMeas++;
       orb_copy(ORB_ID(battery_status), orb_sub_battery, &batt);
       //update battery voltage estimate:
-      batt_v = (1 - battFiltConst) * batt_v
-          + battFiltConst * batt.voltage_v;
+      batt_v = (1 - battFiltConst) * batt_v + battFiltConst * batt.voltage_v;
     }
 
     if (t.GetMicroSeconds() > nextPrintTime) {
@@ -290,8 +289,7 @@ int cf_motors_thread(int argc, char *argv[]) {
         /* obtained data for the battery*/
         orb_copy(ORB_ID(battery_status), orb_sub_battery, &batt);
         //update battery voltage estimate:
-        batt_v = (1 - battFiltConst) * batt_v
-            + battFiltConst * batt.voltage_v;
+        batt_v = (1 - battFiltConst) * batt_v + battFiltConst * batt.voltage_v;
       }
 
       numCmdsReceived++;

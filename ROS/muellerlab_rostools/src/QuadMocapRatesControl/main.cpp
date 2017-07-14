@@ -55,8 +55,8 @@ int main(int argc, char **argv) {
     return -1;
   }
 
-  for (int i=2; i<argc; i++){
-    if(!strcmp(argv[i], "--no-js")){
+  for (int i = 2; i < argc; i++) {
+    if (!strcmp(argv[i], "--no-js")) {
       printf("Disabling joystick use.\n");
       useJoystick = false;
     }
@@ -67,10 +67,10 @@ int main(int argc, char **argv) {
                                          callback_estimator);
   ros::Subscriber subJoystick = n.subscribe("joystick_values", 1000,
                                             callback_joystick);
-  ros::Publisher pubEstimate = n
-      .advertise<muellerlab_rostools::estimator_output>("estimator", 1000);
-  ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
-      "radio_command", 1000);
+  ros::Publisher pubEstimate = n.advertise
+      < muellerlab_rostools::estimator_output > ("estimator", 1000);
+  ros::Publisher pubCmd = n.advertise < muellerlab_rostools::radio_command
+      > ("radio_command", 1000);
 
   //Set everything up.
   HardwareTimer timer;
@@ -80,13 +80,14 @@ int main(int argc, char **argv) {
   SafetyNet safetyNet;
 
   Vec3d desiredPosition(1, 0, 2.0);
-  double desiredYawAngle = 0 * M_PI/180.0;
+  double desiredYawAngle = 0 * M_PI / 180.0;
 
   cout << "Desired position setpoint = <" << desiredPosition.x << ","
        << desiredPosition.y << "," << desiredPosition.z << ">\n";
 
   if (useJoystick) {
-    cout << "Waiting for Joystick start command. Run with argument `--no-js` to disable. \n";
+    cout
+        << "Waiting for Joystick start command. Run with argument `--no-js` to disable. \n";
     while (ros::ok()) {
       if (jsButtonStart) {
         break;
@@ -116,7 +117,7 @@ int main(int argc, char **argv) {
   ros::Rate loop_rate(mainLoopFrequency);
   bool landingTriggered = false;
   Timer emergencyTimer(&timer);
-  double const EMERGENCY_BUTTON_PERIOD = 0.5;//if you hold the land button down, it triggers an emergency.
+  double const EMERGENCY_BUTTON_PERIOD = 0.5;  //if you hold the land button down, it triggers an emergency.
 
   while (t2.GetSeconds<double>() < STARTUP_TIME) {
     ros::spinOnce();
@@ -183,12 +184,11 @@ int main(int argc, char **argv) {
         cout << "Landing triggered!\n";
       }
       landingTriggered = true;
-    }
-    else{
+    } else {
       emergencyTimer.Reset();
     }
 
-    if(emergencyTimer.GetSeconds<double>() > EMERGENCY_BUTTON_PERIOD){
+    if (emergencyTimer.GetSeconds<double>() > EMERGENCY_BUTTON_PERIOD) {
       printf("Panic button!\n");
       safetyNet.SetUnsafe();
     }
@@ -196,17 +196,17 @@ int main(int argc, char **argv) {
     if (landingTriggered) {
       double const LANDING_SPEED = 0.5;  //m/s
       desiredPosition.z -= LANDING_SPEED * (1.0 / mainLoopFrequency);
-      if(desiredPosition.z < -1 && safetyNet.GetIsSafe()){
+      if (desiredPosition.z < -1 && safetyNet.GetIsSafe()) {
         printf("Assuming landing complete.");
-        safetyNet.SetUnsafe();//kills the vehicle
+        safetyNet.SetUnsafe();  //kills the vehicle
       }
     }
-
 
     Vec3d cmdAngVel;
     double cmdThrust;
     ctrl.Run(estState.pos, estState.vel, estState.att, desiredPosition,
-             Vec3d(0, 0, 0), Vec3d(0, 0, 0), desiredYawAngle, cmdAngVel, cmdThrust);
+             Vec3d(0, 0, 0), Vec3d(0, 0, 0), desiredYawAngle, cmdAngVel,
+             cmdThrust);
 
     //todo, fixme: hack-ish thrust limits.
     if (cmdThrust < 0) {

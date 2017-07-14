@@ -27,9 +27,12 @@ class QuadcopterAngularVelocityController {
     //TODO: we should include a feed-forward correction for the nonlinearity,
     // i.e. omega.cross(inertia*omega)
     Vec3f desTorque;
-    desTorque.x = (desiredAngVel.x - estAngVel.x)*(_inertia_xx / _timeConst_xy);
-    desTorque.y = (desiredAngVel.y - estAngVel.y)*(_inertia_xx / _timeConst_xy);
-    desTorque.z = (desiredAngVel.z - estAngVel.z)*(_inertia_zz / _timeConst_z);
+    desTorque.x = (desiredAngVel.x - estAngVel.x)
+        * (_inertia_xx / _timeConst_xy);
+    desTorque.y = (desiredAngVel.y - estAngVel.y)
+        * (_inertia_xx / _timeConst_xy);
+    desTorque.z = (desiredAngVel.z - estAngVel.z)
+        * (_inertia_zz / _timeConst_z);
     return desTorque;
   }
 

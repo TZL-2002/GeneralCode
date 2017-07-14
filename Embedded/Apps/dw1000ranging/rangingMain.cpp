@@ -72,7 +72,8 @@ static DW1000NS::P2PRanging p2pRanging;
 
 void usage() {
   printf("UWB Ranging app, USAGE: range {start|stop|status|set|get}\n");
-  printf("\t Start the app as follows, where [VERBOSE] is an optional argument (0/1) to set whether to print info to the screen");
+  printf(
+      "\t Start the app as follows, where [VERBOSE] is an optional argument (0/1) to set whether to print info to the screen");
   printf("\t nsh> ranging start [VERBOSE]\n");
   printf("Type `ranging set` to see info for setting params.\n");
 }
@@ -204,9 +205,8 @@ int ranging_main(int argc, char *argv[]) {
 
     thread_should_exit = false;
     daemon_task = px4_task_spawn_cmd(
-        "dw1000p2pranging", SCHED_DEFAULT,
-        SCHED_PRIORITY_DEFAULT,
-        2000, ranging_thread_main,
+        "dw1000p2pranging", SCHED_DEFAULT, SCHED_PRIORITY_DEFAULT, 2000,
+        ranging_thread_main,
         (argv) ? (char * const *) &argv[2] : (char * const *) NULL);
     return 0;
   }
@@ -248,7 +248,8 @@ int ranging_thread_main(int argc, char *argv[]) {
   printf("### P2P-ranging ###\n");
   if (verbose) {
     printf("Verbose = true\n");
-    printf("My ID = %d, pos = <%.3f, %.3f, %.3f>m\n", int(myId), double(posx), double(posy), double(posz));
+    printf("My ID = %d, pos = <%.3f, %.3f, %.3f>m\n", int(myId), double(posx),
+           double(posy), double(posz));
   }
 
   p2pRanging.SetVerbose(verbose);

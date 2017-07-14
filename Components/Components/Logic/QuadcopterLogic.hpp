@@ -33,7 +33,8 @@ class QuadcopterLogic {
     _imuRateGyro.isNew = true;
     _imuRateGyro.count++;
     _imuRateGyro.rawMeas = Vec3f(x, y, z);
-    _imuRateGyro.filteredMeas = _gyrolowpassfilter.Apply(Vec3f(x, y, z) - _gyroCalibrationBias);
+    _imuRateGyro.filteredMeas = _gyrolowpassfilter.Apply(
+        Vec3f(x, y, z) - _gyroCalibrationBias);
   }
 
   void SetIMUMeasurementAccelerometer(float x, float y, float z) {
@@ -43,7 +44,8 @@ class QuadcopterLogic {
     _imuAccelerometer.filteredMeas = _accellowpassfilter.Apply(Vec3f(x, y, z));
   }
 
-  void SetUWBMeasurement(float const range, uint8_t const responderId, bool const failure) {
+  void SetUWBMeasurement(float const range, uint8_t const responderId,
+                         bool const failure) {
     //TODO, nicer logic here
     _timeSinceLastUwb.Reset();
     _uwbRangeMeas.isNew = true;
@@ -52,11 +54,11 @@ class QuadcopterLogic {
     _uwbRangeMeas.failure = failure;
   }
 
-  int GetCycleCounter(){
+  int GetCycleCounter() {
     return _cycleCounter;
   }
 
-  int GetMeasurementCounter(){
+  int GetMeasurementCounter() {
     return _uwbRangeMeas.count;
   }
 
@@ -186,7 +188,7 @@ class QuadcopterLogic {
   Timer _timerControlLoop;
 
   unsigned _cycleCounter;  //how many times has Run() been called?
-  const float _onboardPeriod; //expected time between calls to Run() [s]
+  const float _onboardPeriod;  //expected time between calls to Run() [s]
 
   QuadcopterConstants::QuadcopterType _quadType;
   //controllers
@@ -201,8 +203,8 @@ class QuadcopterLogic {
   //desired position:
   Vec3f _desPos;
 
-  float _desMotorSpeeds[4];//[rad/s]
-  float _desMotorForcesForTelemetry[4];//[N]
+  float _desMotorSpeeds[4];  //[rad/s]
+  float _desMotorForcesForTelemetry[4];  //[N]
   float _mass;  //[kg]
 
   struct {
@@ -257,7 +259,7 @@ class QuadcopterLogic {
   enum {
     NUM_DEBUG_VARS = 6,
   };
-  float _debug[NUM_DEBUG_VARS];//first three are sent over telemetry
+  float _debug[NUM_DEBUG_VARS];  //first three are sent over telemetry
 
   int _firstPanicReason;
 

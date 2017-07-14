@@ -60,7 +60,7 @@ int main(int argc, char **argv) {
   }
 
   int vehicleId = atol(argv[1]);
-  if(vehicleId <=0 || vehicleId >255){
+  if (vehicleId <= 0 || vehicleId > 255) {
     printf("ERROR: invalid vehicle ID\n");
     return -1;
   }
@@ -68,13 +68,12 @@ int main(int argc, char **argv) {
   ros::NodeHandle n;
   ros::Subscriber subRadioCmd = n.subscribe("radio_command", 1000,
                                             callbackRadioCmd);
-  ros::Publisher pubSimTruth =
-      n.advertise<muellerlab_rostools::simulator_truth>("simulator_truth",
-                                                        1000);
-  ros::Publisher pubMoCap = n.advertise<muellerlab_rostools::mocap_output>(
-      "mocap_output", 1000);
-  ros::Publisher pubTelemetry = n.advertise<muellerlab_rostools::telemetry>(
-      "telemetry", 1000);
+  ros::Publisher pubSimTruth = n.advertise
+      < muellerlab_rostools::simulator_truth > ("simulator_truth", 1000);
+  ros::Publisher pubMoCap = n.advertise < muellerlab_rostools::mocap_output
+      > ("mocap_output", 1000);
+  ros::Publisher pubTelemetry = n.advertise < muellerlab_rostools::telemetry
+      > ("telemetry", 1000);
 
   ////////////////////////////////////////////////////////////////
   //Simulator setup
@@ -101,7 +100,8 @@ int main(int argc, char **argv) {
   double motorInertia = 4.2e-8;
   Vec3d centreOfMassOffset(0, 0, 0);  //[m]
 
-  Onboard::QuadcopterConstants::QuadcopterType quadcopterType = Onboard::QuadcopterConstants::QC_TYPE_CF_STANDARD;
+  Onboard::QuadcopterConstants::QuadcopterType quadcopterType =
+      Onboard::QuadcopterConstants::QC_TYPE_CF_STANDARD;
 
   //noise in the UWB system:
   double uwbNoiseStdDev = 50e-3;  //[m]
@@ -118,7 +118,7 @@ int main(int argc, char **argv) {
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
                                  motorInertia, vehicleId, quadcopterType,
-                                 1.0/frequencySimulation));
+                                 1.0 / frequencySimulation));
 
   //The communication transport delay:
   double const timeDelayOffboardControlLoop = 20e-3;  //[s] TODO: we should measure this!
@@ -276,7 +276,8 @@ int main(int argc, char **argv) {
         telMsgOut.motorForces[i] = dataPacket1.motorForces[i];
       }
       telMsgOut.batteryVoltage = dataPacket1.battVoltage;
-      for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_DEBUG_FLOATS; i++) {
+      for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_DEBUG_FLOATS;
+          i++) {
         telMsgOut.debugVals[i] = dataPacket1.debugVals[i];
       }
 

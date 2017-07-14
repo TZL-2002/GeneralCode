@@ -166,7 +166,7 @@ int calibrateIMU_main(int argc, char *argv[]) {
 
     float totErr = 0;
     for (int orientation = 0; orientation < NUM_ORIENTATIONS; orientation++) {
-      totErr += d->e(orientation, 0)*d->e(orientation, 0);
+      totErr += d->e(orientation, 0) * d->e(orientation, 0);
     }
 
     d->x += d->dx;
