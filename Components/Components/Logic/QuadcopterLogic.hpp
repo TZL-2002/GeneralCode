@@ -4,6 +4,7 @@
 #include "Common/DataTypes/TelemetryPacket.hpp"
 #include "Common/DataTypes/RadioTypes.hpp"
 #include "Common/Math/LowPassFilterFirstOrder.hpp"
+#include "Common/Math/LowPassFilterSecondOrder.hpp"
 
 #include "Components/Logic/QuadcopterPositionController.hpp"
 #include "Components/Logic/QuadcopterAttitudeController.hpp"
@@ -268,8 +269,10 @@ class QuadcopterLogic {
   uint32_t _telPacketCounter;
 
   // low pass filter
-  LowPassFilterFirstOrder<float, Vec3f> _gyrolowpassfilter;
-  LowPassFilterFirstOrder<float, Vec3f> _accellowpassfilter;
+//  LowPassFilterFirstOrder<float, Vec3f> _gyrolowpassfilter;
+//  LowPassFilterFirstOrder<float, Vec3f> _accellowpassfilter;
+  LowPassFilterSecondOrder<float, Vec3f> _gyrolowpassfilter;
+  LowPassFilterSecondOrder<float, Vec3f> _accellowpassfilter;
 };
 
 }  // namespace Onboard
