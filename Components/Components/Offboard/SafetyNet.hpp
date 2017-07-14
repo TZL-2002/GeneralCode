@@ -51,8 +51,8 @@ class SafetyNet {
 
   SafetyNet()
       : _safetyState(),
-        _minCorner(-3, -2, -0.5),  //Lab space, approximately
-        _maxCorner(+2, +2, 4),  //Lab space, approximately
+        _minCorner(-1.5, -2, -0.5),  //Lab space, approximately
+        _maxCorner(+1, +2, 4),  //Lab space, approximately
         _minNormalHeight(1.0),  //we're only allowed below this height while pointing upwards
         _vehicleNotSeenTimeout(0.5) {
 
