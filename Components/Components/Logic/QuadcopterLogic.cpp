@@ -339,6 +339,8 @@ void QuadcopterLogic::RunControllerFullyAutonomous() {
     _desPos[i] = _radioMessage.msg.floats[i];
   }
 
+  //todo: Yaw angle
+
   //Run the controller
   Vec3f const desAcc = _posCtrl.GetDesAcceleration(estPos, estVel, _desPos);
 

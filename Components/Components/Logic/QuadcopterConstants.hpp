@@ -40,7 +40,7 @@ class QuadcopterConstants {
         armLength = 48e-3f;
 
         propellerThrustFromSpeedSqr = float(4.14e-8f);  //[N/(rad/s)**2]  //Standard CF motors and props
-        propellerTorqueFromThrust = 0.001;  //[N.m/N]
+        propellerTorqueFromThrust = 0.001;  //??? [N.m/N]
         prop0SpinDir = 1;  //prop zero spins upwards
 
         maxThrustValue = 2.5f * 9.81f * mass;  //todo (?)

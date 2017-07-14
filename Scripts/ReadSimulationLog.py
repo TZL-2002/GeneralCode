@@ -27,7 +27,7 @@ fig = plt.figure()
 n = 5  # num sub-plots
 fig.add_subplot(n, 1, 1)
 for i in range(2, n + 1):
-    fig.add_subplot(n, 1, i, sharex=fig.axes[0])    
+    fig.add_subplot(n, 1, i, sharex=fig.axes[0])
 
 colours = 'rgb'
 dim = 'xyz'
