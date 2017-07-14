@@ -79,7 +79,7 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   const float attControl_timeConst_z = 1.0f;
 
   const float lowPassFilter_accel_cutoff = 100.0f;  //[rad/s] well below the control time constants.
-  const float lowPassFilter_gyro_cutoff = 100.0f;  //[rad/s] well below the control time constants.
+  const float lowPassFilter_gyro_cutoff = 200.0f;  //[rad/s] well below the control time constants.
 
   _myId = vehId;
 
