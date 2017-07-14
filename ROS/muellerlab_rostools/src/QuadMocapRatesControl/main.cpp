@@ -79,7 +79,7 @@ int main(int argc, char **argv) {
   QuadcopterController ctrl;
   SafetyNet safetyNet;
 
-  Vec3d desiredPosition(1, 0, 2.0);
+  Vec3d desiredPosition(0, 0, 2.0);
   double desiredYawAngle = 0 * M_PI / 180.0;
 
   cout << "Desired position setpoint = <" << desiredPosition.x << ","

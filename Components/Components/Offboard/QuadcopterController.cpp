@@ -4,10 +4,10 @@ using namespace Offboard;
 
 QuadcopterController::QuadcopterController() {
   //control (tuning) parameters:
-  const float posControl_natFreq = 1.0f;
+  const float posControl_natFreq = 2.0f;
   const float posControl_damping = 0.7f;
 
-  const float attControl_timeConst_xy = 0.400f;  //roll&pitch
+  const float attControl_timeConst_xy = 0.20f;  //roll&pitch
   const float attControl_timeConst_z = 1.0f;  //yaw
 
   _posCtrl.SetParameters(posControl_natFreq, posControl_damping);

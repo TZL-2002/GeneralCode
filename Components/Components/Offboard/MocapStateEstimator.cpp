@@ -23,8 +23,8 @@ MocapStateEstimator::MocapStateEstimator(BaseTimer* const masterTimer,
   _systemLatency = 0.0;
 
   //rough guesses!
-  _measNoiseStdDevPos = 0.10;  //[m]
-  _measNoiseStdDevAtt = 15 * M_PI / 180;  //[rad]
+  _measNoiseStdDevPos = 0.02;  //[m]
+  _measNoiseStdDevAtt = 5 * M_PI / 180;  //[rad]
 
   _procNoiseStdDevPos = 1.0 * 9.81;  // [m/s**2]
   _procNoiseStdDevAtt = 200;  // [rad/s**2]
