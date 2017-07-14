@@ -72,8 +72,6 @@ int main(int argc, char **argv) {
   ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
       "radio_command", 1000);
 
-  bool const useRatesCommands = true;
-
   //Set everything up.
   HardwareTimer timer;
 
@@ -116,6 +114,8 @@ int main(int argc, char **argv) {
   Timer t2(&timer);
   ros::Rate loop_rate(mainLoopFrequency);
   bool landingTriggered = false;
+  Timer emergencyTimer(&timer);
+  double const EMERGENCY_BUTTON_PERIOD = 0.5;//if you hold the land button down, it triggers an emergency.
 
   while (t2.GetSeconds<double>() < STARTUP_TIME) {
     ros::spinOnce();
@@ -183,6 +183,14 @@ int main(int argc, char **argv) {
       }
       landingTriggered = true;
     }
+    else{
+      emergencyTimer.Reset();
+    }
+
+    if(emergencyTimer.GetSeconds<double>() > EMERGENCY_BUTTON_PERIOD){
+      printf("Panic button!\n");
+      safetyNet.SetUnsafe();
+    }
 
     if (landingTriggered) {
       double const LANDING_SPEED = 0.5;  //m/s
@@ -236,6 +244,11 @@ int main(int argc, char **argv) {
       RadioTypes::RadioMessageDecoded::CreateKillOneCommand(vehicleId, 0,
                                                             rawMsg);
       cmdMsg.debugtype = RadioTypes::emergencyKillOne;
+      cmdMsg.debugvals[0] = 0;
+      cmdMsg.debugvals[1] = 0;
+      cmdMsg.debugvals[2] = 0;
+      cmdMsg.debugvals[3] = 0;
+
     }
 
     for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
