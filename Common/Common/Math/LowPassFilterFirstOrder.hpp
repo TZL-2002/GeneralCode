@@ -18,10 +18,10 @@ class LowPassFilterFirstOrder {
     // empty here
   }
 
-  void Initialise(TYPE_RATE samplingPeriod, TYPE_RATE filterTimeConstant,
+  void Initialise(TYPE_RATE samplingPeriod, TYPE_RATE cutoffFrequency,
                   TYPE_SAMPLE initValue) {
     _previousValue = initValue;
-    _coefficient = exp(-samplingPeriod / filterTimeConstant);
+    _coefficient = exp(-samplingPeriod * cutoffFrequency);
   }
 
   TYPE_SAMPLE Apply(TYPE_SAMPLE input) {
