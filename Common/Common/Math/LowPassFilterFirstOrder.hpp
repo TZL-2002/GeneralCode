@@ -1,5 +1,5 @@
 /*
- * LowPassFilter.hpp
+ * LowPassFilterorder.hpp
  *
  *  Created on: Jun 7, 2017
  *      Author: saman
@@ -10,21 +10,18 @@
 #include "Vec3.hpp"
 
 template<typename TYPE_RATE, typename TYPE_SAMPLE>
-class LowPassFilter {
+class LowPassFilterFirstOrder {
 
  public:
-  LowPassFilter()
+  LowPassFilterFirstOrder()
       : _coefficient(0.0f) {
     // empty here
   }
 
   void Initialise(TYPE_RATE samplingPeriod, TYPE_RATE filterTimeConstant,
                   TYPE_SAMPLE initValue) {
-    _samplePeriod = samplingPeriod;
-    _timeConstant = filterTimeConstant;
     _previousValue = initValue;
-    _coefficient = exp(-_samplePeriod / _timeConstant);
-    ;
+    _coefficient = exp(-samplingPeriod / filterTimeConstant);
   }
 
   TYPE_SAMPLE Apply(TYPE_SAMPLE input) {
@@ -45,8 +42,6 @@ class LowPassFilter {
 
  private:
 
-  TYPE_RATE _timeConstant;
-  TYPE_RATE _samplePeriod;
   TYPE_RATE _coefficient;
   TYPE_SAMPLE _previousValue;
 
