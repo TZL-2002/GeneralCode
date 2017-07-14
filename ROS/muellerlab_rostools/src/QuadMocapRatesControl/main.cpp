@@ -80,6 +80,7 @@ int main(int argc, char **argv) {
   SafetyNet safetyNet;
 
   Vec3d desiredPosition(1, 0, 2.0);
+  double desiredYawAngle = 0 * M_PI/180.0;
 
   cout << "Desired position setpoint = <" << desiredPosition.x << ","
        << desiredPosition.y << "," << desiredPosition.z << ">\n";
@@ -205,7 +206,7 @@ int main(int argc, char **argv) {
     Vec3d cmdAngVel;
     double cmdThrust;
     ctrl.Run(estState.pos, estState.vel, estState.att, desiredPosition,
-             Vec3d(0, 0, 0), Vec3d(0, 0, 0), cmdAngVel, cmdThrust);
+             Vec3d(0, 0, 0), Vec3d(0, 0, 0), desiredYawAngle, cmdAngVel, cmdThrust);
 
     //todo, fixme: hack-ish thrust limits.
     if (cmdThrust < 0) {

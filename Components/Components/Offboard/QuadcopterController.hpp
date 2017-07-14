@@ -22,11 +22,10 @@ class QuadcopterController {
   /**! Run full feedback controller.
    * Can set the desired velocity, attitude and angular velocity to zero if feedforwards aren't available.
    */
-  void Run(Vec3d const curPos, Vec3d const curVel,
-                               Rotationd const curAtt, Vec3d const desPos,
-                               Vec3d const desVel, Vec3d const desAcc,
-                               Vec3d &outCmdAngVel,
-                               double &outCmdThrust) const;
+  void Run(Vec3d const curPos, Vec3d const curVel, Rotationd const curAtt,
+           Vec3d const desPos, Vec3d const desVel, Vec3d const desAcc,
+           double const desiredYawAngle, Vec3d &outCmdAngVel,
+           double &outCmdThrust) const;
 
 //  /**! Run only velocity feedback
 //   * Can set the desired attitude and angular velocity to zero if feedforwards aren't available.

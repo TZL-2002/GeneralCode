@@ -17,6 +17,7 @@ QuadcopterController::QuadcopterController() {
 void QuadcopterController::Run(Vec3d const curPos, Vec3d const curVel,
                                Rotationd const curAtt, Vec3d const desPos,
                                Vec3d const desVel, Vec3d const desAcc,
+                               double const desiredYawAngle,
                                Vec3d &outCmdAngVel,
                                double &outCmdThrust) const {
   //Run the controller
@@ -59,9 +60,9 @@ void QuadcopterController::Run(Vec3d const curPos, Vec3d const curVel,
   }
 
   //yaw angle
-  const float desYaw = 0;
-  cmdAtt =   cmdAtt * Rotationf::FromRotationVector(desYaw * Vec3f(0, 0, 1));
+  Rotationf cmdAttYawed = cmdAtt
+      * Rotationf::FromRotationVector(Vec3f(0, 0, desiredYawAngle));
 
   outCmdAngVel = Vec3d(
-      _attCtr.GetDesiredAngularVelocity(cmdAtt, Rotationf(curAtt)));
+      _attCtr.GetDesiredAngularVelocity(cmdAttYawed, Rotationf(curAtt)));
 }
