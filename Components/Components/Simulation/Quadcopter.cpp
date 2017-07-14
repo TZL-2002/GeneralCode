@@ -2,6 +2,9 @@
 
 using namespace Simulation;
 
+double const ACCELEROMETER_NOISE_STD_DEV = 0.2;
+double const RATE_GYRO_NOISE_STD_DEV = 0.1;
+
 Quadcopter::Quadcopter(
     BaseTimer* const masterTimer, double mass,
     Eigen::Matrix<double, 3, 3> inertiaMatrix, double armLength,
@@ -19,8 +22,8 @@ Quadcopter::Quadcopter(
       _att(Rotationd::Identity()),
       _angVel(0, 0, 0),
       _logic(masterTimer, float(onboardLogicPeriod)),
-      _stdDevAccNoise(0.2),//No idea if this is accurate or not...
-      _stdDevRateGyroNoise(0.1),//guesstimated from some flight data. Probably not very accurate
+      _stdDevAccNoise(ACCELEROMETER_NOISE_STD_DEV),//No idea if this is accurate or not...
+      _stdDevRateGyroNoise(RATE_GYRO_NOISE_STD_DEV),//guesstimated from some flight data. Probably not very accurate
       _generator(),
       _normalDistribution(0, 1) {
   _motorSpeedCommands[0] = 0;
