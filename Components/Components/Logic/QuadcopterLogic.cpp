@@ -78,8 +78,8 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   const float angVelControl_timeConst_z = 0.5f;
   const float attControl_timeConst_z = 1.0f;
 
-  const float lowPassFilter_timeConst_accel = 0.01f;  // well below the control time constants.
-  const float lowPassFilter_timeConst_gyro = 0.01f;  // well below the control time constants.
+  const float lowPassFilter_accel_cutoff = 100.0f;  //[rad/s] well below the control time constants.
+  const float lowPassFilter_gyro_cutoff = 200.0f;  //[rad/s] well below the control time constants.
 
   _myId = vehId;
 
@@ -104,9 +104,10 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   uint8_t motorID_ReRi = 3;
   uint8_t motorID_ReLe = 1;
 
-  _accellowpassfilter.Initialise(_onboardPeriod, lowPassFilter_timeConst_accel,
+  //note that the filters need a cutoff frequency
+  _accellowpassfilter.Initialise(_onboardPeriod, lowPassFilter_accel_cutoff,
                                  _imuAccelerometer.rawMeas);
-  _gyrolowpassfilter.Initialise(_onboardPeriod, lowPassFilter_timeConst_gyro,
+  _gyrolowpassfilter.Initialise(_onboardPeriod, lowPassFilter_gyro_cutoff,
                                 _imuRateGyro.rawMeas);
 
   _imuAccelerometer.filteredMeas = _accellowpassfilter.Apply(
@@ -338,6 +339,8 @@ void QuadcopterLogic::RunControllerFullyAutonomous() {
   for (int i = 0; i < 3; i++) {
     _desPos[i] = _radioMessage.msg.floats[i];
   }
+
+  //todo: Yaw angle
 
   //Run the controller
   Vec3f const desAcc = _posCtrl.GetDesAcceleration(estPos, estVel, _desPos);

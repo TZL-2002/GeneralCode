@@ -6,6 +6,7 @@
 #include "muellerlab_rostools/mocap_output.h"
 #include "muellerlab_rostools/estimator_output.h"
 #include "muellerlab_rostools/radio_command.h"
+#include "muellerlab_rostools/joystick_values.h"
 
 #include "Common/DataTypes/RadioTypes.hpp"
 #include "Common/Time/HardwareTimer.hpp"
@@ -18,7 +19,11 @@ using namespace std;
 
 shared_ptr<MocapStateEstimator> est;
 
-double volatile lastMeasPosz = 0;
+//Definitions:
+double const mainLoopFrequency = 50;  //Hz
+double const systemLatencyTime = 30e-3;  // latency in measurements & commands[s]
+
+bool useJoystick = true;
 
 void callback_estimator(const muellerlab_rostools::mocap_output& msg) {
   //TODO FIXME: For now, we always assume the mocap is us. Mocap doesn't know about IDs yet.
@@ -26,8 +31,14 @@ void callback_estimator(const muellerlab_rostools::mocap_output& msg) {
   est->UpdateWithMeasurement(
       Vec3d(msg.posx, msg.posy, msg.posz),
       Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
-  lastMeasPosz = msg.posz;
 //  }
+}
+
+bool volatile jsButtonStart = false;
+bool volatile jsButtonStop = false;
+void callback_joystick(const muellerlab_rostools::joystick_values& msg) {
+  jsButtonStart = msg.buttonStart > 0;
+  jsButtonStop = msg.buttonRed > 0;
 }
 
 int main(int argc, char **argv) {
@@ -44,31 +55,47 @@ int main(int argc, char **argv) {
     return -1;
   }
 
+  for (int i = 2; i < argc; i++) {
+    if (!strcmp(argv[i], "--no-js")) {
+      printf("Disabling joystick use.\n");
+      useJoystick = false;
+    }
+  }
+
   ros::NodeHandle n;
   ros::Subscriber subMocap = n.subscribe("mocap_output", 1000,
                                          callback_estimator);
-  ros::Publisher pubEstimate = n
-      .advertise<muellerlab_rostools::estimator_output>("estimator", 1000);
-  ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
-      "radio_command", 1000);
-
-  bool const useRatesCommands = true;
+  ros::Subscriber subJoystick = n.subscribe("joystick_values", 1000,
+                                            callback_joystick);
+  ros::Publisher pubEstimate = n.advertise
+      < muellerlab_rostools::estimator_output > ("estimator", 1000);
+  ros::Publisher pubCmd = n.advertise < muellerlab_rostools::radio_command
+      > ("radio_command", 1000);
 
   //Set everything up.
   HardwareTimer timer;
 
-  est.reset(new MocapStateEstimator(&timer, vehicleId));
+  est.reset(new MocapStateEstimator(&timer, vehicleId, systemLatencyTime));
   QuadcopterController ctrl;
   SafetyNet safetyNet;
 
-  double const mainLoopFrequency = 50;  //Hz
-
-  double const systemLatencyTime = 30e-3;  // latency in measurements & commands[s]
-
-  Vec3d desiredPosition(1, 0, 2.0);
+  Vec3d desiredPosition(0, 0, 2.0);
+  double desiredYawAngle = 0 * M_PI / 180.0;
 
   cout << "Desired position setpoint = <" << desiredPosition.x << ","
        << desiredPosition.y << "," << desiredPosition.z << ">\n";
+
+  if (useJoystick) {
+    cout
+        << "Waiting for Joystick start command. Run with argument `--no-js` to disable. \n";
+    while (ros::ok()) {
+      if (jsButtonStart) {
+        break;
+      }
+      ros::spinOnce();
+      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+  }
 
   cout << "Waiting for estimator initialization, id = [" << est->GetID()
        << "]...\n";
@@ -88,6 +115,9 @@ int main(int argc, char **argv) {
 
   Timer t2(&timer);
   ros::Rate loop_rate(mainLoopFrequency);
+  bool landingTriggered = false;
+  Timer emergencyTimer(&timer);
+  double const EMERGENCY_BUTTON_PERIOD = 0.5;  //if you hold the land button down, it triggers an emergency.
 
   while (t2.GetSeconds<double>() < STARTUP_TIME) {
     ros::spinOnce();
@@ -110,6 +140,8 @@ int main(int argc, char **argv) {
   }
 
   cout << "Done. Starting main controller.\n";
+
+  bool firstPanic = true;
 
   while (ros::ok()) {
     ros::spinOnce();
@@ -147,10 +179,34 @@ int main(int argc, char **argv) {
 
     pubEstimate.publish(estOutMsg);
 
+    if (jsButtonStop) {
+      if (!landingTriggered) {
+        cout << "Landing triggered!\n";
+      }
+      landingTriggered = true;
+    } else {
+      emergencyTimer.Reset();
+    }
+
+    if (emergencyTimer.GetSeconds<double>() > EMERGENCY_BUTTON_PERIOD) {
+      printf("Panic button!\n");
+      safetyNet.SetUnsafe();
+    }
+
+    if (landingTriggered) {
+      double const LANDING_SPEED = 0.5;  //m/s
+      desiredPosition.z -= LANDING_SPEED * (1.0 / mainLoopFrequency);
+      if (desiredPosition.z < -1 && safetyNet.GetIsSafe()) {
+        printf("Assuming landing complete.");
+        safetyNet.SetUnsafe();  //kills the vehicle
+      }
+    }
+
     Vec3d cmdAngVel;
     double cmdThrust;
     ctrl.Run(estState.pos, estState.vel, estState.att, desiredPosition,
-             Vec3d(0, 0, 0), Vec3d(0, 0, 0), cmdAngVel, cmdThrust);
+             Vec3d(0, 0, 0), Vec3d(0, 0, 0), desiredYawAngle, cmdAngVel,
+             cmdThrust);
 
     //todo, fixme: hack-ish thrust limits.
     if (cmdThrust < 0) {
@@ -181,11 +237,19 @@ int main(int argc, char **argv) {
     cmdMsg.debugtype = RadioTypes::externalRatesCmd;
 
     if (!safetyNet.GetIsSafe()) {
-      printf("Unsafe conditions! Net state = <%s>\n",
-             safetyNet.GetStatusString().c_str());
+      if (firstPanic) {
+        firstPanic = false;
+        printf("Unsafe conditions! Net state = <%s>\n",
+               safetyNet.GetStatusString().c_str());
+      }
       RadioTypes::RadioMessageDecoded::CreateKillOneCommand(vehicleId, 0,
                                                             rawMsg);
       cmdMsg.debugtype = RadioTypes::emergencyKillOne;
+      cmdMsg.debugvals[0] = 0;
+      cmdMsg.debugvals[1] = 0;
+      cmdMsg.debugvals[2] = 0;
+      cmdMsg.debugvals[3] = 0;
+
     }
 
     for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {

@@ -55,20 +55,17 @@ struct RadioMessageDecoded {
                                 unsigned const indx,
                                 uint8_t bytes[RAW_PACKET_SIZE]) {
     int out;
-    if((valIn > -limit) && (valIn < limit)){
+    if ((valIn > -limit) && (valIn < limit)) {
       //in acceptable range
       out = int(valIn * RADIO_FLOAT_ENCODED_HALF / limit + 0.5f)
-            + RADIO_FLOAT_ENCODED_HALF;
-    }
-    else if(valIn > -limit){
+          + RADIO_FLOAT_ENCODED_HALF;
+    } else if (valIn > -limit) {
       //max value:
       out = RADIO_FLOAT_ENCODED_MAX - 1;
-    }
-    else if(valIn < limit){
+    } else if (valIn < limit) {
       //min value:
       out = 0;
-    }
-    else{
+    } else {
       //NAN:
       out = 0;
     }
@@ -121,8 +118,8 @@ struct RadioMessageDecoded {
   }
 
   static inline void CreateIdleCommand(uint8_t const targetId,
-                                           uint8_t const flags,
-                                           uint8_t rawOut[RAW_PACKET_SIZE]) {
+                                       uint8_t const flags,
+                                       uint8_t rawOut[RAW_PACKET_SIZE]) {
     rawOut[IDX_TYPE] = idleCommand;
     rawOut[IDX_TARGET_ID] = targetId;
     rawOut[IDX_FLAGS] = flags;

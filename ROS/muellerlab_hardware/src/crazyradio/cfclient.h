@@ -15,19 +15,19 @@ typedef struct {
   uint64_t radio_addr;
   struct sockaddr_in client_addr;  // Where messages should be sent (GCS address)
   struct sockaddr_in server_addr;
-  crtp_message_t buf[CFCLIENT_MAX_BUFFERSIZE];  // Messages received from GCS which should be sent to usb
+  crtp_message_t buf[CFCLIENT_MAX_BUFFERSIZE];// Messages received from GCS which should be sent to usb
   int buf_i;
   int buf_size;
-} cfclient;
+}cfclient;
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-int cfclient_open(cfclient *client);
-int cfclient_close(cfclient *client);
+  int cfclient_open(cfclient *client);
+  int cfclient_close(cfclient *client);
 
-int cfclient_buffer_empty(cfclient *client);
-crtp_message_t *cfclient_buffer_head(cfclient *client);
+  int cfclient_buffer_empty(cfclient *client);
+  crtp_message_t *cfclient_buffer_head(cfclient *client);
 #ifdef __cplusplus
 }
 #endif

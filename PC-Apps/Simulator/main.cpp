@@ -51,7 +51,7 @@ int main(void) {
   double propThrustFromSpeedSqr = (3.58e-8);  //[N/(rad/s)**2]
   double propTorqueFromSpeedSqr = propThrustFromSpeedSqr * 0.005964552;
   double motorTimeConst = 0.040;  //totally made up. [s]
-  double motorInertia = 0; //Motor & Propeller. Set to zero for now. [kg.m**2]
+  double motorInertia = 0;  //Motor & Propeller. Set to zero for now. [kg.m**2]
 
   Vec3d centreOfMassError = Vec3d(0, 0, 0);
 
@@ -60,7 +60,7 @@ int main(void) {
       Onboard::QuadcopterConstants::QC_TYPE_CF_STANDARD;
 
   //Mocap system:
-  double const periodMocapSystem = 1.0 / 100.0;  //[s] time between mocap measurments
+  double const periodMocapSystem = 1.0 / 200.0;  //[s] time between mocap measurments
   double const periodOffboardMainLoop = 1.0 / 50.0;  //[s] time between offboard main loop runs
 
   double const timeDelayOffboardControlLoopTrue = 0.03;  //[s] TODO: we should measure this!
@@ -80,8 +80,7 @@ int main(void) {
                                  centreOfMassError, motorMinSpeed,
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
-                                 motorInertia, vehicleId, quadcopterType,
-                                 dt));
+                                 motorInertia, vehicleId, quadcopterType, dt));
 
   //Create other UWB objects:
   double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.
@@ -115,7 +114,9 @@ int main(void) {
 
   //Offboard estimation / control code:
   shared_ptr<MocapStateEstimator> est;
-  est.reset(new MocapStateEstimator(&simTimer, vehicleId));
+  est.reset(
+      new MocapStateEstimator(&simTimer, vehicleId,
+                              timeDelayOffboardControlLoopEstimate));
   QuadcopterController ctrl;
   Onboard::QuadcopterPositionController ctrlPos;
 
@@ -129,7 +130,7 @@ int main(void) {
 //  controllerType = CTRL_OFFBOARD_ACCELERATION;
 
   //create an initial error:
-  Vec3d const initErrPos = Vec3d(1, 0, 0);
+  Vec3d const initErrPos = Vec3d(2, 0, 0);
   Rotationd const initErrAtt = Rotationd::FromEulerYPR(20 * M_PI / 180.0,
                                                        0 * M_PI / 180.0, 0);
 
@@ -160,7 +161,7 @@ int main(void) {
 
     if (timerPrint.GetSeconds<double>() > 1) {
       timerPrint.AdjustTimeBySeconds(-1);
-      printf("Current sim time = %fs\n", t.GetSeconds<double>());
+      printf("Current sim time = %.1fs\n", t.GetSeconds<double>());
     }
 
     if (timerMocap.GetSeconds<double>() > periodMocapSystem) {
@@ -180,18 +181,25 @@ int main(void) {
       if (controllerType == CTRL_OFFBOARD_RATES) {
         MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
             timeDelayOffboardControlLoopEstimate);
+
         safetyNet.UpdateWithEstimator(estState,
                                       est->GetTimeSinceLastGoodMeasurement());
 
         Vec3d cmdAngVel;
         double cmdThrust;
         ctrl.Run(estState.pos, estState.vel, estState.att, desiredPosition,
-                 Vec3d(0, 0, 0), Vec3d(0, 0, 0), cmdAngVel, cmdThrust);
+                 Vec3d(0, 0, 0), Vec3d(0, 0, 0), desYawAngleDeg * M_PI / 180.0,
+                 cmdAngVel, cmdThrust);
 
         RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
                                                             float(cmdThrust),
                                                             Vec3f(cmdAngVel),
                                                             rawMsg.raw);
+
+        est->SetPredictedValues(
+            cmdAngVel,
+            (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
+
         //We disable this for now, since it triggers on the first run.
 //        if (!safetyNet.GetIsSafe()) {
 //          RadioTypes::RadioMessageDecoded::CreateKillOneCommand(vehicleId, 0,
@@ -263,8 +271,6 @@ int main(void) {
       if (controllerType != CTRL_ONBOARD_UWB) {
         MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
             0);
-        safetyNet.UpdateWithEstimator(estState,
-                                      est->GetTimeSinceLastGoodMeasurement());
         pos = estState.pos;
         vel = estState.vel;
         att = estState.att;

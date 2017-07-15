@@ -4,11 +4,11 @@ using namespace Offboard;
 
 QuadcopterController::QuadcopterController() {
   //control (tuning) parameters:
-  const float posControl_natFreq = 1.0f;
+  const float posControl_natFreq = 2.0f;
   const float posControl_damping = 0.7f;
 
-  const float attControl_timeConst_xy = 0.400f;//roll&pitch
-  const float attControl_timeConst_z = 1.0f;//yaw
+  const float attControl_timeConst_xy = 0.20f;  //roll&pitch
+  const float attControl_timeConst_z = 1.0f;  //yaw
 
   _posCtrl.SetParameters(posControl_natFreq, posControl_damping);
   _attCtr.SetParameters(attControl_timeConst_xy, attControl_timeConst_z);
@@ -17,6 +17,7 @@ QuadcopterController::QuadcopterController() {
 void QuadcopterController::Run(Vec3d const curPos, Vec3d const curVel,
                                Rotationd const curAtt, Vec3d const desPos,
                                Vec3d const desVel, Vec3d const desAcc,
+                               double const desiredYawAngle,
                                Vec3d &outCmdAngVel,
                                double &outCmdThrust) const {
   //Run the controller
@@ -43,9 +44,9 @@ void QuadcopterController::Run(Vec3d const curPos, Vec3d const curVel,
   Vec3f const e3(0, 0, 1);
   const float cosAngle = cmdThrustDir.Dot(e3);
   float angle;
-  if (cosAngle >= (1-1e-12f)) {
+  if (cosAngle >= (1 - 1e-12f)) {
     angle = 0;
-  } else if (cosAngle <= -(1-1e-12f)) {
+  } else if (cosAngle <= -(1 - 1e-12f)) {
     angle = float(M_PI);
   } else {
     angle = acosf(cosAngle);  //magnitude of desired rotation
@@ -58,5 +59,10 @@ void QuadcopterController::Run(Vec3d const curPos, Vec3d const curVel,
     cmdAtt = Rotationf::FromRotationVector(rotAx * (angle / n));
   }
 
-  outCmdAngVel = Vec3d(_attCtr.GetDesiredAngularVelocity(cmdAtt, Rotationf(curAtt)));
+  //yaw angle
+  Rotationf cmdAttYawed = cmdAtt
+      * Rotationf::FromRotationVector(Vec3f(0, 0, desiredYawAngle));
+
+  outCmdAngVel = Vec3d(
+      _attCtr.GetDesiredAngularVelocity(cmdAttYawed, Rotationf(curAtt)));
 }

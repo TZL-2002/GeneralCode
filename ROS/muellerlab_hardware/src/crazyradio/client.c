@@ -56,7 +56,7 @@ int cfclient_buffer_empty(cfclient *client) {
 
 crtp_message_t *cfclient_buffer_head(cfclient *client) {
   int i = (client->buf_i + CFCLIENT_MAX_BUFFERSIZE - client->buf_size)
-      % CFCLIENT_MAX_BUFFERSIZE;
+  % CFCLIENT_MAX_BUFFERSIZE;
   return &client->buf[i];
 }
 

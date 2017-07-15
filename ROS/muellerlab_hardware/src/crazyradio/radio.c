@@ -73,23 +73,22 @@ int cfradio_open(cfradio *radio, libusb_context *ctx, cfradio_fetcher fetcher,
   // Also, it seems that we cannot set an ID to simply 0, so we add E7 to the second field.
   // This has to be mirrorred in the PC-side radio app
   uint64_t radioAddress = 0;
-  if (vehId > 0 && vehId <=255){
+  if (vehId > 0 && vehId <= 255) {
     radioAddress = vehId;
-    radioAddress += 256*0xE7;
-  }
-  else{
+    radioAddress += 256 * 0xE7;
+  } else {
     printf("Illegal vehicle ID!\n");
     return -1;
   }
   /*
-  printf("Vehicle id = <%d>\n", vehId);
-	printf("Radio address, byte-wise: ");
-	uint8_t const *tmp = (uint8_t*) (&radioAddress);
-	for(int i=7; i>=0; i--){
-    printf("%0X,", (int)tmp[i]);
-	}
-	printf("\n");
-	*/
+   printf("Vehicle id = <%d>\n", vehId);
+   printf("Radio address, byte-wise: ");
+   uint8_t const *tmp = (uint8_t*) (&radioAddress);
+   for(int i=7; i>=0; i--){
+   printf("%0X,", (int)tmp[i]);
+   }
+   printf("\n");
+   */
 
   res |= set_radio_channel(radio->handle, 80);
   res |= set_radio_address(radio->handle, radioAddress);
@@ -247,7 +246,8 @@ int set_radio_address(libusb_device_handle *handle, uint64_t addr) {
 
 int set_data_rate(libusb_device_handle *handle, uint8_t rate) {
   return libusb_control_transfer(handle, TYPE_SETTER, SET_DATA_RATE, rate, 0,
-                                 NULL, 0, 0) < 0;
+  NULL,
+                                 0, 0) < 0;
 }
 
 /*
@@ -258,7 +258,8 @@ int set_data_rate(libusb_device_handle *handle, uint8_t rate) {
  */
 int set_radio_power(libusb_device_handle *handle, int level) {
   return libusb_control_transfer(handle, TYPE_SETTER, SET_RADIO_POWER, level, 0,
-                                 NULL, 0, 0) < 0;
+  NULL,
+                                 0, 0) < 0;
 }
 
 /*

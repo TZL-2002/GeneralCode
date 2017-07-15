@@ -11,7 +11,7 @@ class CommunicationsDelay {
  public:
   CommunicationsDelay(BaseTimer* const timer, double delayTime)
       : _timer(timer),
-        _delayTime_us(uint64_t(delayTime*1e6)) {
+        _delayTime_us(uint64_t(delayTime * 1e6)) {
     //Do nothing
   }
 
@@ -22,17 +22,17 @@ class CommunicationsDelay {
     _messages.push(tmsg);
   }
 
-  bool HaveNewMessage(void){
-    if(!_messages.size()){
+  bool HaveNewMessage(void) {
+    if (!_messages.size()) {
       //nothing in queue
       return false;
     }
     uint64_t tNextMsg = _messages.front().timeToSend;
     uint64_t tCurr = _timer.GetMicroSeconds();
-    return  tCurr >= tNextMsg;
+    return tCurr >= tNextMsg;
   }
 
-  T_msg GetMessage(void){
+  T_msg GetMessage(void) {
     T_msg out = _messages.front().msg;
     _messages.pop();
     return out;

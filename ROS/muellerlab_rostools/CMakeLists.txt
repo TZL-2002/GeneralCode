@@ -61,6 +61,7 @@ add_message_files(
 	simulator_truth.msg
 	radio_command.msg
 	telemetry.msg
+	joystick_values.msg
 )
 
 ## Generate services in the 'srv' folder

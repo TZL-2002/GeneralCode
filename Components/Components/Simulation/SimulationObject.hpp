@@ -8,7 +8,8 @@ namespace Simulation {
 //A class that all simulated objects *must* inherit, to make the simulator's life easier.
 class SimulationObject {
  public:
-  SimulationObject(BaseTimer* const timer):_integrationTimer(timer){
+  SimulationObject(BaseTimer* const timer)
+      : _integrationTimer(timer) {
   }
   virtual ~SimulationObject() {
   }
@@ -16,6 +17,6 @@ class SimulationObject {
   virtual void Run() = 0;
 
  protected:
-  Timer _integrationTimer;//Use this to keep track of time since last integration
+  Timer _integrationTimer;  //Use this to keep track of time since last integration
 };
 }
