@@ -77,10 +77,10 @@ int main(int argc, char **argv) {
                                          callback_estimator);
   ros::Subscriber subJoystick = n.subscribe("joystick_values", 1000,
                                             callback_joystick);
-  ros::Publisher pubEstimate = n
-      .advertise<muellerlab_rostools::estimator_output>("estimator", 1000);
-  ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
-      "radio_command", 1000);
+  ros::Publisher pubEstimate = n.advertise
+      < muellerlab_rostools::estimator_output > ("estimator", 1000);
+  ros::Publisher pubCmd = n.advertise < muellerlab_rostools::radio_command
+      > ("radio_command", 1000);
 
   //Set everything up.
   HardwareTimer timer;
@@ -95,27 +95,16 @@ int main(int argc, char **argv) {
   cout << "Desired position setpoint = <" << desiredPosition.x << ","
        << desiredPosition.y << "," << desiredPosition.z << ">\n";
 
-//  if (useJoystick) {
-//    cout
-//        << "Waiting for Joystick start command. Run with argument `--no-js` to disable. \n";
-//    while (ros::ok()) {
-//      if (jsButtonStart) {
-//        break;
-//      }
-//      ros::spinOnce();
-//      std::this_thread::sleep_for(std::chrono::milliseconds(50));
-//    }
-//  }
-
-//  while (ros::ok()) {
-//    if (est->GetIsInitialized()) {
-//      break;
-//    } else {
-//      //don't try to run a controller without a proper estimate!
-//      ros::spinOnce();
-//      std::this_thread::sleep_for(std::chrono::milliseconds(50));
-//    }
-//  }
+  cout << "Waiting for estimator init...\n";
+  while (ros::ok()) {
+    if (est->GetIsInitialized()) {
+      break;
+    } else {
+      //don't try to run a controller without a proper estimate!
+      ros::spinOnce();
+      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+  }
 
   int const STARTUP_TIME = 1;
   cout << "Estimator initialized, continuing. Now sending " << STARTUP_TIME
@@ -272,7 +261,7 @@ int main(int argc, char **argv) {
             flightStage = StageFlight;
             frac = 1.0;
           }
-          Vec3d cmdPos = (1-frac) * initPosition + frac * desiredPosition;
+          Vec3d cmdPos = (1 - frac) * initPosition + frac * desiredPosition;
           ctrl.Run(estState.pos, estState.vel, estState.att, cmdPos,
                    Vec3d(0, 0, 0), Vec3d(0, 0, 0), desiredYawAngle, cmdAngVel,
                    cmdThrust);
@@ -405,7 +394,7 @@ int main(int argc, char **argv) {
 
           cmdMsg.debugtype = RadioTypes::idleCommand;
         }
-        if(stageTimer.GetSeconds<double>() > 1.0){
+        if (stageTimer.GetSeconds<double>() > 1.0) {
           cout << "Exiting.";
           shouldQuit = true;
         }
