@@ -155,8 +155,9 @@ int main(int argc, char **argv) {
   FlightStage lastFlightStage = StageComplete;
   Timer stageTimer(&timer);  //keep track of time we've been in current stage
   Vec3d initPosition;
+  bool shouldQuit = false;
 
-  while (ros::ok()) {
+  while (ros::ok() && !shouldQuit) {
     ros::spinOnce();
 
     //Publish estimator data:
@@ -392,9 +393,6 @@ int main(int argc, char **argv) {
         }
 
         {
-          Vec3d cmdAngVel;
-          double cmdThrust;
-
           est->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
 
           //Publish the commands:
@@ -406,6 +404,10 @@ int main(int argc, char **argv) {
                                                              rawMsg);
 
           cmdMsg.debugtype = RadioTypes::idleCommand;
+        }
+        if(stageTimer.GetSeconds<double>() > 1.0){
+          cout << "Exiting.";
+          shouldQuit = true;
         }
         break;
 
