@@ -189,7 +189,7 @@ int main(int argc, char **argv) {
 
     if (t.GetSeconds<double>() > timePrintNextInfo) {
       timePrintNextInfo += 1;
-      cout << "Current sim time = " << t.GetSeconds<double>() << "; pos = <"
+      cout << "Current sim time = " << int(t.GetSeconds<double>()+0.5) << "s; pos = <"
            << toCSV(quad->GetPosition()) << ">\n";
     }
 
