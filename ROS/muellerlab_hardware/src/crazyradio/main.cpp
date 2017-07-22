@@ -231,6 +231,7 @@ int main(int argc, char *argv[]) {
   //int cfradio_open(cfradio *radio, libusb_context *ctx, cfradio_fetcher fetcher, cfradio_handler handler) {
   if (cfradio_open(&radio, ctx, fetch_message, handle_message, vehicleId)
       != 0) {
+    printf("Failed to init radio. Make sure the radio is connected. If all else fails, try running as `sudo`.\n");
     return 1;
   }
 

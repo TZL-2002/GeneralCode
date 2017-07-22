@@ -98,21 +98,50 @@ int main(int argc, char **argv) {
   ros::init(argc, argv, "joystick_controller");
 
   ros::NodeHandle n;
-  ros::Publisher pubJs = n.advertise < muellerlab_rostools::joystick_values
-      > ("joystick_values", 1000);
+  ros::Publisher pubJs = n.advertise<muellerlab_rostools::joystick_values>(
+      "joystick_values", 1000);
 
-  int joy_fd, num_of_axis = 0, num_of_buttons = 0, x;
+  int joy_fd, num_of_axis = 0, num_of_buttons = 0;
   char name_of_joystick[80];
   struct js_event js;
 
-  if ((joy_fd = open( JOY_DEV, O_RDONLY)) == -1) {
-    printf("Couldn't open joystick, exiting!\n");
-    return -1;
+  {
+    stringstream failedJoystickNames;
+    int numJsTried = 0;
+    string joystickDeviceBase("/dev/input/js");
+    bool jsOpenedOK = false;
+    for (int i = 0; i < 100; i++) {
+      stringstream jsDevice;
+      jsDevice << joystickDeviceBase << i;
+      if ((joy_fd = open(jsDevice.str().c_str(), O_RDONLY)) == -1) {
+        //can't open, so end.
+        break;
+      }
+      ioctl(joy_fd, JSIOCGNAME(80), &name_of_joystick);
+      if (0 == string(name_of_joystick).find("Microsoft X-Box")) {
+        jsOpenedOK = true;
+        break;
+      }
+      failedJoystickNames << "  - " << name_of_joystick << "\n";
+      numJsTried++;
+    }
+
+    if (!jsOpenedOK) {
+      cout << "Failed to open joystick!\n";
+      if (numJsTried) {
+        cout << "Tried:\n";
+        cout << failedJoystickNames.str();
+      } else {
+        cout << "No joysticks found.\n";
+      }
+      cout
+          << "Make sure the Xbox controller is plugged in.\n";
+      return -1;
+    }
   }
 
   ioctl(joy_fd, JSIOCGAXES, &num_of_axis);
   ioctl(joy_fd, JSIOCGBUTTONS, &num_of_buttons);
-  ioctl(joy_fd, JSIOCGNAME(80), &name_of_joystick);
 
   printf("Joystick detected: %s\n\t%d axis\n\t%d buttons\n\n", name_of_joystick,
          num_of_axis, num_of_buttons);
