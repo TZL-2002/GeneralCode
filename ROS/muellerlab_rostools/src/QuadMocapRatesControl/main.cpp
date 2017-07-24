@@ -77,10 +77,10 @@ int main(int argc, char **argv) {
                                          callback_estimator);
   ros::Subscriber subJoystick = n.subscribe("joystick_values", 1000,
                                             callback_joystick);
-  ros::Publisher pubEstimate = n.advertise
-      < muellerlab_rostools::estimator_output > ("estimator", 1000);
-  ros::Publisher pubCmd = n.advertise < muellerlab_rostools::radio_command
-      > ("radio_command", 1000);
+  ros::Publisher pubEstimate = n
+      .advertise<muellerlab_rostools::estimator_output>("estimator", 1000);
+  ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
+      "radio_command", 1000);
 
   //Set everything up.
   HardwareTimer timer;
@@ -199,9 +199,6 @@ int main(int argc, char **argv) {
           }
         }
 
-        cmdMsg.header.stamp = ros::Time::now();
-        cmdMsg.vehicleID = vehicleId;
-
         RadioTypes::RadioMessageDecoded::CreateIdleCommand(vehicleId, 0,
                                                            rawMsg);
 
@@ -238,8 +235,6 @@ int main(int argc, char **argv) {
               (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
 
           //Publish the commands:
-          cmdMsg.header.stamp = ros::Time::now();
-          cmdMsg.vehicleID = vehicleId;
           RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
                                                               float(cmdThrust),
                                                               Vec3f(cmdAngVel),
@@ -275,8 +270,6 @@ int main(int argc, char **argv) {
               (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
 
           //Publish the commands:
-          cmdMsg.header.stamp = ros::Time::now();
-          cmdMsg.vehicleID = vehicleId;
           uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
 
           RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
@@ -325,8 +318,6 @@ int main(int argc, char **argv) {
               (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
 
           //Publish the commands:
-          cmdMsg.header.stamp = ros::Time::now();
-          cmdMsg.vehicleID = vehicleId;
           uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
 
           RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
@@ -351,8 +342,6 @@ int main(int argc, char **argv) {
           est->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
 
           //Publish the commands:
-          cmdMsg.header.stamp = ros::Time::now();
-          cmdMsg.vehicleID = vehicleId;
           uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
 
           RadioTypes::RadioMessageDecoded::CreateIdleCommand(vehicleId, 0,
@@ -383,6 +372,9 @@ int main(int argc, char **argv) {
     for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
       cmdMsg.raw[i] = rawMsg[i];
     }
+    cmdMsg.header.stamp = ros::Time::now();
+    cmdMsg.vehicleID = vehicleId;
+
     pubCmd.publish(cmdMsg);
 
     loop_rate.sleep();

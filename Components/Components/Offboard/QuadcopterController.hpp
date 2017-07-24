@@ -27,6 +27,14 @@ class QuadcopterController {
            double const desiredYawAngle, Vec3d &outCmdAngVel,
            double &outCmdThrust) const;
 
+  double GetPositionControlNaturalFrequency() const {
+    return double(_posCtrl.GetNaturalFrequency());
+  }
+
+  double GetPositionControlDamping() const {
+    return double(_posCtrl.GetDamping());
+  }
+
 //  /**! Run only velocity feedback
 //   * Can set the desired attitude and angular velocity to zero if feedforwards aren't available.
 //   */

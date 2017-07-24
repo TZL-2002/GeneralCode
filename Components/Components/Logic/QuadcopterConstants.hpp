@@ -43,7 +43,7 @@ class QuadcopterConstants {
         propellerTorqueFromThrust = 0.001;  //??? [N.m/N]
         prop0SpinDir = 1;  //prop zero spins upwards
 
-        maxThrustValue = 2.5f * 9.81f * mass;  //todo (?)
+        maxThrustValue = 1.5f * 9.81f * mass;  //todo (?)
 
         valid = true;
         return;

@@ -72,8 +72,8 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   const float posControl_natFreq = 2.0f;
   const float posControl_damping = 0.7f;
 
-  const float angVelControl_timeConst_xy = 0.04f;
-  const float attControl_timeConst_xy = 0.40f;
+  const float angVelControl_timeConst_xy = 0.03f;
+  const float attControl_timeConst_xy = 0.20f;
 
   const float angVelControl_timeConst_z = 0.5f;
   const float attControl_timeConst_z = 1.0f;
@@ -325,6 +325,7 @@ void QuadcopterLogic::Run() {
 
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = 0;
+    _desMotorForcesForTelemetry[i] = 0;
   }
   return;
 }
@@ -414,6 +415,7 @@ void QuadcopterLogic::RunControllerExternalAcceleration() {
   if (desAcc.z < -9.81f / 2) {
     for (int i = 0; i < 4; i++) {
       _desMotorSpeeds[i] = 0;
+      _desMotorForcesForTelemetry[i] = 0;
     }
     return;
   }
