@@ -69,14 +69,6 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
 void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
                                  uint8_t vehId) {
   //control (tuning) parameters:
-  const float posControl_natFreq = 2.0f;
-  const float posControl_damping = 0.7f;
-
-  const float angVelControl_timeConst_xy = 0.03f;
-  const float attControl_timeConst_xy = 0.20f;
-
-  const float angVelControl_timeConst_z = 0.5f;
-  const float attControl_timeConst_z = 1.0f;
 
   const float lowPassFilter_accel_cutoff = 100.0f;  //[rad/s] well below the control time constants.
   const float lowPassFilter_gyro_cutoff = 200.0f;  //[rad/s] well below the control time constants.
@@ -88,8 +80,6 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   QuadcopterConstants consts(_quadType);
 
   _mass = consts.mass;
-  float angVelControl_inertia_xx = consts.inertia_xx;
-  float angVelControl_inertia_zz = consts.inertia_zz;
 
   float quadArmLength = consts.armLength;
   float propellerThrustFromSpeedSqr = consts.propellerThrustFromSpeedSqr;
@@ -114,11 +104,12 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
       _imuAccelerometer.rawMeas);
   _imuRateGyro.filteredMeas = _gyrolowpassfilter.Apply(_imuRateGyro.rawMeas);
 
-  _posCtrl.SetParameters(posControl_natFreq, posControl_damping);
-  _attCtr.SetParameters(attControl_timeConst_xy, attControl_timeConst_z);
-  _angVelCtrl.SetParameters(angVelControl_timeConst_xy,
-                            angVelControl_timeConst_z, angVelControl_inertia_xx,
-                            angVelControl_inertia_zz);
+  _posCtrl.SetParameters(consts.posControl_natFreq, consts.posControl_damping);
+  _attCtr.SetParameters(consts.attControl_timeConst_xy,
+                        consts.attControl_timeConst_z);
+  _angVelCtrl.SetParameters(consts.angVelControl_timeConst_xy,
+                            consts.angVelControl_timeConst_z, consts.inertia_xx,
+                            consts.inertia_zz);
   _mixer.SetParameters(quadArmLength, propellerThrustFromSpeedSqr,
                        propellerTorqueFromThrust, prop0SpinDir, motorID_FrRi,
                        motorID_ReRi, motorID_ReLe, motorID_FrLe,

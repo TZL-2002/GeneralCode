@@ -18,6 +18,15 @@ class QuadcopterConstants {
   };
 
   QuadcopterConstants(QuadcopterType t) {
+
+    //default control parameters:
+    posControl_natFreq = 2.0f;
+    posControl_damping = 0.7f;
+    angVelControl_timeConst_xy = 0.03f;
+    attControl_timeConst_xy = 0.20f;
+    angVelControl_timeConst_z = 0.5f;
+    attControl_timeConst_z = 1.0f;
+
     switch (t) {
       case QC_TYPE_CF_STANDARD:
         mass = 38e-3;
@@ -30,6 +39,9 @@ class QuadcopterConstants {
         prop0SpinDir = 1;  //prop zero spins upwards
 
         maxThrustValue = 1.5f * 9.81f * mass;  //todo (?)
+
+        angVelControl_timeConst_xy = 0.04f;
+        attControl_timeConst_xy = 0.40f;
 
         valid = true;
         return;
@@ -75,6 +87,15 @@ class QuadcopterConstants {
   float mass, inertia_xx, inertia_zz, armLength;
   float propellerThrustFromSpeedSqr, propellerTorqueFromThrust, maxThrustValue;
   int prop0SpinDir;
+
+  //controller parameters:
+  float posControl_natFreq;
+  float posControl_damping;
+  float angVelControl_timeConst_xy;
+  float attControl_timeConst_xy;
+  float angVelControl_timeConst_z;
+  float attControl_timeConst_z;
+
   bool valid;
 
 };
