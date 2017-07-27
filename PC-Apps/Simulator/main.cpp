@@ -41,23 +41,27 @@ int main(void) {
   ManualTimer simTimer;
 
   //Create the quadcopter:
-  double const mass = 0.038;  //[kg]
-  double const inertia_xx = 16e-6;  //[kg.m**2]
-  double const inertia_yy = inertia_xx;  //[kg.m**2]
-  double const inertia_zz = 29e-6;  //[kg.m**2]
-  double armLength = 46e-3;  //[m]
-  double motorMinSpeed = 0;  //[rad/s]
-  double motorMaxSpeed = 2700;  //[rad/s]
-  double propThrustFromSpeedSqr = (3.58e-8);  //[N/(rad/s)**2]
-  double propTorqueFromSpeedSqr = propThrustFromSpeedSqr * 0.005964552;
-  double motorTimeConst = 0.040;  //totally made up. [s]
-  double motorInertia = 0;  //Motor & Propeller. Set to zero for now. [kg.m**2]
-
-  Vec3d centreOfMassError = Vec3d(0, 0, 0);
-
   uint8_t vehicleId = 1;  //For UWB network, commands, etc.
   Onboard::QuadcopterConstants::QuadcopterType quadcopterType =
       Onboard::QuadcopterConstants::QC_TYPE_CF_STANDARD;
+
+  Onboard::QuadcopterConstants vehConsts(quadcopterType);
+  //Create the quadcopter:
+  double const mass = vehConsts.mass;  //[kg]
+  double const inertia_xx = vehConsts.inertia_xx;  //[kg.m**2]
+  double const inertia_yy = inertia_xx;  //[kg.m**2]
+  double const inertia_zz = vehConsts.inertia_zz;  //[kg.m**2]
+  double armLength = vehConsts.armLength;  //[m]
+  double propThrustFromSpeedSqr = vehConsts.propellerThrustFromSpeedSqr;  //[N/(rad/s)**2]
+  double propTorqueFromSpeedSqr = vehConsts.propellerTorqueFromThrust
+      * vehConsts.propellerThrustFromSpeedSqr;
+
+  double motorTimeConst = 0.00;  //totally made up. [s]
+  double motorInertia = 0;  //Motor & Propeller. Set to zero for now. [kg.m**2]
+  double motorMinSpeed = 0;  //[rad/s]
+  double motorMaxSpeed = 2700;  //[rad/s]
+
+  Vec3d centreOfMassError = Vec3d(0, 0, 0);
 
   //Mocap system:
   double const periodMocapSystem = 1.0 / 200.0;  //[s] time between mocap measurments
