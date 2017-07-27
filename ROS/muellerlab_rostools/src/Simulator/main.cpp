@@ -270,22 +270,24 @@ int main(int argc, char **argv) {
       for (int i = 0; i < 3; i++) {
         telMsgOut.accelerometer[i] = dataPacket1.accel[i];
         telMsgOut.rateGyro[i] = dataPacket1.gyro[i];
+        telMsgOut.position[i] = dataPacket1.position[i];
       }
 
       for (int i = 0; i < 4; i++) {
         telMsgOut.motorForces[i] = dataPacket1.motorForces[i];
       }
       telMsgOut.batteryVoltage = dataPacket1.battVoltage;
+
+
       for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_DEBUG_FLOATS;
           i++) {
-        telMsgOut.debugVals[i] = dataPacket1.debugVals[i];
+        telMsgOut.debugVals[i] = dataPacket2.debugVals[i];
       }
 
       Vec3f attYPR = Rotationf::FromVectorPartOfQuaternion(
           Vec3f(dataPacket2.attitude[0], dataPacket2.attitude[1],
                 dataPacket2.attitude[2])).ToEulerYPR();
       for (int i = 0; i < 3; i++) {
-        telMsgOut.position[i] = dataPacket2.position[i];
         telMsgOut.velocity[i] = dataPacket2.velocity[i];
         telMsgOut.attitude[i] = dataPacket2.attitude[i];
         telMsgOut.attitudeYPR[i] = attYPR[i];
