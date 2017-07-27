@@ -74,6 +74,7 @@ void UWBNetwork::Run() {
 
     meas.haveNew = true;
     meas.responderId = _currentRangingResponder;
+    meas.failure = false;//todo: we want to fail with the same probability as in real life.
 
     for (auto radio = _radios.begin(); radio != _radios.end(); radio++) {
       //everyone "hears" the measurement
