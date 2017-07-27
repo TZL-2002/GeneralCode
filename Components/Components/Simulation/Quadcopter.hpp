@@ -81,6 +81,11 @@ class Quadcopter : public SimulationObject {
     _angVel = in;
   }
 
+  //! Set an external force, that remains active until replaced. Expressed in world frame
+  void SetExternalForce(Vec3d in) {
+    _externalForce = in;
+  }
+
   void GetEstimate(Vec3f &pos, Vec3f &vel, Rotationf &att,
                    Vec3f &angVel) const {
     _logic.GetEstimate(pos, vel, att, angVel);
@@ -125,6 +130,8 @@ class Quadcopter : public SimulationObject {
   Vec3d _vel;
   Rotationd _att;  //<vector in world frame> = _att*<vector in body frame>
   Vec3d _angVel;
+
+  Vec3d _externalForce; //external force acting on vehicle, in [N], and expressed in world frame
 
   std::vector<Motor> _motors;
   float _motorSpeedCommands[4];

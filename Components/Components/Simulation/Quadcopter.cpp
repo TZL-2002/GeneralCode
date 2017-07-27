@@ -21,6 +21,7 @@ Quadcopter::Quadcopter(
       _vel(0, 0, 0),
       _att(Rotationd::Identity()),
       _angVel(0, 0, 0),
+      _externalForce(0, 0, 0),
       _logic(masterTimer, float(onboardLogicPeriod)),
       _stdDevAccNoise(ACCELEROMETER_NOISE_STD_DEV),  //No idea if this is accurate or not...
       _stdDevRateGyroNoise(RATE_GYRO_NOISE_STD_DEV),  //guesstimated from some flight data. Probably not very accurate
@@ -126,7 +127,7 @@ void Quadcopter::Run() {
 
   //do the integration:
   Vec3d acc = Vec3d(0, 0, -9.81);  //gravity
-  acc += _att * totalForce_b / _mass;
+  acc += (_att * totalForce_b + _externalForce) / _mass;
 
   //temp variables
   Vec3d pos = _pos;

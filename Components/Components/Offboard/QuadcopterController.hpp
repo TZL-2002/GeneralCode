@@ -55,9 +55,9 @@ class QuadcopterController {
 //        desAtt, desAngVel, outCmdAngVel, outCmdThrust);
 //  }
 
- private:
   Onboard::QuadcopterPositionController _posCtrl;
   Onboard::QuadcopterAttitudeController _attCtr;
+ private:
 };
 
 }
