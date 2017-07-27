@@ -19,6 +19,13 @@ class QuadcopterController {
  public:
   QuadcopterController();
 
+  void SetParameters(const double posControl_natFreq,
+                     const double posControl_damping,
+                     const double attControl_timeConst_xy,
+                     const double attControl_timeConst_z,
+                     const double minVerticalProperAcceleration,
+                     const double maxProperAcc);
+
   /**! Run full feedback controller.
    * Can set the desired velocity, attitude and angular velocity to zero if feedforwards aren't available.
    */
@@ -58,6 +65,9 @@ class QuadcopterController {
   Onboard::QuadcopterPositionController _posCtrl;
   Onboard::QuadcopterAttitudeController _attCtr;
  private:
+
+  double _minVerticalProperAcceleration;  //related to the biggest angle that we allow to command [m/s**2]
+  double _maxProperAcc;  //maximum proper acceleration we may command, [m/s**2]
 };
 
 }

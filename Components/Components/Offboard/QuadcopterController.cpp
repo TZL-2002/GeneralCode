@@ -12,6 +12,22 @@ QuadcopterController::QuadcopterController() {
 
   _posCtrl.SetParameters(posControl_natFreq, posControl_damping);
   _attCtr.SetParameters(attControl_timeConst_xy, attControl_timeConst_z);
+
+  _minVerticalProperAcceleration = 0.5 * 9.81;  //we can fall at ~ 0.5*gravity
+  _maxProperAcc = 20;
+}
+
+void QuadcopterController::SetParameters(
+    const double posControl_natFreq, const double posControl_damping,
+    const double attControl_timeConst_xy, const double attControl_timeConst_z,
+    const double minVerticalProperAcceleration, const double maxProperAcc) {
+
+  _posCtrl.SetParameters(posControl_natFreq, posControl_damping);
+  _attCtr.SetParameters(attControl_timeConst_xy, attControl_timeConst_z);
+
+  _minVerticalProperAcceleration = minVerticalProperAcceleration;
+  _maxProperAcc = maxProperAcc;
+
 }
 
 void QuadcopterController::Run(Vec3d const curPos, Vec3d const curVel,
@@ -25,7 +41,18 @@ void QuadcopterController::Run(Vec3d const curPos, Vec3d const curVel,
                                                    Vec3f(desPos), Vec3f(desVel),
                                                    Vec3f(desAcc));
 
-  Vec3f const cmdProperAcc = cmdAcc + Vec3f(0, 0, 9.81f);
+  Vec3f cmdProperAcc = cmdAcc + Vec3f(0, 0, 9.81f);
+
+  //saturate thrust
+  if (cmdProperAcc.GetNorm2() > _maxProperAcc) {
+    cmdProperAcc *= _maxProperAcc / cmdProperAcc.GetNorm2();
+  }
+
+  //apply the max tilt angle:
+  if (cmdProperAcc.z < _minVerticalProperAcceleration) {
+    cmdProperAcc.z = _minVerticalProperAcceleration;
+  }
+
   //Compute total thrust, thrust direction:
   float const normCmdProperAcc = cmdProperAcc.GetNorm2();
   Vec3f const cmdThrustDir = cmdProperAcc / normCmdProperAcc;
