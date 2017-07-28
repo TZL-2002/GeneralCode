@@ -11,6 +11,7 @@
 #include "Common/Time/HardwareTimer.hpp"
 #include "Components/Offboard/MocapStateEstimator.hpp"
 #include "Components/Logic/QuadcopterPositionController.hpp"
+#include "Components/Offboard/SafetyNet.hpp"
 
 using namespace Offboard;
 using namespace std;
@@ -34,26 +35,27 @@ int main(int argc, char **argv) {
   }
 
   int vehicleId = atol(argv[1]);
-  if(vehicleId <=0 || vehicleId >255){
+  if (vehicleId <= 0 || vehicleId > 255) {
     printf("ERROR: invalid vehicle ID\n");
     return -1;
   }
 
   ros::NodeHandle n;
-  ros::Subscriber subMocap = n.subscribe("mocap_output", 1000,
+  ros::Subscriber subMocap = n.subscribe("mocap_output", 1,
                                          callback_estimator);
-  ros::Publisher pubEstimate = n
-      .advertise<muellerlab_rostools::estimator_output>("estimator", 1000);
-  ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
-      "radio_command", 1000);
+  ros::Publisher pubEstimate = n.advertise
+      < muellerlab_rostools::estimator_output > ("estimator", 1);
+  ros::Publisher pubCmd = n.advertise < muellerlab_rostools::radio_command
+      > ("radio_command", 1);
 
   double const systemLatencyTime = 30e-3;  // latency in measurements & commands[s]
 
   //Set everything up.
   HardwareTimer timer;
 
-  est.reset(new MocapStateEstimator(&timer, vehicleId));
+  est.reset(new MocapStateEstimator(&timer, vehicleId, systemLatencyTime));
   Onboard::QuadcopterPositionController ctrlPos;
+  SafetyNet safetyNet;
 
   const float timeConstYaw = 1.0f;
   const float posControl_natFreq = 1.0f;
@@ -63,7 +65,7 @@ int main(int argc, char **argv) {
   double const mainLoopFrequency = 50;  //Hz
 
   Vec3d desiredPosition(0.0, 0.0, 1.0);
-  double desYawAngleDeg = 0; //[deg]
+  double desYawAngleDeg = 0;  //[deg]
 
   cout << "Desired position setpoint = <" << desiredPosition.x << ","
        << desiredPosition.y << "," << desiredPosition.z << ">\n";
@@ -120,6 +122,8 @@ int main(int argc, char **argv) {
 
     MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
         systemLatencyTime);
+    safetyNet.UpdateWithEstimator(estState,
+                                  est->GetTimeSinceLastGoodMeasurement());
 
     estOutMsg.posx = estState.pos.x;
     estOutMsg.posy = estState.pos.y;
@@ -156,7 +160,7 @@ int main(int argc, char **argv) {
     Rotationf yawCorrection = Rotationd::FromEulerYPR(float(yaw), 0, 0);
     Vec3f cmdAccYawed = yawCorrection.Inverse() * cmdAcc;
 
-    double yawError = desYawAngleDeg*M_PI/180 - yaw;
+    double yawError = desYawAngleDeg * M_PI / 180 - yaw;
     if (yawError > M_PI) {
       yawError -= 2 * M_PI;
     } else if (yawError < -M_PI) {
@@ -177,13 +181,22 @@ int main(int argc, char **argv) {
                                                                cmdAccYawed,
                                                                desYawRate,
                                                                rawMsg);
-    for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
-      cmdMsg.raw[i] = rawMsg[i];
-    }
     cmdMsg.debugvals[0] = float(cmdAccYawed.x);
     cmdMsg.debugvals[1] = float(cmdAccYawed.y);
     cmdMsg.debugvals[2] = float(cmdAccYawed.z);
     cmdMsg.debugvals[3] = float(desYawRate);
+    cmdMsg.debugtype = RadioTypes::externalAccelerationCmd;
+
+    if (!safetyNet.GetIsSafe()) {
+      printf("Unsafe conditions! Net state = <%s>\n",
+             safetyNet.GetStatusString().c_str());
+      RadioTypes::RadioMessageDecoded::CreateKillOneCommand(vehicleId, 0,
+                                                            rawMsg);
+      cmdMsg.debugtype = RadioTypes::emergencyKillOne;
+    }
+    for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
+      cmdMsg.raw[i] = rawMsg[i];
+    }
     pubCmd.publish(cmdMsg);
 
     loop_rate.sleep();

@@ -11,15 +11,15 @@
 #include "ros/ros.h"
 #include "std_msgs/String.h"
 
+#include "Common/Math/Vec3.hpp"
 #include "Common/Time/Timer.hpp"
 #include "Common/Time/HardwareTimer.hpp"
-#include "Common/DataTypes/RadioTypes.hpp"
-#include "muellerlab_rostools/radio_command.h"
+#include "muellerlab_rostools/joystick_values.h"
 
 #define JOY_DEV "/dev/input/js0"
 
 using namespace std;
-double const mainLoopFrequency = 50;  //Hz
+double const mainLoopFrequency = 100;  //Hz
 float const JS_THRUST_SCALE = 1.5f * 9.81f;
 float const JS_LATERAL_ACC_SCALE = 1.5f * 9.81f;
 float const JS_YAW_RATE_SCALE = 3.0f;
@@ -97,33 +97,51 @@ void readJSThread(int joy_fd, js_event js, int num_of_axis,
 int main(int argc, char **argv) {
   ros::init(argc, argv, "joystick_controller");
 
-  if (argc < 2) {
-    printf("ERROR: Must specify the vehicle ID\n");
-    return -1;
-  }
-
-  int vehicleId = atol(argv[1]);
-  if (vehicleId <= 0 || vehicleId > 255) {
-    printf("ERROR: invalid vehicle ID\n");
-    return -1;
-  }
-
   ros::NodeHandle n;
-  ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
-      "radio_command", 1000);
+  ros::Publisher pubJs = n.advertise<muellerlab_rostools::joystick_values>(
+      "joystick_values", 1);
 
-  int joy_fd, num_of_axis = 0, num_of_buttons = 0, x;
+  int joy_fd, num_of_axis = 0, num_of_buttons = 0;
   char name_of_joystick[80];
   struct js_event js;
 
-  if ((joy_fd = open( JOY_DEV, O_RDONLY)) == -1) {
-    printf("Couldn't open joystick, exiting!\n");
-    return -1;
+  {
+    stringstream failedJoystickNames;
+    int numJsTried = 0;
+    string joystickDeviceBase("/dev/input/js");
+    bool jsOpenedOK = false;
+    for (int i = 0; i < 100; i++) {
+      stringstream jsDevice;
+      jsDevice << joystickDeviceBase << i;
+      if ((joy_fd = open(jsDevice.str().c_str(), O_RDONLY)) == -1) {
+        //can't open, so end.
+        break;
+      }
+      ioctl(joy_fd, JSIOCGNAME(80), &name_of_joystick);
+      if (0 == string(name_of_joystick).find("Microsoft X-Box")) {
+        jsOpenedOK = true;
+        break;
+      }
+      failedJoystickNames << "  - " << name_of_joystick << "\n";
+      numJsTried++;
+    }
+
+    if (!jsOpenedOK) {
+      cout << "Failed to open joystick!\n";
+      if (numJsTried) {
+        cout << "Tried:\n";
+        cout << failedJoystickNames.str();
+      } else {
+        cout << "No joysticks found.\n";
+      }
+      cout
+          << "Make sure the Xbox controller is plugged in.\n";
+      return -1;
+    }
   }
 
   ioctl(joy_fd, JSIOCGAXES, &num_of_axis);
   ioctl(joy_fd, JSIOCGBUTTONS, &num_of_buttons);
-  ioctl(joy_fd, JSIOCGNAME(80), &name_of_joystick);
 
   printf("Joystick detected: %s\n\t%d axis\n\t%d buttons\n\n", name_of_joystick,
          num_of_axis, num_of_buttons);
@@ -155,7 +173,7 @@ int main(int argc, char **argv) {
                          -roll * fabsf(roll) * JS_LATERAL_ACC_SCALE,
                          thrust * JS_THRUST_SCALE - 9.81f);
 
-    float desYawRate = - yaw * JS_YAW_RATE_SCALE;
+    float desYawRate = -yaw * JS_YAW_RATE_SCALE;
 
     if (tPrint.GetSeconds<double>() > printPeriod) {
       tPrint.Reset();
@@ -168,31 +186,17 @@ int main(int argc, char **argv) {
     }
 
     //Publish the commands:
-    muellerlab_rostools::radio_command cmdMsg;
-    cmdMsg.header.stamp = ros::Time::now();
-    cmdMsg.vehicleID = vehicleId;
-    uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
+    muellerlab_rostools::joystick_values jv;
+    jv.header.stamp = ros::Time::now();
+    jv.axes[0] = thrust;
+    jv.axes[1] = yaw;
+    jv.axes[2] = pitch;
+    jv.axes[3] = roll;
 
-    if (buttonStop) {
-      RadioTypes::RadioMessageDecoded::CreateKillOneCommand(vehicleId, 0,
-                                                            rawMsg);
-    } else {
+    jv.buttonStart = buttonStart;
+    jv.buttonRed = buttonStop;
+    pubJs.publish(jv);
 
-      RadioTypes::RadioMessageDecoded::CreateAccelerationCommand(vehicleId, 0,
-                                                                 desAcc,
-                                                                 desYawRate,
-                                                                 rawMsg);
-    }
-
-    for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
-      cmdMsg.raw[i] = rawMsg[i];
-    }
-    cmdMsg.debugvals[0] = float(thrust);
-    cmdMsg.debugvals[1] = float(yaw);
-    cmdMsg.debugvals[2] = float(pitch);
-    cmdMsg.debugvals[3] = float(roll);
-
-    pubCmd.publish(cmdMsg);
     loop_rate.sleep();
   }
 

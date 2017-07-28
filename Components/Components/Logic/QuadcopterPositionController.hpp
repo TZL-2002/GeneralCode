@@ -25,6 +25,15 @@ class QuadcopterPositionController {
     return (desPos - estPos) * _natFreq * _natFreq
         + (desVel - estVel) * 2 * _natFreq * _dampingRatio + desAcc;
   }
+
+  float GetNaturalFrequency() const {
+    return _natFreq;
+  }
+
+  float GetDamping() const {
+    return _dampingRatio;
+  }
+
   /*
    //Only velocity control
    inline Vec3f GetDesAccelerationVelCtrl(Vec3f estVel, Vec3f desVel = Vec3f(0,0,0), Vec3f desAcc = Vec3f(0,0,0)) const

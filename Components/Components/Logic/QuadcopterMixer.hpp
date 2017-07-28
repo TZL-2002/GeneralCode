@@ -19,7 +19,7 @@ class QuadcopterMixer {
     _motorID[1] = 1;
     _motorID[2] = 2;
     _motorID[3] = 3;
-    _maxThrust = 1000000.0f;//just a very large number
+    _maxThrust = 1000000.0f;  //just a very large number
   }
 
   void SetParameters(float armLength, float propellerThrustFromSpeedSqr,
@@ -49,7 +49,7 @@ class QuadcopterMixer {
     //outF is the output (similar to pass-bz-reference)
 
     //saturate the thrust, if needed
-    float desF = totF>_maxThrust?_maxThrust:totF;
+    float desF = totF > _maxThrust ? _maxThrust : totF;
 
     outF[_motorID[0]] = (-t.x / _d - t.y / _d - t.z / _kt + desF) / 4.0f;
     outF[_motorID[1]] = (-t.x / _d + t.y / _d + t.z / _kt + desF) / 4.0f;
@@ -71,7 +71,7 @@ class QuadcopterMixer {
   float _d;  //distance from COM to propeller centre, in each component (=armlength/sqrt(2))
   float _kt;  //prop torque constant, [N.m/N]
   float _kf;  //prop force constant, [N/(rad/s)**2]
-  float _maxThrust; // a saturation on the thrust we produce, to ensure we have something left for attitude control.
+  float _maxThrust;  // a saturation on the thrust we produce, to ensure we have something left for attitude control.
 
   /*Forces are assumed to be assigned as follows:
    *       x

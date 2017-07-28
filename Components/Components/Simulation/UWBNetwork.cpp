@@ -2,8 +2,8 @@
 #include <random>
 
 std::mt19937 rng;
-std::uniform_real_distribution<double_t> distUniform(0,1);
-std::normal_distribution<double> distNormal(0,1);
+std::uniform_real_distribution<double_t> distUniform(0, 1);
+std::normal_distribution<double> distNormal(0, 1);
 
 using namespace Simulation;
 
@@ -16,7 +16,7 @@ UWBNetwork::UWBNetwork(BaseTimer* const masterTimer, double communicationPeriod)
       _addNoiseStdDev(0),
       _outlierProbability(0),
       _outlierStdDev(0) {
-  rng.seed(0);//to be repeatible.
+  rng.seed(0);  //to be repeatible.
 }
 
 void UWBNetwork::Run() {
@@ -65,16 +65,16 @@ void UWBNetwork::Run() {
   if (haveRequester && haveResponder) {
 
     //Is this an outlier?
-    if(distUniform(rng) < _outlierProbability){
-      meas.range = distNormal(rng)*_outlierStdDev;
-    }
-    else{
-      double measNoise = distNormal(rng)*_addNoiseStdDev;
+    if (distUniform(rng) < _outlierProbability) {
+      meas.range = distNormal(rng) * _outlierStdDev;
+    } else {
+      double measNoise = distNormal(rng) * _addNoiseStdDev;
       meas.range = (reqTruePos - resTruePos).GetNorm2() + measNoise;
     }
 
     meas.haveNew = true;
     meas.responderId = _currentRangingResponder;
+    meas.failure = false;//todo: we want to fail with the same probability as in real life.
 
     for (auto radio = _radios.begin(); radio != _radios.end(); radio++) {
       //everyone "hears" the measurement

@@ -32,6 +32,7 @@ class Rotation {
   static inline Real tsqrt(Real in);
   static inline Real tasin(Real in);
   static inline Real tatan2(Real in1, Real in2);
+  static inline Real tacos(Real in);
 
   Real static constexpr half = Real(0.5);
   Real static constexpr MIN_ANGLE = Real(4.84813681e-6);  //less than one arc second.
@@ -127,7 +128,9 @@ class Rotation {
   }
 
   Real GetAngle(void) const {
-    return tatan2(Vec3<Real>(_v[1], _v[2], _v[3]).GetNorm2(), _v[0]) * Real(2.0);
+//    return tatan2(Vec3<Real>(_v[1], _v[2], _v[3]).GetNorm2(), _v[0]) * Real(2.0);
+    Real a = tacos(_v[0]) * Real(2.0);
+    return a;
   }
 
   Vec3<Real> ToRotationVector(void) const {
@@ -255,6 +258,10 @@ template<>
 inline float Rotation<float>::tatan2(float in1, float in2) {
   return atan2f(in1, in2);
 }
+template<>
+inline float Rotation<float>::tacos(float in) {
+  return acosf(in);
+}
 
 template<>
 inline double Rotation<double>::tsin(double in) {
@@ -275,6 +282,10 @@ inline double Rotation<double>::tasin(double in) {
 template<>
 inline double Rotation<double>::tatan2(double in1, double in2) {
   return atan2(in1, in2);
+}
+template<>
+inline double Rotation<double>::tacos(double in) {
+  return acos(in);
 }
 
 //Instances we care about

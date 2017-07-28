@@ -12,6 +12,7 @@
 
 #include "Components/Offboard/MocapStateEstimator.hpp"
 #include "Components/Offboard/QuadcopterController.hpp"
+#include "Components/Offboard/SafetyNet.hpp"
 
 #include <fstream>
 
@@ -34,32 +35,36 @@ string toCSV(const Vec3<Real> v) {
 int main(void) {
   ////////////////////////////////////////////
   //Basic timing:
-  const double dt = 1.0 / 250.0;  //run the simulation at this rate
+  const double dt = 1.0 / 500.0;  //run the simulation at this rate
 
   const double endTime = 10.0f;  //[s]
   ManualTimer simTimer;
 
   //Create the quadcopter:
-  double const mass = 0.038;  //[kg]
-  double const inertia_xx = 16e-6;  //[kg.m*2]
-  double const inertia_yy = inertia_xx;  //[kg.m*2]
-  double const inertia_zz = 29e-6;  //[kg.m*2]
-  double armLength = 46e-3;  //[m]
-  double motorMinSpeed = 0;  //rad/s
-  double motorMaxSpeed = 2700;  //rad/s
-  double propThrustFromSpeedSqr = (3.58e-8);  //N/(rad/s)**2
-  double propTorqueFromSpeedSqr = propThrustFromSpeedSqr * 0.005964552;
-  double motorTimeConst = 0.040;  //totally made up.
-  double motorInertia = 4.2e-8;
-
-  Vec3d centreOfMassError = Vec3d(0, 0, 0);
-
   uint8_t vehicleId = 1;  //For UWB network, commands, etc.
   Onboard::QuadcopterConstants::QuadcopterType quadcopterType =
       Onboard::QuadcopterConstants::QC_TYPE_CF_STANDARD;
 
+  Onboard::QuadcopterConstants vehConsts(quadcopterType);
+  //Create the quadcopter:
+  double const mass = vehConsts.mass;  //[kg]
+  double const inertia_xx = vehConsts.inertia_xx;  //[kg.m**2]
+  double const inertia_yy = inertia_xx;  //[kg.m**2]
+  double const inertia_zz = vehConsts.inertia_zz;  //[kg.m**2]
+  double armLength = vehConsts.armLength;  //[m]
+  double propThrustFromSpeedSqr = vehConsts.propellerThrustFromSpeedSqr;  //[N/(rad/s)**2]
+  double propTorqueFromSpeedSqr = vehConsts.propellerTorqueFromThrust
+      * vehConsts.propellerThrustFromSpeedSqr;
+
+  double motorTimeConst = 0.00;  //totally made up. [s]
+  double motorInertia = 0;  //Motor & Propeller. Set to zero for now. [kg.m**2]
+  double motorMinSpeed = 0;  //[rad/s]
+  double motorMaxSpeed = 2700;  //[rad/s]
+
+  Vec3d centreOfMassError = Vec3d(0, 0, 0);
+
   //Mocap system:
-  double const periodMocapSystem = 1.0 / 100.0;  //[s] time between mocap measurments
+  double const periodMocapSystem = 1.0 / 200.0;  //[s] time between mocap measurments
   double const periodOffboardMainLoop = 1.0 / 50.0;  //[s] time between offboard main loop runs
 
   double const timeDelayOffboardControlLoopTrue = 0.03;  //[s] TODO: we should measure this!
@@ -79,7 +84,7 @@ int main(void) {
                                  centreOfMassError, motorMinSpeed,
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
-                                 motorInertia, vehicleId, quadcopterType));
+                                 motorInertia, vehicleId, quadcopterType, dt));
 
   //Create other UWB objects:
   double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.
@@ -112,11 +117,14 @@ int main(void) {
   quad->AddUWBRadioTarget(r4->GetId(), r4->GetPosition());
 
   //Offboard estimation / control code:
-  shared_ptr < MocapStateEstimator > est;
-  est.reset(new MocapStateEstimator(&simTimer, vehicleId));
+  shared_ptr<MocapStateEstimator> est;
+  est.reset(
+      new MocapStateEstimator(&simTimer, vehicleId,
+                              timeDelayOffboardControlLoopEstimate));
   QuadcopterController ctrl;
   Onboard::QuadcopterPositionController ctrlPos;
 
+  SafetyNet safetyNet;
   const float timeConstYaw = 1.0f;
   const float posControl_natFreq = 1.0f;
   const float posControl_damping = 0.7f;
@@ -126,7 +134,7 @@ int main(void) {
 //  controllerType = CTRL_OFFBOARD_ACCELERATION;
 
   //create an initial error:
-  Vec3d const initErrPos = Vec3d(1, 0, 0);
+  Vec3d const initErrPos = Vec3d(2, 0, 0);
   Rotationd const initErrAtt = Rotationd::FromEulerYPR(20 * M_PI / 180.0,
                                                        0 * M_PI / 180.0, 0);
 
@@ -157,7 +165,7 @@ int main(void) {
 
     if (timerPrint.GetSeconds<double>() > 1) {
       timerPrint.AdjustTimeBySeconds(-1);
-      printf("Current sim time = %fs\n", t.GetSeconds<double>());
+      printf("Current sim time = %.1fs\n", t.GetSeconds<double>());
     }
 
     if (timerMocap.GetSeconds<double>() > periodMocapSystem) {
@@ -178,18 +186,34 @@ int main(void) {
         MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
             timeDelayOffboardControlLoopEstimate);
 
+        safetyNet.UpdateWithEstimator(estState,
+                                      est->GetTimeSinceLastGoodMeasurement());
+
         Vec3d cmdAngVel;
         double cmdThrust;
         ctrl.Run(estState.pos, estState.vel, estState.att, desiredPosition,
-                 Vec3d(0, 0, 0), Vec3d(0, 0, 0), cmdAngVel, cmdThrust);
+                 Vec3d(0, 0, 0), Vec3d(0, 0, 0), desYawAngleDeg * M_PI / 180.0,
+                 cmdAngVel, cmdThrust);
 
         RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
                                                             float(cmdThrust),
                                                             Vec3f(cmdAngVel),
                                                             rawMsg.raw);
+
+        est->SetPredictedValues(
+            cmdAngVel,
+            (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
+
+        //We disable this for now, since it triggers on the first run.
+//        if (!safetyNet.GetIsSafe()) {
+//          RadioTypes::RadioMessageDecoded::CreateKillOneCommand(vehicleId, 0,
+//                                                                rawMsg.raw);
+//        }
       } else if (controllerType == CTRL_OFFBOARD_ACCELERATION) {
         MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
             timeDelayOffboardControlLoopEstimate);
+        safetyNet.UpdateWithEstimator(estState,
+                                      est->GetTimeSinceLastGoodMeasurement());
 
         Vec3f const cmdAcc = ctrlPos.GetDesAcceleration(Vec3f(estState.pos),
                                                         Vec3f(estState.vel),
@@ -221,50 +245,65 @@ int main(void) {
                                                                desiredPosition,
                                                                rawMsg.raw);
       }
+
+      TelemetryPacket::data_packet_t dataPacketRaw1, dataPacketRaw2;
+      quad->GetTelemetryDataPackets(dataPacketRaw1, dataPacketRaw2);
+
+      TelemetryPacket::TelemetryPacket dataPacket;
+      TelemetryPacket::DecodeTelemetryPacket(dataPacketRaw1, dataPacket);
+      TelemetryPacket::DecodeTelemetryPacket(dataPacketRaw2, dataPacket);
+
       //add message to command radio queue
       cmdRadioChannel.AddMessage(rawMsg);
-    }
+
+      //Write the simulation state to a file:
+      logfile << t.GetSeconds<double>() << ",";
+      logfile << toCSV(quad->GetPosition());
+      logfile << toCSV(quad->GetVelocity());
+      logfile << toCSV(quad->GetAttitude().ToEulerYPR());
+      logfile << toCSV(quad->GetAngularVelocity());
+      logfile << quad->GetMotorForce(0) << ",";
+      logfile << quad->GetMotorForce(1) << ",";
+      logfile << quad->GetMotorForce(2) << ",";
+      logfile << quad->GetMotorForce(3) << ",";
+
+      //estimator state:
+      Vec3f pos;
+      Vec3f vel;
+      Rotationf att;
+      Vec3f angVel;
+      if (controllerType != CTRL_ONBOARD_UWB) {
+        MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
+            0);
+        pos = estState.pos;
+        vel = estState.vel;
+        att = estState.att;
+        angVel = estState.angVel;
+      } else {
+        pos = Vec3d(dataPacket.position);
+        vel = Vec3d(dataPacket.velocity);
+        att = Rotationd::FromVectorPartOfQuaternion(Vec3d(dataPacket.attitude));
+        angVel = Vec3d(dataPacket.gyro);
+      }
+      logfile << toCSV(pos);
+      logfile << toCSV(vel);
+      logfile << toCSV(att.ToEulerYPR());
+      logfile << toCSV(angVel);
+
+      //desired position:
+      logfile << toCSV(desiredPosition);
+
+      logfile << int(dataPacket.panicReason) << ",";
+
+      logfile << "\n";
+    }  //main loop
 
     //Check if we have a new message to transmit:
     if (cmdRadioChannel.HaveNewMessage()) {
       quad->SetCommandRadioMsg(cmdRadioChannel.GetMessage());
     }
 
-    //Write the simulation state to a file:
-    logfile << t.GetSeconds<double>() << ",";
-    logfile << toCSV(quad->GetPosition());
-    logfile << toCSV(quad->GetVelocity());
-    logfile << toCSV(quad->GetAttitude().ToEulerYPR());
-    logfile << toCSV(quad->GetAngularVelocity());
-    logfile << quad->GetMotorForce(0) << ",";
-    logfile << quad->GetMotorForce(1) << ",";
-    logfile << quad->GetMotorForce(2) << ",";
-    logfile << quad->GetMotorForce(3) << ",";
-
-    //estimator state:
-    Vec3f pos;
-    Vec3f vel;
-    Rotationf att;
-    Vec3f angVel;
-//    if (useMocapEstimator) {
-//      MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(0);
-//      pos = estState.pos;
-//      vel = estState.vel;
-//      att = estState.att;
-//      angVel = estState.angVel;
-//    } else {
-    quad->GetEstimate(pos, vel, att, angVel);
-//    }
-    logfile << toCSV(pos);
-    logfile << toCSV(vel);
-    logfile << toCSV(att.ToEulerYPR());
-    logfile << toCSV(angVel);
-
-    //desired position:
-    logfile << toCSV(desiredPosition);
-
-    logfile << "\n";
-  }
+  }  //sim loop
   printf("Done.\n");
   logfile.close();
 }

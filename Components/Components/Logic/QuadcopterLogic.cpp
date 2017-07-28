@@ -3,13 +3,19 @@
 
 using namespace Onboard;
 
-QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
+QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
+                                 float onboardLogicPeriod)
     : _timer(timer),
       _timerControlLoop(timer),
+      _cycleCounter(0),
+      _onboardPeriod(onboardLogicPeriod),
       _kf(timer),
       _timeSinceLastGoodBattery(timer),
       _timeSinceLastUwb(timer),
-      _timeSinceLastRadioMessage(timer) {
+      _timeSinceLastRadioMessage(timer),
+      _gyrolowpassfilter(),
+      _accellowpassfilter() {
+
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = 0;
     _desMotorForcesForTelemetry[i] = 0;
@@ -24,10 +30,11 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
 
   _imuRateGyro.isNew = false;
   _imuRateGyro.count = 0;
-  _imuRateGyro.meas = Vec3f(0, 0, 0);
+  _imuRateGyro.rawMeas = Vec3f(0, 0, 0);
+
   _imuAccelerometer.isNew = false;
   _imuAccelerometer.count = 0;
-  _imuAccelerometer.meas = Vec3f(0, 0, 0);
+  _imuAccelerometer.rawMeas = Vec3f(0, 0, 0);
 
   _radioMessage.isNew = false;
   _radioMessage.count = 0;
@@ -39,7 +46,6 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
 
   _numRangingTargets = 0;
   _nextRangingTargetIdx = 0;
-  _cycleCounter = 0;
 
   _desPos = Vec3f(0, 0, 0.5f);
 
@@ -57,18 +63,15 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer)
   _telPacketCounter = 0;
 
   ResetGyroCalibration();
+
 }
 
-void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type, uint8_t vehId) {
+void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
+                                 uint8_t vehId) {
   //control (tuning) parameters:
-  const float posControl_natFreq = 2.0f;
-  const float posControl_damping = 0.7f;
 
-  const float angVelControl_timeConst_xy = 0.04f;
-  const float attControl_timeConst_xy = 0.40f;
-
-  const float angVelControl_timeConst_z = 0.5f;
-  const float attControl_timeConst_z = 1.0f;
+  const float lowPassFilter_accel_cutoff = 100.0f;  //[rad/s] well below the control time constants.
+  const float lowPassFilter_gyro_cutoff = 200.0f;  //[rad/s] well below the control time constants.
 
   _myId = vehId;
 
@@ -77,8 +80,6 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type, uint8
   QuadcopterConstants consts(_quadType);
 
   _mass = consts.mass;
-  float angVelControl_inertia_xx = consts.inertia_xx;
-  float angVelControl_inertia_zz = consts.inertia_zz;
 
   float quadArmLength = consts.armLength;
   float propellerThrustFromSpeedSqr = consts.propellerThrustFromSpeedSqr;
@@ -93,11 +94,22 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type, uint8
   uint8_t motorID_ReRi = 3;
   uint8_t motorID_ReLe = 1;
 
-  _posCtrl.SetParameters(posControl_natFreq, posControl_damping);
-  _attCtr.SetParameters(attControl_timeConst_xy, attControl_timeConst_z);
-  _angVelCtrl.SetParameters(angVelControl_timeConst_xy,
-                            angVelControl_timeConst_z, angVelControl_inertia_xx,
-                            angVelControl_inertia_zz);
+  //note that the filters need a cutoff frequency
+  _accellowpassfilter.Initialise(_onboardPeriod, lowPassFilter_accel_cutoff,
+                                 _imuAccelerometer.rawMeas);
+  _gyrolowpassfilter.Initialise(_onboardPeriod, lowPassFilter_gyro_cutoff,
+                                _imuRateGyro.rawMeas);
+
+  _imuAccelerometer.filteredMeas = _accellowpassfilter.Apply(
+      _imuAccelerometer.rawMeas);
+  _imuRateGyro.filteredMeas = _gyrolowpassfilter.Apply(_imuRateGyro.rawMeas);
+
+  _posCtrl.SetParameters(consts.posControl_natFreq, consts.posControl_damping);
+  _attCtr.SetParameters(consts.attControl_timeConst_xy,
+                        consts.attControl_timeConst_z);
+  _angVelCtrl.SetParameters(consts.angVelControl_timeConst_xy,
+                            consts.angVelControl_timeConst_z, consts.inertia_xx,
+                            consts.inertia_zz);
   _mixer.SetParameters(quadArmLength, propellerThrustFromSpeedSqr,
                        propellerTorqueFromThrust, prop0SpinDir, motorID_FrRi,
                        motorID_ReRi, motorID_ReLe, motorID_FrLe,
@@ -111,8 +123,6 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type, uint8
   } else {
     _state = FS_KILLED;
   }
-
-  _cycleCounter = 0;
 
   _kf.Reset();
 }
@@ -136,11 +146,12 @@ void QuadcopterLogic::Run() {
   //////////////////////////////////////////////////////////
   //update the estimator
   if (_imuRateGyro.isNew && _imuAccelerometer.isNew) {
-    Vec3f const gyroCorr = _imuRateGyro.meas - _gyroCalibrationBias;
-    _kf.Predict(gyroCorr, _imuAccelerometer.meas);
+
+    _kf.Predict(_imuRateGyro.filteredMeas, _imuAccelerometer.filteredMeas);
 
     if (_gyroCalibrationEnabled) {
-      _gyroCalibrationAccumulated += _imuRateGyro.meas;
+      // use raw measurement for bias calculation
+      _gyroCalibrationAccumulated += _imuRateGyro.rawMeas;
       _gyroCalibrationNumSamples++;
     }
 
@@ -246,11 +257,6 @@ void QuadcopterLogic::Run() {
       unsafeReason = 3;
     }
 
-    if ((estAtt * Vec3f(0, 0, 1)).z < 0) {
-      //pointing downwards
-      unsafeReason = 3;
-    }
-
     if (_timeSinceLastRadioMessage.GetMicroSeconds()
         > NO_RADIO_CMD_PANIC_TIMEOUT_us) {
       //Lost the radio connection
@@ -310,6 +316,7 @@ void QuadcopterLogic::Run() {
 
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = 0;
+    _desMotorForcesForTelemetry[i] = 0;
   }
   return;
 }
@@ -324,6 +331,8 @@ void QuadcopterLogic::RunControllerFullyAutonomous() {
   for (int i = 0; i < 3; i++) {
     _desPos[i] = _radioMessage.msg.floats[i];
   }
+
+  //todo: Yaw angle
 
   //Run the controller
   Vec3f const desAcc = _posCtrl.GetDesAcceleration(estPos, estVel, _desPos);
@@ -397,6 +406,7 @@ void QuadcopterLogic::RunControllerExternalAcceleration() {
   if (desAcc.z < -9.81f / 2) {
     for (int i = 0; i < 4; i++) {
       _desMotorSpeeds[i] = 0;
+      _desMotorForcesForTelemetry[i] = 0;
     }
     return;
   }
@@ -435,7 +445,7 @@ void QuadcopterLogic::RunControllerExternalAcceleration() {
 
   //we need to construct a zero-yaw attitude estimate, since the controller is sending us commands in this frame
   float y, p, r;
-  estAtt.ToEulerYPR(y,p,r);
+  estAtt.ToEulerYPR(y, p, r);
   Rotationf estAttNoYaw = Rotationf::FromEulerYPR(0, p, r);
 
   Vec3f desAngVel = _attCtr.GetDesiredAngularVelocity(desAtt, estAttNoYaw);
@@ -495,27 +505,28 @@ int QuadcopterLogic::GetRangingTargetPosition(uint8_t const id, Vec3f &posOut) {
 void QuadcopterLogic::GetTelemetryDataPackets(
     TelemetryPacket::data_packet_t &dataPacket1,
     TelemetryPacket::data_packet_t &dataPacket2) {
+
   // Packet 1
   TelemetryPacket::TelemetryPacket telemetryPacket;  // telemetry packet
   telemetryPacket.type = TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT1;
   telemetryPacket.packetNumber = _telPacketCounter % 256;  //mod to fit in uint8
 
-  telemetryPacket.accel[0] = _imuAccelerometer.meas.x;
-  telemetryPacket.accel[1] = _imuAccelerometer.meas.y;
-  telemetryPacket.accel[2] = _imuAccelerometer.meas.z;
+  telemetryPacket.accel[0] = _imuAccelerometer.filteredMeas.x;
+  telemetryPacket.accel[1] = _imuAccelerometer.filteredMeas.y;
+  telemetryPacket.accel[2] = _imuAccelerometer.filteredMeas.z;
 
   //use the bias corrected value:
-  telemetryPacket.gyro[0] = _imuRateGyro.meas.x - _gyroCalibrationBias.x;
-  telemetryPacket.gyro[1] = _imuRateGyro.meas.y - _gyroCalibrationBias.y;
-  telemetryPacket.gyro[2] = _imuRateGyro.meas.z - _gyroCalibrationBias.z;
+  telemetryPacket.gyro[0] = _imuRateGyro.filteredMeas.x;
+  telemetryPacket.gyro[1] = _imuRateGyro.filteredMeas.y;
+  telemetryPacket.gyro[2] = _imuRateGyro.filteredMeas.z;
 
   for (int i = 0; i < 4; i++) {
     telemetryPacket.motorForces[i] = _desMotorForcesForTelemetry[i];
   }
 
-  for (int i = 0; i < 3; i++) {
-    telemetryPacket.debugVals[i] = _debug[i];
-  }
+  telemetryPacket.position[0] = _kf.GetPosition().x;
+  telemetryPacket.position[1] = _kf.GetPosition().y;
+  telemetryPacket.position[2] = _kf.GetPosition().z;
 
   telemetryPacket.battVoltage = _battMeas.voltage;
 
@@ -525,10 +536,6 @@ void QuadcopterLogic::GetTelemetryDataPackets(
   telemetryPacket.type = TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT2;
   telemetryPacket.packetNumber = _telPacketCounter % 256;  //mod for uint8
 
-  telemetryPacket.position[0] = _kf.GetPosition().x;
-  telemetryPacket.position[1] = _kf.GetPosition().y;
-  telemetryPacket.position[2] = _kf.GetPosition().z;
-
   telemetryPacket.velocity[0] = _kf.GetVelocity().x;
   telemetryPacket.velocity[1] = _kf.GetVelocity().y;
   telemetryPacket.velocity[2] = _kf.GetVelocity().z;
@@ -537,6 +544,10 @@ void QuadcopterLogic::GetTelemetryDataPackets(
   telemetryPacket.attitude[0] = att.x;
   telemetryPacket.attitude[1] = att.y;
   telemetryPacket.attitude[2] = att.z;
+
+  for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_DEBUG_FLOATS; i++) {
+    telemetryPacket.debugVals[i] = _debug[i];
+  }
 
   telemetryPacket.panicReason = _firstPanicReason;
 
@@ -581,18 +592,18 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
          double(_battMeas.voltage), double(_battMeas.current));
   printf("\tAccelerometer:\n");
   printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)m/s**2\n",
-         _imuAccelerometer.count, double(_imuAccelerometer.meas.x),
-         double(_imuAccelerometer.meas.y), double(_imuAccelerometer.meas.z));
+         _imuAccelerometer.count, double(_imuAccelerometer.filteredMeas.x),
+         double(_imuAccelerometer.filteredMeas.y),
+         double(_imuAccelerometer.filteredMeas.z));
   printf("\tRate gyro (raw):\n");
   printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)rad/s\n",
-         _imuRateGyro.count, double(_imuRateGyro.meas.x),
-         double(_imuRateGyro.meas.y), double(_imuRateGyro.meas.z));
+         _imuRateGyro.count, double(_imuRateGyro.rawMeas.x),
+         double(_imuRateGyro.rawMeas.y), double(_imuRateGyro.rawMeas.z));
   printf("\tRate gyro (corr):\n");
   printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)rad/s\n",
-         _imuRateGyro.count,
-         double(_imuRateGyro.meas.x - _gyroCalibrationBias.x),
-         double(_imuRateGyro.meas.y - _gyroCalibrationBias.y),
-         double(_imuRateGyro.meas.z - _gyroCalibrationBias.z));
+         _imuRateGyro.count, double(_imuRateGyro.filteredMeas.x),
+         double(_imuRateGyro.filteredMeas.y),
+         double(_imuRateGyro.filteredMeas.z));
   printf("\tUWB ranges:\n");
   printf("\t\tnum meas = %d, last id = %d, range = %.3fm\n",
          _uwbRangeMeas.count, _uwbRangeMeas.targetId,

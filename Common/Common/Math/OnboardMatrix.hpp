@@ -20,14 +20,14 @@ template<int M>
 using SquareMatrix = matrix::SquareMatrix<float, M>;
 
 template<int M, int N>
-Matrix<M,N> ZeroMatrix(){
+Matrix<M,N> ZeroMatrix() {
   Matrix<M, N> m;
   m.zero();
   return m;
 }
 
 template<int M>
-SquareMatrix<M> IdentityMatrix(){
+SquareMatrix<M> IdentityMatrix() {
   SquareMatrix<M> m;
   m.identity();
   return m;
@@ -40,12 +40,12 @@ template<int M>
 using SquareMatrix = Eigen::Matrix<float, M, M>;
 
 template<int M, int N>
-Matrix<M,N> ZeroMatrix(){
+Matrix<M, N> ZeroMatrix() {
   return Matrix<M, N>::Zero();
 }
 
 template<int M>
-SquareMatrix<M> IdentityMatrix(){
+SquareMatrix<M> IdentityMatrix() {
   return SquareMatrix<M>::Identity();
 }
 

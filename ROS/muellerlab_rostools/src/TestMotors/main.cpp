@@ -20,8 +20,8 @@ int main(int argc, char **argv) {
   ros::init(argc, argv, "estimator_test");
 
   ros::NodeHandle n;
-  ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
-      "radio_command", 1000);
+  ros::Publisher pubCmd = n.advertise < muellerlab_rostools::radio_command
+      > ("radio_command", 1);
 
   unsigned const vehicleId = 1;
 

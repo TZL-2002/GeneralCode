@@ -60,48 +60,53 @@ int main(int argc, char **argv) {
   }
 
   int vehicleId = atol(argv[1]);
-  if(vehicleId <=0 || vehicleId >255){
+  if (vehicleId <= 0 || vehicleId > 255) {
     printf("ERROR: invalid vehicle ID\n");
     return -1;
   }
 
   ros::NodeHandle n;
-  ros::Subscriber subRadioCmd = n.subscribe("radio_command", 1000,
+  ros::Subscriber subRadioCmd = n.subscribe("radio_command", 1,
                                             callbackRadioCmd);
-  ros::Publisher pubSimTruth =
-      n.advertise<muellerlab_rostools::simulator_truth>("simulator_truth",
-                                                        1000);
-  ros::Publisher pubMoCap = n.advertise<muellerlab_rostools::mocap_output>(
-      "mocap_output", 1000);
-  ros::Publisher pubTelemetry = n.advertise<muellerlab_rostools::telemetry>(
-      "telemetry", 1000);
+  ros::Publisher pubSimTruth = n.advertise
+      < muellerlab_rostools::simulator_truth > ("simulator_truth", 1);
+  ros::Publisher pubMoCap = n.advertise < muellerlab_rostools::mocap_output
+      > ("mocap_output", 1);
+  ros::Publisher pubTelemetry = n.advertise < muellerlab_rostools::telemetry
+      > ("telemetry", 1);
 
   ////////////////////////////////////////////////////////////////
   //Simulator setup
   ////////////////////////////////////////////////////////////////
   //Basic timing:
-  const double frequencySimulation = 250.0;  //run the simulation at this rate
-  const double frequencyMocapOutput = 100;  //[s] Ideally, 1/mocapOuptputFreq is a constant multiple of 1/frequencySimulation.
+  const double frequencySimulation = 500.0;  //run the simulation at this rate
+  const double frequencyMocapOutput = 200;  //[s] Ideally, 1/mocapOuptputFreq is a constant multiple of 1/frequencySimulation.
   const double frequencyTelemetry = 100;  //[s] Ideally, 1/mocapOuptputFreq is a constant multiple of 1/frequencySimulation.
 
   const double endTime = 10.0f;  //[s]
   HardwareTimer simTimer;
 
   //Create the quadcopter:
-  double const mass = 0.038;  //[kg]
-  double const inertia_xx = 2.94e-5;  //16e-6;  //[kg.m*2]
-  double const inertia_yy = inertia_xx;  //[kg.m*2]
-  double const inertia_zz = 5.88e-5;  //29e-6;  //[kg.m*2]
-  double armLength = 46e-3;  //[m]
-  double motorMinSpeed = 400;  //rad/s
-  double motorMaxSpeed = 2700;  //rad/s
-  double propThrustFromSpeedSqr = (3.58e-8);  //N/(rad/s)**2
-  double propTorqueFromSpeedSqr = propThrustFromSpeedSqr * 0.005964552;
-  double motorTimeConst = 0.004;  //totally made up.
-  double motorInertia = 4.2e-8;
-  Vec3d centreOfMassOffset(0, 0, 0);  //[m]
+  Onboard::QuadcopterConstants::QuadcopterType quadcopterType =
+      Onboard::QuadcopterConstants::QC_TYPE_CF_STANDARD;
 
-  Onboard::QuadcopterConstants::QuadcopterType quadcopterType = Onboard::QuadcopterConstants::QC_TYPE_CF_STANDARD;
+  Onboard::QuadcopterConstants vehConsts(quadcopterType);
+  //Create the quadcopter:
+  double const mass = vehConsts.mass;  //[kg]
+  double const inertia_xx = vehConsts.inertia_xx;  //[kg.m**2]
+  double const inertia_yy = inertia_xx;  //[kg.m**2]
+  double const inertia_zz = vehConsts.inertia_zz;  //[kg.m**2]
+  double armLength = vehConsts.armLength;  //[m]
+  double propThrustFromSpeedSqr = vehConsts.propellerThrustFromSpeedSqr;  //[N/(rad/s)**2]
+  double propTorqueFromSpeedSqr = vehConsts.propellerTorqueFromThrust
+      * vehConsts.propellerThrustFromSpeedSqr;
+
+  double motorTimeConst = 0.004;  //totally made up. [s]
+  double motorInertia = 0;  //Motor & Propeller. Set to zero for now. [kg.m**2]
+  double motorMinSpeed = 0;  //[rad/s]
+  double motorMaxSpeed = 2700;  //[rad/s]
+
+  Vec3d centreOfMassError = Vec3d(0, 0, 0);
 
   //noise in the UWB system:
   double uwbNoiseStdDev = 50e-3;  //[m]
@@ -114,10 +119,11 @@ int main(int argc, char **argv) {
   shared_ptr<Simulation::Quadcopter> quad;
   quad.reset(
       new Simulation::Quadcopter(&simTimer, mass, inertiaMatrix, armLength,
-                                 centreOfMassOffset, motorMinSpeed,
+                                 centreOfMassError, motorMinSpeed,
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
-                                 motorInertia, vehicleId, quadcopterType));
+                                 motorInertia, vehicleId, quadcopterType,
+                                 1.0 / frequencySimulation));
 
   //The communication transport delay:
   double const timeDelayOffboardControlLoop = 20e-3;  //[s] TODO: we should measure this!
@@ -188,7 +194,7 @@ int main(int argc, char **argv) {
 
     if (t.GetSeconds<double>() > timePrintNextInfo) {
       timePrintNextInfo += 1;
-      cout << "Current sim time = " << t.GetSeconds<double>() << "; pos = <"
+      cout << "Current sim time = " << int(t.GetSeconds<double>()+0.5) << "s; pos = <"
            << toCSV(quad->GetPosition()) << ">\n";
     }
 
@@ -269,21 +275,24 @@ int main(int argc, char **argv) {
       for (int i = 0; i < 3; i++) {
         telMsgOut.accelerometer[i] = dataPacket1.accel[i];
         telMsgOut.rateGyro[i] = dataPacket1.gyro[i];
+        telMsgOut.position[i] = dataPacket1.position[i];
       }
 
       for (int i = 0; i < 4; i++) {
         telMsgOut.motorForces[i] = dataPacket1.motorForces[i];
       }
       telMsgOut.batteryVoltage = dataPacket1.battVoltage;
-      for (int i = 0; i < 3; i++) {
-        telMsgOut.debugVals[i] = dataPacket1.debugVals[i];
+
+
+      for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_DEBUG_FLOATS;
+          i++) {
+        telMsgOut.debugVals[i] = dataPacket2.debugVals[i];
       }
 
       Vec3f attYPR = Rotationf::FromVectorPartOfQuaternion(
           Vec3f(dataPacket2.attitude[0], dataPacket2.attitude[1],
                 dataPacket2.attitude[2])).ToEulerYPR();
       for (int i = 0; i < 3; i++) {
-        telMsgOut.position[i] = dataPacket2.position[i];
         telMsgOut.velocity[i] = dataPacket2.velocity[i];
         telMsgOut.attitude[i] = dataPacket2.attitude[i];
         telMsgOut.attitudeYPR[i] = attYPR[i];

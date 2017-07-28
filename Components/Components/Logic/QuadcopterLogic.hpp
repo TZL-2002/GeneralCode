@@ -3,6 +3,8 @@
 #include "Common/Time/Timer.hpp"
 #include "Common/DataTypes/TelemetryPacket.hpp"
 #include "Common/DataTypes/RadioTypes.hpp"
+#include "Common/Math/LowPassFilterFirstOrder.hpp"
+#include "Common/Math/LowPassFilterSecondOrder.hpp"
 
 #include "Components/Logic/QuadcopterPositionController.hpp"
 #include "Components/Logic/QuadcopterAttitudeController.hpp"
@@ -15,7 +17,7 @@
 namespace Onboard {
 class QuadcopterLogic {
  public:
-  QuadcopterLogic(BaseTimer* const timer);
+  QuadcopterLogic(BaseTimer* const timer, float onboardLogicPeriod);
 
   void Initialise(QuadcopterConstants::QuadcopterType type, uint8_t vehId);
 
@@ -31,16 +33,20 @@ class QuadcopterLogic {
   void SetIMUMeasurementRateGyro(float x, float y, float z) {
     _imuRateGyro.isNew = true;
     _imuRateGyro.count++;
-    _imuRateGyro.meas = Vec3f(x, y, z);
+    _imuRateGyro.rawMeas = Vec3f(x, y, z);
+    _imuRateGyro.filteredMeas = _gyrolowpassfilter.Apply(
+        Vec3f(x, y, z) - _gyroCalibrationBias);
   }
 
   void SetIMUMeasurementAccelerometer(float x, float y, float z) {
     _imuAccelerometer.isNew = true;
     _imuAccelerometer.count++;
-    _imuAccelerometer.meas = Vec3f(x, y, z);
+    _imuAccelerometer.rawMeas = Vec3f(x, y, z);
+    _imuAccelerometer.filteredMeas = _accellowpassfilter.Apply(Vec3f(x, y, z));
   }
 
-  void SetUWBMeasurement(float const range, uint8_t const responderId, bool const failure) {
+  void SetUWBMeasurement(float const range, uint8_t const responderId,
+                         bool const failure) {
     //TODO, nicer logic here
     _timeSinceLastUwb.Reset();
     _uwbRangeMeas.isNew = true;
@@ -49,11 +55,11 @@ class QuadcopterLogic {
     _uwbRangeMeas.failure = failure;
   }
 
-  int GetCycleCounter(){
+  int GetCycleCounter() {
     return _cycleCounter;
   }
 
-  int GetMeasurementCounter(){
+  int GetMeasurementCounter() {
     return _uwbRangeMeas.count;
   }
 
@@ -153,7 +159,7 @@ class QuadcopterLogic {
     _testMotorsThrustFrac = thrustFrac;
   }
 
-  int GetLogicRunNumber(){
+  int GetLogicRunNumber() const {
     return _cycleCounter;
   }
 
@@ -183,6 +189,7 @@ class QuadcopterLogic {
   Timer _timerControlLoop;
 
   unsigned _cycleCounter;  //how many times has Run() been called?
+  const float _onboardPeriod;  //expected time between calls to Run() [s]
 
   QuadcopterConstants::QuadcopterType _quadType;
   //controllers
@@ -197,8 +204,8 @@ class QuadcopterLogic {
   //desired position:
   Vec3f _desPos;
 
-  float _desMotorSpeeds[4];//[rad/s]
-  float _desMotorForcesForTelemetry[4];//[N]
+  float _desMotorSpeeds[4];  //[rad/s]
+  float _desMotorForcesForTelemetry[4];  //[N]
   float _mass;  //[kg]
 
   struct {
@@ -212,7 +219,8 @@ class QuadcopterLogic {
   struct Vec3fMeas {
     bool isNew;
     unsigned count;
-    Vec3f meas;
+    Vec3f rawMeas;
+    Vec3f filteredMeas;
   };
 
   Vec3fMeas _imuRateGyro, _imuAccelerometer;  //imu measurements
@@ -252,13 +260,17 @@ class QuadcopterLogic {
   enum {
     NUM_DEBUG_VARS = 6,
   };
-  float _debug[NUM_DEBUG_VARS];//first three are sent over telemetry
+  float _debug[NUM_DEBUG_VARS];  //first three are sent over telemetry
 
   int _firstPanicReason;
 
   uint8_t _myId;  //each vehicle should have a unique identifier.
 
   uint32_t _telPacketCounter;
+
+  // low pass filter
+  LowPassFilterSecondOrder<float, Vec3f> _gyrolowpassfilter;
+  LowPassFilterSecondOrder<float, Vec3f> _accellowpassfilter;
 };
 
 }  // namespace Onboard

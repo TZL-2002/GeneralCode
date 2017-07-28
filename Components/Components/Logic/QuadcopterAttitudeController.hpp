@@ -18,17 +18,17 @@ class QuadcopterAttitudeController {
     _timeConst_z = timeConst_z;
   }
 
-  float GetTimeConst_xy() const{
+  float GetTimeConst_xy() const {
     return _timeConst_xy;
   }
 
-  float GetTimeConst_z() const{
+  float GetTimeConst_z() const {
     return _timeConst_z;
   }
 
   Vec3f GetDesiredAngularVelocity(const Rotationf desAttitude,
                                   const Rotationf estAttitude) const {
-    const Vec3f desRotVec = (desAttitude * estAttitude.Inverse())
+    const Vec3f desRotVec = (estAttitude.Inverse() * desAttitude)
         .ToRotationVector();
     Vec3f desAngVel;
     desAngVel.x = desRotVec.x / _timeConst_xy;

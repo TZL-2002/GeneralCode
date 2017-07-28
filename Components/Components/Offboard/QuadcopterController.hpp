@@ -19,14 +19,28 @@ class QuadcopterController {
  public:
   QuadcopterController();
 
+  void SetParameters(const double posControl_natFreq,
+                     const double posControl_damping,
+                     const double attControl_timeConst_xy,
+                     const double attControl_timeConst_z,
+                     const double minVerticalProperAcceleration,
+                     const double maxProperAcc);
+
   /**! Run full feedback controller.
    * Can set the desired velocity, attitude and angular velocity to zero if feedforwards aren't available.
    */
-  void Run(Vec3d const curPos, Vec3d const curVel,
-                               Rotationd const curAtt, Vec3d const desPos,
-                               Vec3d const desVel, Vec3d const desAcc,
-                               Vec3d &outCmdAngVel,
-                               double &outCmdThrust) const;
+  void Run(Vec3d const curPos, Vec3d const curVel, Rotationd const curAtt,
+           Vec3d const desPos, Vec3d const desVel, Vec3d const desAcc,
+           double const desiredYawAngle, Vec3d &outCmdAngVel,
+           double &outCmdThrust) const;
+
+  double GetPositionControlNaturalFrequency() const {
+    return double(_posCtrl.GetNaturalFrequency());
+  }
+
+  double GetPositionControlDamping() const {
+    return double(_posCtrl.GetDamping());
+  }
 
 //  /**! Run only velocity feedback
 //   * Can set the desired attitude and angular velocity to zero if feedforwards aren't available.
@@ -48,9 +62,12 @@ class QuadcopterController {
 //        desAtt, desAngVel, outCmdAngVel, outCmdThrust);
 //  }
 
- private:
   Onboard::QuadcopterPositionController _posCtrl;
   Onboard::QuadcopterAttitudeController _attCtr;
+ private:
+
+  double _minVerticalProperAcceleration;  //related to the biggest angle that we allow to command [m/s**2]
+  double _maxProperAcc;  //maximum proper acceleration we may command, [m/s**2]
 };
 
 }

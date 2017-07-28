@@ -48,7 +48,7 @@ class KalmanFilter6DOF {
     return _angVel;
   }
 
-  unsigned GetMeasurementRejectionCount() const{
+  unsigned GetMeasurementRejectionCount() const {
     return _numMeasRejected;
   }
 
@@ -68,9 +68,9 @@ class KalmanFilter6DOF {
     _angVel = in;
   }
 
-  void Predict(Vec3f const gyro, Vec3f const acc);//Kalman filter prediction step.
+  void Predict(Vec3f const gyro, Vec3f const acc);  //Kalman filter prediction step.
   void UpdateWithRangeMeasurement(Vec3f const targetPosition,
-                                  float const range);//Kalman measurement update, using range measurement from anchor at targetPosition.
+                                  float const range);  //Kalman measurement update, using range measurement from anchor at targetPosition.
 
   uint64_t GetTimeSinceLastGoodMeasurement_us() const {
     return _lastGoodMeasUpdate.GetMicroSeconds();
@@ -84,10 +84,10 @@ class KalmanFilter6DOF {
     return _UWBInitialized;
   }
 
-  void Reset();//Hard reset of all internal states
+  void Reset();  //Hard reset of all internal states
 
  private:
-  void MakeCovarianceSymmetric();//need to call every once in a while to ensure the covariance matrix remains symmetric.
+  void MakeCovarianceSymmetric();  //need to call every once in a while to ensure the covariance matrix remains symmetric.
 
   Timer _estimateTimer;  //when our estimate is valid.
   Timer _lastGoodMeasUpdate;
