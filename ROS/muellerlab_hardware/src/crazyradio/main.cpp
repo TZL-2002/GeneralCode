@@ -214,10 +214,10 @@ int main(int argc, char *argv[]) {
   }
 
   ros::NodeHandle n;
-  ros::Subscriber subRadioCmd = n.subscribe("radio_command", 1000,
+  ros::Subscriber subRadioCmd = n.subscribe("radio_command", 1,
                                             callbackRadioCmd);
   pubTelemetry = n.advertise < muellerlab_rostools::telemetry
-      > ("telemetry", 1000);
+      > ("telemetry", 1);
 
   ////////////////////////////////////////////////////////////////
   //USB setup

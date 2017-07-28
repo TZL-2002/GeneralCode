@@ -73,14 +73,14 @@ int main(int argc, char **argv) {
   }
 
   ros::NodeHandle n;
-  ros::Subscriber subMocap = n.subscribe("mocap_output", 1000,
+  ros::Subscriber subMocap = n.subscribe("mocap_output", 1,
                                          callback_estimator);
-  ros::Subscriber subJoystick = n.subscribe("joystick_values", 1000,
+  ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
                                             callback_joystick);
   ros::Publisher pubEstimate = n
-      .advertise<muellerlab_rostools::estimator_output>("estimator", 1000);
+      .advertise<muellerlab_rostools::estimator_output>("estimator", 1);
   ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
-      "radio_command", 1000);
+      "radio_command", 1);
 
   //Set everything up.
   HardwareTimer timer;

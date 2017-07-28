@@ -99,7 +99,7 @@ int main(int argc, char **argv) {
 
   ros::NodeHandle n;
   ros::Publisher pubJs = n.advertise<muellerlab_rostools::joystick_values>(
-      "joystick_values", 1000);
+      "joystick_values", 1);
 
   int joy_fd, num_of_axis = 0, num_of_buttons = 0;
   char name_of_joystick[80];
