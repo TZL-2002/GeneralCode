@@ -18,7 +18,7 @@ class SafetyNet {
     SafetyState() {
       vehicleNotSeen = true;
       unsafePosition = false;
-      unsafeState = false;
+      upsideDownAndLow = false;
       userUnsafe = false;
     }
 
@@ -31,7 +31,7 @@ class SafetyNet {
         return false;
       }
 
-      if (unsafeState) {
+      if (upsideDownAndLow) {
         return false;
       }
 
@@ -44,7 +44,7 @@ class SafetyNet {
 
     bool vehicleNotSeen;
     bool unsafePosition;
-    bool unsafeState;
+    bool upsideDownAndLow;
     bool userUnsafe;
 
   };
@@ -86,11 +86,11 @@ class SafetyNet {
       }
     }
 
-    _safetyState.unsafeState = false;
+    _safetyState.upsideDownAndLow = false;
     if (est.pos.z < _minNormalHeight) {
       if ((est.att * Vec3d(0, 0, 1)).z < 0) {
         //pointing downwards
-        _safetyState.unsafeState = true;
+        _safetyState.upsideDownAndLow = true;
       }
     }
   }
@@ -122,6 +122,9 @@ class SafetyNet {
     }
     if (_safetyState.userUnsafe) {
       ss << "(user triggered) ";
+    }
+    if (_safetyState.upsideDownAndLow) {
+      ss << "(upside down and low) ";
     }
     return ss.str();
   }

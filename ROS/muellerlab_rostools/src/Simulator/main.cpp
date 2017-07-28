@@ -66,14 +66,14 @@ int main(int argc, char **argv) {
   }
 
   ros::NodeHandle n;
-  ros::Subscriber subRadioCmd = n.subscribe("radio_command", 1000,
+  ros::Subscriber subRadioCmd = n.subscribe("radio_command", 1,
                                             callbackRadioCmd);
   ros::Publisher pubSimTruth = n.advertise
-      < muellerlab_rostools::simulator_truth > ("simulator_truth", 1000);
+      < muellerlab_rostools::simulator_truth > ("simulator_truth", 1);
   ros::Publisher pubMoCap = n.advertise < muellerlab_rostools::mocap_output
-      > ("mocap_output", 1000);
+      > ("mocap_output", 1);
   ros::Publisher pubTelemetry = n.advertise < muellerlab_rostools::telemetry
-      > ("telemetry", 1000);
+      > ("telemetry", 1);
 
   ////////////////////////////////////////////////////////////////
   //Simulator setup
