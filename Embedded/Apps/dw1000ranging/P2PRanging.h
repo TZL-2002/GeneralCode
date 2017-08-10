@@ -57,6 +57,10 @@ class P2PRanging {
 
   static void runLoop();
 
+  inline float CalibratedRange(uint32_t raw_range_um) {
+    return _rangingScale * (float(raw_range_um)*1e-6f) + _rangingBias;
+  }
+
  private:
   static void noteActivity() {
     _lastActivityTime_ms = DW1000Class::getCPUTimeMillis();
@@ -150,6 +154,9 @@ class P2PRanging {
 
   static bool _haveNewResult;
   static ranging_report_s _rangingRept;
+
+  static float _rangingBias;
+  static float _rangingScale;
 //  static uint8_t _resultTargetId;
 //  static float _resultRange;
 //  static float _resultTargetPos[3];
