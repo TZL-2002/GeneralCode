@@ -51,6 +51,11 @@ void callback_joystick(const muellerlab_rostools::joystick_values& msg) {
   jsButtonStop = msg.buttonRed > 0;
 }
 
+void rosThreadFn() {
+  // We run this function as a separate thread, allows us to continuously service any subscribers.
+  ros::spin();
+}
+
 int main(int argc, char **argv) {
   ros::init(argc, argv, "quad_mocap_rates_control");
 
@@ -73,8 +78,7 @@ int main(int argc, char **argv) {
   }
 
   ros::NodeHandle n;
-  ros::Subscriber subMocap = n.subscribe("mocap_output", 1,
-                                         callback_estimator);
+  ros::Subscriber subMocap = n.subscribe("mocap_output", 1, callback_estimator);
   ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
                                             callback_joystick);
   ros::Publisher pubEstimate = n
@@ -95,13 +99,14 @@ int main(int argc, char **argv) {
   cout << "Desired position setpoint = <" << desiredPosition.x << ","
        << desiredPosition.y << "," << desiredPosition.z << ">\n";
 
-  Timer t2(&timer);
   ros::Rate loop_rate(mainLoopFrequency);
 
   Timer emergencyTimer(&timer);
   double const EMERGENCY_BUTTON_PERIOD = 0.5;  //if you hold the land button down, it triggers an emergency.
 
   cout << "Starting main controller.\n";
+
+  thread rosThread(rosThreadFn);
 
   bool firstPanic = true;
 
@@ -112,8 +117,6 @@ int main(int argc, char **argv) {
   bool shouldQuit = false;
 
   while (ros::ok() && !shouldQuit) {
-    ros::spinOnce();
-
     //Publish estimator data:
     muellerlab_rostools::estimator_output estOutMsg;
     estOutMsg.header.stamp = ros::Time::now();
@@ -380,5 +383,6 @@ int main(int argc, char **argv) {
     loop_rate.sleep();
   }
 
+  rosThread.join();
   return 0;
 }
