@@ -52,6 +52,10 @@ class KalmanFilter6DOF {
     return _numMeasRejected;
   }
 
+  unsigned GetResetCount() const{
+    return _numResets;
+  }
+
   void SetPosition(Vec3f in) {
     _pos = in;
   }
@@ -112,6 +116,8 @@ class KalmanFilter6DOF {
 
   float _outlierDetectionStatisticalDist;  //Mahalanobis distance to reject measurements [1]
   unsigned _numMeasRejected;
+  unsigned _maxNumMeasRejectedSequentially, _numMeasRejectedSequentially;
+  unsigned _numResets;
 
 };
 

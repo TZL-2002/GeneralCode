@@ -630,7 +630,8 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   printf("\t\tangVel  = (%.3f, %.3f, %.3f)rad/s\n",
          double(_kf.GetAngularVelocity().x), double(_kf.GetAngularVelocity().y),
          double(_kf.GetAngularVelocity().z));
-  printf("\t\tnum rejected meas = %d\n", _kf.GetMeasurementRejectionCount());
+  printf("\t\tnum rejected meas = %d; num resets = %d\n",
+         _kf.GetMeasurementRejectionCount(), _kf.GetResetCount());
 
   printf("\tDesired motor speeds:\n");
   printf("\t\t[%.3f, %.3f, %.3f, %.3f]\n", double(_desMotorSpeeds[0]),
