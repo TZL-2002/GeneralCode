@@ -24,9 +24,13 @@ KalmanFilter6DOF::KalmanFilter6DOF(BaseTimer* const masterTimer)
 
   _outlierDetectionStatisticalDist = 3.0f;
   _numMeasRejected = 0;
+  _numMeasRejectedSequentially = 0;
+  _maxNumMeasRejectedSequentially = 5; // TODO: add a set function for this
+  _numResets = 0;
 }
 
 void KalmanFilter6DOF::Reset() {
+  _numResets++;
   _IMUInitialized = _UWBInitialized = false;
   _pos = Vec3f(0, 0, 0);
   _vel = Vec3f(0, 0, 0);
@@ -264,8 +268,14 @@ void KalmanFilter6DOF::UpdateWithRangeMeasurement(Vec3f const targetPosition,
       > _outlierDetectionStatisticalDist * _outlierDetectionStatisticalDist) {
     //Reject this as an outlier
     _numMeasRejected++;
+    _numMeasRejectedSequentially ++;
+    if(_numMeasRejectedSequentially >= _maxNumMeasRejectedSequentially){
+      //TODO: Is this the right action? Alternative is to force-accept the measurment. -- blame Saman.
+      Reset();
+    }
     return;
   }
+  _numMeasRejectedSequentially = 0;
 
   //state update:
   Matrix<NUM_STATES, 1> dx = L * (range - expectedRange);
