@@ -96,8 +96,10 @@ perf_counter_t pc_time_SRange_RInit(
 perf_counter_t pc_time_LoopResponder(
     perf_alloc(PC_ELAPSED, "dw1000_rangingLoopTimeResponder"));
 
-float const RANGING_BIAS = -0.20f;
-float const RANGING_SCALE = 1.05f;
+// found these (bias, scale) based on visually inspecting the plot of true vs. measurement of range to anchors.
+// TODO: can be changed later on with more accurate method.
+float const RANGING_BIAS = -0.20f;  // in [m]
+float const RANGING_SCALE = 1.05f;  // dimensionless
 
 P2PRanging::P2PRanging() {
   // message sent/received state
