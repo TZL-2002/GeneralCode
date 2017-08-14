@@ -1,6 +1,8 @@
 #include "P2PRanging.h"
 
 #include <systemlib/perf_counter.h>
+#include <drivers/drv_hrt.h>
+
 
 #include "DW1000.h"
 
@@ -687,7 +689,15 @@ void P2PRanging::printStatus() {
          int(_numMsgReceived), int(_numMsgSentInit), int(_numMsgSent));
   printf("\tTotal num IRQ rx = %d, tx = %d\n", int(_numIRQReceived),
          int(_numIRQSent));
+  static int lastNumRangingsCompletedReceived = 0;
+  static hrt_abstime lastTime = 0;
+  int numR = _numRangingsCompletedReceived-lastNumRangingsCompletedReceived;
+  float dt = (hrt_absolute_time() - lastTime)*1e-6f;
+  lastNumRangingsCompletedReceived = _numRangingsCompletedReceived;
+  lastTime = hrt_absolute_time();
+  printf("\tSuccessful ranging rate since last call = %6.3fHz, over %6.3fs\n", double(numR/dt), double(dt));
   printf("----DW1000 driver status----\n");
   DW1000.printStatus();
   printf("\n\n");
+
 }

@@ -35,6 +35,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <pthread.h>
+
+#include <nuttx/sched.h>
 
 #include <px4_config.h>
 #include <px4_tasks.h>
@@ -44,6 +47,10 @@
 
 #include <systemlib/systemlib.h>
 #include <systemlib/err.h>
+#include <systemlib/perf_counter.h>
+#include <systemlib/param/param.h>
+
+#include <drivers/drv_hrt.h>
 
 #include <uORB/uORB.h>
 #include <uORB/topics/ranging_report.h>
@@ -65,8 +72,17 @@ int orb_sub_rangingRequest = 0;
 int ranging_thread_main(int argc, char *argv[]);
 
 void usage();
+void OnTimerP2PR(void* p);
 
 int getParameters(int32_t &id, float &posx, float &posy, float &posz);
+
+void OnTimerP2PR(void* p) {
+  sem_t* _sem = (sem_t*) p;
+  int svalue;
+  sem_getvalue(_sem, &svalue);
+  if (svalue < 0)
+    sem_post(_sem);
+}
 
 static DW1000NS::P2PRanging p2pRanging;
 
@@ -261,9 +277,22 @@ int ranging_thread_main(int argc, char *argv[]) {
 
   thread_running = true;
 
+  static struct hrt_call ol_tick_call;
+  memset(&ol_tick_call, 0, sizeof(ol_tick_call));
+
+  sem_t _sem;
+  sem_init(&_sem, 0, 0);
+
+  unsigned const APP_FREQ  = 1000; //Hz
+  const hrt_abstime updatePeriod = 1000000 / APP_FREQ;
+  hrt_call_every(&ol_tick_call, updatePeriod, updatePeriod, &OnTimerP2PR, &_sem);
+
+
   bool updated;
   ranging_request_s rangingRequest;
   for (;;) {
+    sem_wait(&_sem);
+
     updated = false;
     orb_check(orb_sub_rangingRequest, &updated);
     if (updated) {
@@ -285,11 +314,14 @@ int ranging_thread_main(int argc, char *argv[]) {
       }
     }
 
-    usleep(100);
     if (thread_should_exit) {
       break;
     }
   }
   thread_running = false;
+  hrt_cancel(&ol_tick_call);
+  usleep(100);
+  sem_destroy(&_sem);
+
   return 0;
 }
