@@ -49,6 +49,9 @@ bool P2PRanging::_verbose;
 bool P2PRanging::_haveNewResult;
 ranging_report_s P2PRanging::_rangingRept;
 
+float P2PRanging::_rangingBias;
+float P2PRanging::_rangingScale;
+
 //uint8_t P2PRanging::_resultTargetId;
 //float P2PRanging::_resultRange;
 //float P2PRanging::_resultTargetPos[3];
@@ -130,8 +133,8 @@ P2PRanging::P2PRanging() {
 
   _newRangingRequestId = 0; //Zero is a magic ID: it means no one (i.e. don't start a new conversation)
 
-  _rangingBias = 0.0f;
-  _rangingScale = 1.0f;
+  _rangingBias = RANGING_BIAS;
+  _rangingScale = RANGING_SCALE;
 }
 
 int P2PRanging::Initialize(uint8_t deviceId, uint16_t networkId) {
@@ -543,9 +546,9 @@ void P2PRanging::runLoop() {
           printf("%d,", int(curRange_um / 1000));
         }
         // calibrate the range:
-        float calRange = CalibratedRange(curRange_um);
+        float calRange;
+        calRange = CalibratedRange(curRange_um);
         //Register the result:
-//        _rangingRept.range = curRange_um * 1e-6f;
         _rangingRept.range = calRange;
         _rangingRept.responderId = senderId;
         _rangingRept.failure = false;

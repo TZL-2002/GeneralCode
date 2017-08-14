@@ -57,7 +57,7 @@ class P2PRanging {
 
   static void runLoop();
 
-  inline float CalibratedRange(uint32_t raw_range_um) {
+  inline static float CalibratedRange(uint32_t raw_range_um) {
     return _rangingScale * (float(raw_range_um)*1e-6f) + _rangingBias;
   }
 
