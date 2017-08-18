@@ -73,9 +73,19 @@ int cfradio_open(cfradio *radio, libusb_context *ctx, cfradio_fetcher fetcher,
   // Also, it seems that we cannot set an ID to simply 0, so we add E7 to the second field.
   // This has to be mirrorred in the PC-side radio app
   uint64_t radioAddress = 0;
+  uint8_t channel = 0;
   if (vehId > 0 && vehId <= 255) {
     radioAddress = vehId;
     radioAddress += 256 * 0xE7;
+
+    // Space radios chanSpacing channels apart based on vehicle ID to prevent radio interference between crazyflies
+    // Code results in the following pattern: [convention: channel(vehId)]
+    // 5(1), 10(2), ..., 115(23), 120(24), 2(25), 7(26), ..., 117(48), 122(49), 4(50), 9(51), ...
+    // Note: Edit code in syslink_main.cpp to ensure compatibility if changes are desired
+    const unsigned int NUM_CHANNELS = 125;
+    unsigned int chanSpacing = 5; // Tested to work well
+    unsigned int chanOffset = 2*((vehId*chanSpacing)/NUM_CHANNELS); // Offset channels once the channel range has been filled
+    channel = (vehId*chanSpacing + chanOffset) % NUM_CHANNELS;
   } else {
     printf("Illegal vehicle ID!\n");
     return -1;
@@ -90,7 +100,7 @@ int cfradio_open(cfradio *radio, libusb_context *ctx, cfradio_fetcher fetcher,
    printf("\n");
    */
 
-  res |= set_radio_channel(radio->handle, 80);
+  res |= set_radio_channel(radio->handle, channel);
   res |= set_radio_address(radio->handle, radioAddress);
   res |= set_data_rate(radio->handle, 2);
   res |= set_cont_carrier(radio->handle, false);

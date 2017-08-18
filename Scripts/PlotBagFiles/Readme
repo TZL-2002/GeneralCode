@@ -12,3 +12,5 @@ You can now read this with a python script, and plot quantities of interest. Som
 * moCap: plot data from the mocap, and from the estimator
 
 The script `printKeys` can be run on a bag file to tell you what the data is which you can plot. 
+
+Note: You will need to install py3dmath to get this working. Install it from here: https://github.com/muellerlab/py3dmath
