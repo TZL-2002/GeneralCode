@@ -82,7 +82,7 @@ int cfradio_open(cfradio *radio, libusb_context *ctx, cfradio_fetcher fetcher,
     // Code results in the following pattern: [convention: channel(vehId)]
     // 5(1), 10(2), ..., 115(23), 120(24), 2(25), 7(26), ..., 117(48), 122(49), 4(50), 9(51), ...
     // Note: Edit code in syslink_main.cpp to ensure compatibility if changes are desired
-    const unsigned int NUM_CHANNELS = 125;
+    const unsigned int NUM_CHANNELS = 125; // Documentation: https://wiki.bitcraze.io/doc:crazyradio:usb:index#set_radio_channel
     unsigned int chanSpacing = 5; // Tested to work well
     unsigned int chanOffset = 2*((vehId*chanSpacing)/NUM_CHANNELS); // Offset channels once the channel range has been filled
     channel = (vehId*chanSpacing + chanOffset) % NUM_CHANNELS;
