@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <Eigen/Dense>
+#include <math.h>
 
 #include "Common/Time/ManualTimer.hpp"
 #include "Components/Simulation/Quadcopter.hpp"
@@ -190,9 +191,12 @@ int main(void) {
                                       est->GetTimeSinceLastGoodMeasurement());
 
         Vec3d cmdAngVel;
+        double r = 1.5;
+        desiredPosition = Vec3d(r*cos(t.GetSeconds<double>()), r*sin(t.GetSeconds<double>()), 1.5);
+        Vec3d desiredVelocity(-r*sin(t.GetSeconds<double>()), r*cos(t.GetSeconds<double>()), 0);
         double cmdThrust;
         ctrl.Run(estState.pos, estState.vel, estState.att, desiredPosition,
-                 Vec3d(0, 0, 0), Vec3d(0, 0, 0), desYawAngleDeg * M_PI / 180.0,
+                 desiredVelocity, Vec3d(0, 0, 0), desYawAngleDeg * M_PI / 180.0,
                  cmdAngVel, cmdThrust);
 
         RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,

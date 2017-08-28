@@ -1,5 +1,6 @@
 #include <iostream>
 #include <thread>
+#include <math.h>
 
 #include "ros/ros.h"
 
@@ -30,6 +31,7 @@ enum FlightStage {
   StageWaitForJoysticStart,
   StageTakeoff,
   StageFlight,
+  StageFlightPattern,
   StageLanding,
   StageComplete,
   StageEmergency,
@@ -93,7 +95,7 @@ int main(int argc, char **argv) {
   QuadcopterController ctrl;
   SafetyNet safetyNet;
 
-  Vec3d desiredPosition(0, 0, 2.0);
+  Vec3d desiredPosition(0, 0, 1.5);
   double desiredYawAngle = 0 * M_PI / 180.0;
 
   cout << "Desired position setpoint = <" << desiredPosition.x << ","
@@ -289,8 +291,55 @@ int main(int argc, char **argv) {
 
         if (jsButtonStop) {
           flightStage = StageLanding;
+        } else if (jsButtonStart) {
+          flightStage = StageFlightPattern;
         }
         break;
+
+      case StageFlightPattern:
+    	  if (stageChange) {
+    	            cout << "Entering flight pattern stage\n";
+		  }
+
+		  if (!safetyNet.GetIsSafe()) {
+			flightStage = StageEmergency;
+		  }
+
+		  {
+			Vec3d cmdAngVel;
+			double r = 0.75;
+			double timeSeconds = ros::Time::now().toSec();
+			desiredPosition = Vec3d(r*cos(2*timeSeconds), r*sin(timeSeconds), 1.5);
+			Vec3d desiredVelocity(-2*r*sin(timeSeconds), r*cos(timeSeconds), 0);
+			double cmdThrust;
+			ctrl.Run(estState.pos, estState.vel, estState.att, desiredPosition,
+					 desiredVelocity, Vec3d(0, 0, 0), desiredYawAngle, cmdAngVel,
+					 cmdThrust);
+
+			//Tell the estimator:
+			est->SetPredictedValues(
+				cmdAngVel,
+				(estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
+
+			//Publish the commands:
+			uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
+
+			RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
+																float(cmdThrust),
+																Vec3f(cmdAngVel),
+																rawMsg);
+			cmdMsg.debugvals[0] = float(cmdThrust);
+			cmdMsg.debugvals[1] = float(cmdAngVel.x);
+			cmdMsg.debugvals[2] = float(cmdAngVel.y);
+			cmdMsg.debugvals[3] = float(cmdAngVel.z);
+			cmdMsg.debugtype = RadioTypes::externalRatesCmd;
+
+		  }
+
+		  if (jsButtonStop) {
+			flightStage = StageLanding;
+		  }
+    	  break;
 
       case StageLanding:
         if (stageChange) {
