@@ -118,10 +118,6 @@ static void usage() {
   printf("\n");
   printf(
       "Set the motor/quad type by calling `quad setQuadType X`, with X an integer:\n");
-  printf("\t%d->QC_TYPE_INVALID\n", QC_TYPE_INVALID);
-  printf("\t%d->QC_TYPE_CF_STANDARD\n", QC_TYPE_CF_STANDARD);
-  printf("\t%d->QC_TYPE_CF_BIGMOTORSPROPS\n", QC_TYPE_CF_BIGMOTORSPROPS);
-  printf("\t%d->QC_TYPE_CF_FEEDTHROUGH\n", QC_TYPE_CF_FEEDTHROUGH);
   return;
 }
 
