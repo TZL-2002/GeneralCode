@@ -55,27 +55,22 @@ static HardwareTimer hwtimer;
 volatile float batt_v = 4.1;
 float const battFiltConst = 0.01;
 
-// Shorten names (for motor map constants)
-const int QC_TYPE_INVALID = Onboard::QuadcopterConstants::QC_TYPE_INVALID;
-const int QC_TYPE_CF_STANDARD = Onboard::QuadcopterConstants::QC_TYPE_CF_STANDARD;
-const int QC_TYPE_CF_BIGMOTORSPROPS = Onboard::QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS;
-const int QC_TYPE_CF_FEEDTHROUGH = Onboard::QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH;
-const int QC_TYPE_COUNT = Onboard::QuadcopterConstants::QC_TYPE_COUNT;
+using namespace Onboard;
 
-int currentQuadType = QC_TYPE_INVALID;
+int currentQuadType = QuadcopterConstants::QC_TYPE_INVALID;
 
-float mapConst_k_1_0[QC_TYPE_COUNT];
-float mapConst_k_1_1[QC_TYPE_COUNT];
-float mapConst_k_2_0[QC_TYPE_COUNT];
-float mapConst_k_2_1[QC_TYPE_COUNT];
-float mapConst_k_3_0[QC_TYPE_COUNT];
-float mapConst_k_3_1[QC_TYPE_COUNT];
+float mapConst_k_1_0[QuadcopterConstants::QC_TYPE_COUNT];
+float mapConst_k_1_1[QuadcopterConstants::QC_TYPE_COUNT];
+float mapConst_k_2_0[QuadcopterConstants::QC_TYPE_COUNT];
+float mapConst_k_2_1[QuadcopterConstants::QC_TYPE_COUNT];
+float mapConst_k_3_0[QuadcopterConstants::QC_TYPE_COUNT];
+float mapConst_k_3_1[QuadcopterConstants::QC_TYPE_COUNT];
 
 void initConstants();
 
 void initConstants() {
   //Populate the constants:
-  for (int i = 0; i < QC_TYPE_COUNT; i++) {
+  for (int i = 0; i < QuadcopterConstants::QC_TYPE_COUNT; i++) {
     mapConst_k_1_0[i] = 0.0f;
     mapConst_k_1_1[i] = 0.0f;
     mapConst_k_2_0[i] = 0.0f;
@@ -86,26 +81,26 @@ void initConstants() {
 
 //  param_get(param_find("QUADCOPTER_TYPE"), &quadType)
 
-  mapConst_k_1_0[QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
-  mapConst_k_1_1[QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
-  mapConst_k_2_0[QC_TYPE_CF_FEEDTHROUGH] = 1.0f;
-  mapConst_k_2_1[QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
-  mapConst_k_3_0[QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
-  mapConst_k_3_1[QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
+  mapConst_k_1_0[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
+  mapConst_k_1_1[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
+  mapConst_k_2_0[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 1.0f;
+  mapConst_k_2_1[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
+  mapConst_k_3_0[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
+  mapConst_k_3_1[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
 
-  mapConst_k_1_0[QC_TYPE_CF_STANDARD] = -86.19993685f;
-  mapConst_k_1_1[QC_TYPE_CF_STANDARD] = 22.87189816f;
-  mapConst_k_2_0[QC_TYPE_CF_STANDARD] = 0.30208677f;
-  mapConst_k_2_1[QC_TYPE_CF_STANDARD] = -0.07345602f;
-  mapConst_k_3_0[QC_TYPE_CF_STANDARD] = -1.59346434e-05f;
-  mapConst_k_3_1[QC_TYPE_CF_STANDARD] = 1.53209239e-05f;
+  mapConst_k_1_0[QuadcopterConstants::QC_TYPE_CF_STANDARD] = -86.19993685f;
+  mapConst_k_1_1[QuadcopterConstants::QC_TYPE_CF_STANDARD] = 22.87189816f;
+  mapConst_k_2_0[QuadcopterConstants::QC_TYPE_CF_STANDARD] = 0.30208677f;
+  mapConst_k_2_1[QuadcopterConstants::QC_TYPE_CF_STANDARD] = -0.07345602f;
+  mapConst_k_3_0[QuadcopterConstants::QC_TYPE_CF_STANDARD] = -1.59346434e-05f;
+  mapConst_k_3_1[QuadcopterConstants::QC_TYPE_CF_STANDARD] = 1.53209239e-05f;
 
-  mapConst_k_1_0[QC_TYPE_CF_BIGMOTORSPROPS] = -379.31113434f;
-  mapConst_k_1_1[QC_TYPE_CF_BIGMOTORSPROPS] = 84.84738207f;
-  mapConst_k_2_0[QC_TYPE_CF_BIGMOTORSPROPS] = 0.65309704f;
-  mapConst_k_2_1[QC_TYPE_CF_BIGMOTORSPROPS] = -0.13852527;
-  mapConst_k_3_0[QC_TYPE_CF_BIGMOTORSPROPS] = -1.34462353e-04f;
-  mapConst_k_3_1[QC_TYPE_CF_BIGMOTORSPROPS] = 3.57662798e-05f;
+  mapConst_k_1_0[QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS] = -379.31113434f;
+  mapConst_k_1_1[QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS] = 84.84738207f;
+  mapConst_k_2_0[QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS] = 0.65309704f;
+  mapConst_k_2_1[QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS] = -0.13852527;
+  mapConst_k_3_0[QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS] = -1.34462353e-04f;
+  mapConst_k_3_1[QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS] = 3.57662798e-05f;
 }
 
 static void usage() {
@@ -379,7 +374,7 @@ int cf_motors_main(int argc, char *argv[]) {
 
     if (0 != param_get(param_find("QUADCOPTER_TYPE"), &currentQuadType)) {
       printf("Failed to get param <QUADCOPTER_TYPE>\n");
-      currentQuadType = QC_TYPE_INVALID;
+      currentQuadType = QuadcopterConstants::QC_TYPE_INVALID;
     }
 
     usleep(100000);
