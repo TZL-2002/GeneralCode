@@ -13,8 +13,10 @@
 #include "Components/Logic/KalmanFilter6DOF.hpp"
 
 #include "Components/Logic/QuadcopterConstants.hpp"
+#include "Components/Logic/PanicReason.hpp"
 
 namespace Onboard {
+
 class QuadcopterLogic {
  public:
   QuadcopterLogic(BaseTimer* const timer, float onboardLogicPeriod);
@@ -162,6 +164,10 @@ class QuadcopterLogic {
 
   int GetLogicRunNumber() const {
     return _cycleCounter;
+  }
+
+  int GetFirstPanicReason() const {
+    return _firstPanicReason;
   }
 
  private:
