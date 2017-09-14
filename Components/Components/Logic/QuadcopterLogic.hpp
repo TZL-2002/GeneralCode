@@ -257,6 +257,8 @@ class QuadcopterLogic {
   bool _testMotorsOn;
   float _testMotorsThrustFrac;
 
+  float _lowBatteryThreshold; // the critical value below which the battery voltage shouldn't drop
+
   enum {
     NUM_DEBUG_VARS = 6,
   };

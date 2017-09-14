@@ -52,6 +52,8 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
   _testMotorsOn = false;
   _testMotorsThrustFrac = 0;
 
+  _lowBatteryThreshold = 0;
+
   for (int i = 0; i < NUM_DEBUG_VARS; i++) {
     _debug[i] = 0;
   }
@@ -80,6 +82,7 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   QuadcopterConstants consts(_quadType);
 
   _mass = consts.mass;
+  _lowBatteryThreshold = consts.lowBatteryThreshold;
 
   float quadArmLength = consts.armLength;
   float propellerThrustFromSpeedSqr = consts.propellerThrustFromSpeedSqr;
@@ -138,8 +141,7 @@ void QuadcopterLogic::Run() {
   //////////////////////////////////////////////////////////
   //use the battery measurement data, if relevant
   _battMeas.isNew = false;
-  float const LOW_BATT_THRESHOLD = 3.2f;  //[V] TODO: this should be a parameter
-  if (_battMeas.voltage > LOW_BATT_THRESHOLD) {
+  if (_battMeas.voltage > _lowBatteryThreshold) {
     _timeSinceLastGoodBattery.Reset();
   }
 
