@@ -52,11 +52,13 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
   _testMotorsOn = false;
   _testMotorsThrustFrac = 0;
 
+  _lowBatteryThreshold = 0;
+
   for (int i = 0; i < NUM_DEBUG_VARS; i++) {
     _debug[i] = 0;
   }
 
-  _firstPanicReason = 0;
+  _firstPanicReason = PANIC_NO_PANIC;
 
   _myId = 0;
 
@@ -80,6 +82,7 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   QuadcopterConstants consts(_quadType);
 
   _mass = consts.mass;
+  _lowBatteryThreshold = consts.lowBatteryThreshold;
 
   float quadArmLength = consts.armLength;
   float propellerThrustFromSpeedSqr = consts.propellerThrustFromSpeedSqr;
@@ -138,8 +141,7 @@ void QuadcopterLogic::Run() {
   //////////////////////////////////////////////////////////
   //use the battery measurement data, if relevant
   _battMeas.isNew = false;
-  float const LOW_BATT_THRESHOLD = 3.2f;  //[V] TODO: this should be a parameter
-  if (_battMeas.voltage > LOW_BATT_THRESHOLD) {
+  if (_battMeas.voltage > _lowBatteryThreshold) {
     _timeSinceLastGoodBattery.Reset();
   }
 
@@ -242,31 +244,31 @@ void QuadcopterLogic::Run() {
   int unsafeReason = 0;
   if (motorsAreRunning) {
     if (estPos.z < -2.0f) {
-      unsafeReason = 1;
+      unsafeReason = PANIC_ONBOARD_ESTIMATE_CRAZY;
     }
 
     const unsigned NO_UWB_PANIC_TIMEOUT_us = 1500 * 1000;
     const unsigned NO_RADIO_CMD_PANIC_TIMEOUT_us = 1500 * 1000;
     if ((_timeSinceLastUwb.GetMicroSeconds() > NO_UWB_PANIC_TIMEOUT_us)
         && (FS_FULLY_AUTONOMOUS == _state)) {
-      unsafeReason = 2;
+      unsafeReason = PANIC_UWB_TIMEOUT;
     }
 
     if ((estAtt * Vec3f(0, 0, 1)).z < 0) {
       //pointing downwards
-      unsafeReason = 3;
+      unsafeReason = PANIC_UPSIDE_DOWN;
     }
 
     if (_timeSinceLastRadioMessage.GetMicroSeconds()
         > NO_RADIO_CMD_PANIC_TIMEOUT_us) {
       //Lost the radio connection
-      unsafeReason = 4;
+      unsafeReason = PANIC_RADIO_CMD_TIMEOUT;
     }
 
     unsigned const LOW_BATT_TIMEOUT = 200 * 1000;
     if (_timeSinceLastGoodBattery.GetMicroSeconds() > LOW_BATT_TIMEOUT) {
       //Battery too low
-      unsafeReason = 5;
+      unsafeReason = PANIC_LOW_BATTERY;
     }
   }
   //TODO: More state safety checks
@@ -655,7 +657,8 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   }
   printf("]\n");
 
-  printf("\tpanic reason = %d\n", _firstPanicReason);
+  printf("\tpanic reason = %d: %s \n", _firstPanicReason,
+         GetPanicReasonString(PanicReason(_firstPanicReason)));
 
   printf("\n\n\n");
 }
