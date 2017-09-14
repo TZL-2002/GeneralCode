@@ -35,14 +35,15 @@ class QuadcopterLogic {
     _imuRateGyro.count++;
     _imuRateGyro.rawMeas = Vec3f(x, y, z);
     _imuRateGyro.filteredMeas = _gyrolowpassfilter.Apply(
-        Vec3f(x, y, z) - _gyroCalibrationBias);
+        _imuRateGyro.rawMeas - _gyroCalibrationBias);
   }
 
   void SetIMUMeasurementAccelerometer(float x, float y, float z) {
     _imuAccelerometer.isNew = true;
     _imuAccelerometer.count++;
     _imuAccelerometer.rawMeas = Vec3f(x, y, z);
-    _imuAccelerometer.filteredMeas = _accellowpassfilter.Apply(Vec3f(x, y, z));
+    _imuAccelerometer.filteredMeas = _accellowpassfilter.Apply(
+        _imuAccelerometer.rawMeas);
   }
 
   void SetUWBMeasurement(float const range, uint8_t const responderId,
@@ -257,7 +258,7 @@ class QuadcopterLogic {
   bool _testMotorsOn;
   float _testMotorsThrustFrac;
 
-  float _lowBatteryThreshold; // the critical value below which the battery voltage shouldn't drop
+  float _lowBatteryThreshold;  // the critical value below which the battery voltage shouldn't drop
 
   enum {
     NUM_DEBUG_VARS = 6,
