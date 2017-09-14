@@ -86,6 +86,10 @@ class QuadcopterLogic {
     _gyroCalibrationEnabled = flag;
   }
 
+  bool GetGyroCalibration() const {
+    return _gyroCalibrationEnabled;
+  }
+
   void SetGoAutonomous() {
     if (_state == FS_IDLE) {
       _state = FS_FULLY_AUTONOMOUS;
@@ -109,6 +113,10 @@ class QuadcopterLogic {
     FS_EXTERNAL_ACCELERATION_CONTROL,
     FS_EXTERNAL_RATES_CONTROL,
   };
+
+  FlightState GetFlightState(void) const {
+    return _state;
+  }
 
   void GetEstimate(Vec3f &pos, Vec3f &vel, Rotationf &att,
                    Vec3f &angVel) const {

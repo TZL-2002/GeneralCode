@@ -30,6 +30,12 @@
 #include <uORB/topics/radio_send.h>
 #include <uORB/topics/radio_send_ready.h>
 
+#include <drivers/drv_led.h> // to turn on red LED for flight...
+__BEGIN_DECLS
+extern void led_on(int led);
+extern void led_off(int led);
+__END_DECLS
+
 #include "Common/Time/HardwareTimer.hpp"
 #include "Components/Logic/QuadcopterLogic.hpp"
 #include "Common/DataTypes/TelemetryPacket.hpp"
@@ -223,15 +229,15 @@ int logicThread(int argc, char *argv[]) {
     syslink_ready = rsReady.is_ready;
   }
 
-  const unsigned GYRO_CALIB_TIME_us = 1 * 1000 * 1000;  //[us]
-  Timer gyroCalibTimer(&hwtimer);
+  const unsigned GYRO_CALIB_TIME = 2;  //[s]
 
+  unsigned loopCounter = 0;  // for LEDs
   thread_running = true;
   while (thread_running) {
     sem_wait(&_sem);
     perf_begin(perf_timer_obLogic);
 
-    //TODO: set inputs
+    loopCounter++;
 
     updated = false;
     orb_check(orb_sub_battery, &updated);
@@ -295,7 +301,7 @@ int logicThread(int argc, char *argv[]) {
     }
 
     logic.SetGyroCalibration(
-        gyroCalibTimer.GetMicroSeconds() < GYRO_CALIB_TIME_us);
+        loopCounter < (GYRO_CALIB_TIME * ONBOARD_FREQUENCY));
 
     logic.Run();
 
@@ -353,6 +359,51 @@ int logicThread(int argc, char *argv[]) {
       continue;
     }
 
+    //Run the LEDs:
+    if (logic.GetGyroCalibration()) {
+      //Turn on LED when we're calibrating
+      led_on(LED_RED);
+    } else {
+      //tell the user about panics (as appropriate):
+      switch (logic.GetFlightState()) {
+        case Onboard::QuadcopterLogic::FS_KILLED:
+          if ((loopCounter / 10) % 10 < 8) {
+            led_on(LED_RED);
+          } else {
+            led_off(LED_RED);
+          }
+          break;
+
+        case Onboard::QuadcopterLogic::FS_PANIC: {
+          //blink out the panic code
+          int const BLINK_FREQ = 2;  //[Hz]
+          int const PAUSE = 2;  //periods, not sec
+          int blinkPeriod = int(logic.GetFirstPanicReason()) + PAUSE;
+          int curCycle = ((BLINK_FREQ * loopCounter) / ONBOARD_FREQUENCY)
+              % blinkPeriod;  //in {0,1,2,3...blinkPeriod-1)
+          if (curCycle < int(logic.GetFirstPanicReason())) {
+            if ((BLINK_FREQ * loopCounter) % ONBOARD_FREQUENCY
+                < (ONBOARD_FREQUENCY / 2)) {
+              led_on(LED_RED);
+            } else {
+              led_off(LED_RED);
+            }
+          } else {
+            led_off(LED_RED);
+          }
+        }
+          break;
+        default:
+          led_off(LED_RED);
+          break;
+      }
+//      if ()
+//        if (logic.GetFirstPanicReason() != Onboard::PANIC_NO_PANIC) {
+//          we've panicked! Now we need to blink this out to the user.
+//
+//        }
+    }
+
     perf_end(perf_timer_obLogic);
   }
 
@@ -401,8 +452,8 @@ int quad_main(int argc, char *argv[]) {
                      vehId);
 
     daemon_task = px4_task_spawn_cmd("logic_quad", SCHED_DEFAULT,
-                                     SCHED_PRIORITY_DEFAULT, 4096, logicThread,
-                                     (char * const *) NULL);
+    SCHED_PRIORITY_DEFAULT,
+                                     4096, logicThread, (char * const *) NULL);
 
     printf("Started\n");
     return 0;
