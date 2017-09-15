@@ -366,12 +366,17 @@ int logicThread(int argc, char *argv[]) {
     } else {
       //tell the user about panics (as appropriate):
       switch (logic.GetFlightState()) {
-        case Onboard::QuadcopterLogic::FS_KILLED:
-          if ((loopCounter / 10) % 10 < 8) {
+        case Onboard::QuadcopterLogic::FS_KILLED: {
+          int const KILLED_BLINK_FREQ = 10;  //Hz
+          float const KILLED_BLINK_DUTY_CYCLE = 0.8f;  //between 0 and 1
+
+          if ((KILLED_BLINK_FREQ * loopCounter) % ONBOARD_FREQUENCY
+              < int(KILLED_BLINK_DUTY_CYCLE * ONBOARD_FREQUENCY)) {
             led_on(LED_RED);
           } else {
             led_off(LED_RED);
           }
+        }
           break;
 
         case Onboard::QuadcopterLogic::FS_PANIC: {
@@ -380,7 +385,7 @@ int logicThread(int argc, char *argv[]) {
           int const PAUSE = 2;  //periods, not sec
           int blinkPeriod = int(logic.GetFirstPanicReason()) + PAUSE;
           int curCycle = ((BLINK_FREQ * loopCounter) / ONBOARD_FREQUENCY)
-              % blinkPeriod;  //in {0,1,2,3...blinkPeriod-1)
+              % blinkPeriod;  //in (0,1,2,3...blinkPeriod-1)
           if (curCycle < int(logic.GetFirstPanicReason())) {
             if ((BLINK_FREQ * loopCounter) % ONBOARD_FREQUENCY
                 < (ONBOARD_FREQUENCY / 2)) {
@@ -397,11 +402,6 @@ int logicThread(int argc, char *argv[]) {
           led_off(LED_RED);
           break;
       }
-//      if ()
-//        if (logic.GetFirstPanicReason() != Onboard::PANIC_NO_PANIC) {
-//          we've panicked! Now we need to blink this out to the user.
-//
-//        }
     }
 
     perf_end(perf_timer_obLogic);
