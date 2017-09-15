@@ -9,6 +9,8 @@ enum PanicReason {
   PANIC_UPSIDE_DOWN = 3,
   PANIC_RADIO_CMD_TIMEOUT = 4,
   PANIC_LOW_BATTERY = 5,
+  PANIC_KILLED_INTERNALLY = 6,
+  PANIC_KILLED_EXTERNALLY = 7,
 };
 
 static inline char const* GetPanicReasonString(PanicReason p) {
@@ -25,6 +27,10 @@ static inline char const* GetPanicReasonString(PanicReason p) {
       return "RADIO_CMD_TIMEOUT";
     case PANIC_LOW_BATTERY:
       return "LOW_BATTERY";
+    case PANIC_KILLED_INTERNALLY:
+      return "KILLED_INTERNALLY";
+    case PANIC_KILLED_EXTERNALLY:
+      return "KILLED_EXTERNALLY";
     default:
       return "UNKNOWN_PANIC!";
   }

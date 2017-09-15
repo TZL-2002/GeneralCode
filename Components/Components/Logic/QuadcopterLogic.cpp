@@ -125,6 +125,7 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
     _state = FS_IDLE;
   } else {
     _state = FS_KILLED;
+    _firstPanicReason = PANIC_KILLED_INTERNALLY;
   }
 
   _kf.Reset();
@@ -199,6 +200,9 @@ void QuadcopterLogic::Run() {
     if (_radioMessage.msg.type == RadioTypes::emergencyKillAll) {
       //always obey this command
       _state = FS_KILLED;
+      if(!_firstPanicReason){
+        _firstPanicReason = PANIC_KILLED_EXTERNALLY;
+      }
     } else if (_radioMessage.msg.targetId == _myId) {
       //message is for us
       if ((_state != FS_PANIC) && (_state != FS_KILLED)) {
