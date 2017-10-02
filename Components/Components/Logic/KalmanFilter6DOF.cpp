@@ -8,7 +8,7 @@ float const TIME_CONST_ATT_CORR = 4.0f;  //[s]
 
 KalmanFilter6DOF::KalmanFilter6DOF(BaseTimer* const masterTimer)
     : _estimateTimer(masterTimer),
-      _lastGoodMeasUpdate(masterTimer),
+      _timerLastGoodMeasUpdate(masterTimer),
       _IMUInitialized(false),
       _UWBInitialized(false) {
 
@@ -61,7 +61,7 @@ void KalmanFilter6DOF::Reset() {
 
   //estimate is valid *now*:
   _estimateTimer.Reset();
-  _lastGoodMeasUpdate.Reset();
+  _timerLastGoodMeasUpdate.Reset();
 
   _lastMeasUpdateAttCorrection = Vec3f(0, 0, 0);
 }
@@ -290,7 +290,7 @@ void KalmanFilter6DOF::UpdateWithRangeMeasurement(Vec3f const targetPosition,
 
   MakeCovarianceSymmetric();
 
-  _lastGoodMeasUpdate.Reset();
+  _timerLastGoodMeasUpdate.Reset();
 }
 
 void KalmanFilter6DOF::MakeCovarianceSymmetric() {

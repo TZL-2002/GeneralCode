@@ -77,7 +77,7 @@ class KalmanFilter6DOF {
                                   float const range);  //Kalman measurement update, using range measurement from anchor at targetPosition.
 
   uint64_t GetTimeSinceLastGoodMeasurement_us() const {
-    return _lastGoodMeasUpdate.GetMicroSeconds();
+    return _timerLastGoodMeasUpdate.GetMicroSeconds();
   }
 
   bool GetIsIMUInitialized() const {
@@ -94,7 +94,7 @@ class KalmanFilter6DOF {
   void MakeCovarianceSymmetric();  //need to call every once in a while to ensure the covariance matrix remains symmetric.
 
   Timer _estimateTimer;  //when our estimate is valid.
-  Timer _lastGoodMeasUpdate;
+  Timer _timerLastGoodMeasUpdate;
 
   bool _IMUInitialized, _UWBInitialized;
 
