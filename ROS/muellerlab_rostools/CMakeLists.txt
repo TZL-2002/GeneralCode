@@ -167,6 +167,10 @@ add_executable(quad_joystick_acceleration_control src/JoystickAccelerationContro
 target_link_libraries(quad_joystick_acceleration_control ${catkin_LIBRARIES})
 add_dependencies(quad_joystick_acceleration_control ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
+add_executable(vehicle_monitor src/VehicleMonitor/main.cpp)
+target_link_libraries(vehicle_monitor ${catkin_LIBRARIES})
+add_dependencies(vehicle_monitor ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
 ## Rename C++ executable without prefix
 ## The above recommended prefix causes long target names, the following renames the
 ## target back to the shorter version for ease of user use

@@ -55,12 +55,12 @@ int main(int argc, char **argv) {
     return -1;
   }
 
-  ros::AsyncSpinner spinner(0);
 
   HardwareTimer timer;
 
   double const mainLoopFrequency = 50;  //Hz
 
+  ros::AsyncSpinner spinner(0);
   spinner.start();
   printf("Waiting for joystick messages:");
   while (!haveReceivedJoystick) {
