@@ -82,6 +82,13 @@ int main(int argc, char **argv) {
   unsigned loopCtr = 0;
   while (ros::ok()) {
     loopCtr++;
+
+    //make sure it's a blank line:
+    printf("\r");
+    for(int i=0;i<80;i++){
+      printf(" ");
+    }
+    printf("\r");
     if(loopCtr%2){
       printf("-");
     }
@@ -99,12 +106,8 @@ int main(int argc, char **argv) {
       if(lastTelPanicReason){
         printf(" -- %s", Onboard::GetPanicReasonString(Onboard::PanicReason(lastTelPanicReason)));
       }
-      else{
-        printf("            ");
-      }
     }
     printTimer.Reset();
-    printf("\r");
     fflush(stdout);
 
     numMocap =0;
