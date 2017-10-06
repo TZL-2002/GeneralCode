@@ -1,6 +1,8 @@
 #include "P2PRanging.h"
 
 #include <systemlib/perf_counter.h>
+#include <drivers/drv_hrt.h>
+
 
 #include "DW1000.h"
 
@@ -47,6 +49,9 @@ bool P2PRanging::_verbose;
 bool P2PRanging::_haveNewResult;
 ranging_report_s P2PRanging::_rangingRept;
 
+float P2PRanging::_rangingBias;
+float P2PRanging::_rangingScale;
+
 //uint8_t P2PRanging::_resultTargetId;
 //float P2PRanging::_resultRange;
 //float P2PRanging::_resultTargetPos[3];
@@ -91,6 +96,11 @@ perf_counter_t pc_time_SRange_RInit(
 perf_counter_t pc_time_LoopResponder(
     perf_alloc(PC_ELAPSED, "dw1000_rangingLoopTimeResponder"));
 
+// found these (bias, scale) based on visually inspecting the plot of true vs. measurement of range to anchors.
+// TODO: can be changed later on with more accurate method.
+float const RANGING_BIAS = -0.20f;  // in [m]
+float const RANGING_SCALE = 1.05f;  // dimensionless
+
 P2PRanging::P2PRanging() {
   // message sent/received state
   _haveUnhandledSentMsg = false;
@@ -124,6 +134,9 @@ P2PRanging::P2PRanging() {
   _rangingRept.failure = false;
 
   _newRangingRequestId = 0; //Zero is a magic ID: it means no one (i.e. don't start a new conversation)
+
+  _rangingBias = RANGING_BIAS;
+  _rangingScale = RANGING_SCALE;
 }
 
 int P2PRanging::Initialize(uint8_t deviceId, uint16_t networkId) {
@@ -165,6 +178,9 @@ int P2PRanging::Initialize(uint8_t deviceId, uint16_t networkId) {
 
   DW1000.writeSystemEventMaskRegister();
   resetInactive();
+
+  _rangingBias = RANGING_BIAS;
+  _rangingScale = RANGING_SCALE;
 
   return 0;
 }
@@ -531,8 +547,11 @@ void P2PRanging::runLoop() {
     			//printf("Received MSG_RANGING_REPORT, dist = %dmm\n", int(curRange_um/1000));
           printf("%d,", int(curRange_um / 1000));
         }
+        // calibrate the range:
+        float calRange;
+        calRange = CalibratedRange(curRange_um);
         //Register the result:
-        _rangingRept.range = curRange_um * 1e-6f;
+        _rangingRept.range = calRange;
         _rangingRept.responderId = senderId;
         _rangingRept.failure = false;
         _haveNewResult = true;
@@ -675,7 +694,15 @@ void P2PRanging::printStatus() {
          int(_numMsgReceived), int(_numMsgSentInit), int(_numMsgSent));
   printf("\tTotal num IRQ rx = %d, tx = %d\n", int(_numIRQReceived),
          int(_numIRQSent));
+  static int lastNumRangingsCompletedReceived = 0;
+  static hrt_abstime lastTime = 0;
+  int numR = _numRangingsCompletedReceived-lastNumRangingsCompletedReceived;
+  float dt = (hrt_absolute_time() - lastTime)*1e-6f;
+  lastNumRangingsCompletedReceived = _numRangingsCompletedReceived;
+  lastTime = hrt_absolute_time();
+  printf("\tSuccessful ranging rate since last call = %6.3fHz, over %6.3fs\n", double(numR/dt), double(dt));
   printf("----DW1000 driver status----\n");
   DW1000.printStatus();
   printf("\n\n");
+
 }

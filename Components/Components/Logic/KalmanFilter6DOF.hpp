@@ -52,6 +52,10 @@ class KalmanFilter6DOF {
     return _numMeasRejected;
   }
 
+  unsigned GetResetCount() const{
+    return _numResets;
+  }
+
   void SetPosition(Vec3f in) {
     _pos = in;
   }
@@ -73,7 +77,7 @@ class KalmanFilter6DOF {
                                   float const range);  //Kalman measurement update, using range measurement from anchor at targetPosition.
 
   uint64_t GetTimeSinceLastGoodMeasurement_us() const {
-    return _lastGoodMeasUpdate.GetMicroSeconds();
+    return _timerLastGoodMeasUpdate.GetMicroSeconds();
   }
 
   bool GetIsIMUInitialized() const {
@@ -90,7 +94,7 @@ class KalmanFilter6DOF {
   void MakeCovarianceSymmetric();  //need to call every once in a while to ensure the covariance matrix remains symmetric.
 
   Timer _estimateTimer;  //when our estimate is valid.
-  Timer _lastGoodMeasUpdate;
+  Timer _timerLastGoodMeasUpdate;
 
   bool _IMUInitialized, _UWBInitialized;
 
@@ -112,6 +116,8 @@ class KalmanFilter6DOF {
 
   float _outlierDetectionStatisticalDist;  //Mahalanobis distance to reject measurements [1]
   unsigned _numMeasRejected;
+  unsigned _maxNumMeasRejectedSequentially, _numMeasRejectedSequentially;
+  unsigned _numResets;
 
 };
 

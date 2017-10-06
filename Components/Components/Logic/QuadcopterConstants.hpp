@@ -14,6 +14,7 @@ class QuadcopterConstants {
     QC_TYPE_INVALID = 0,
     QC_TYPE_CF_STANDARD = 1,
     QC_TYPE_CF_BIGMOTORSPROPS = 2,
+    QC_TYPE_CF_FEEDTHROUGH = 3,
     QC_TYPE_COUNT,  //number of different types
   };
 
@@ -26,6 +27,9 @@ class QuadcopterConstants {
     attControl_timeConst_xy = 0.20f;
     angVelControl_timeConst_z = 0.5f;
     attControl_timeConst_z = 1.0f;
+
+    float const perCellLowVoltage = 3.0f;  //[V]
+    lowBatteryThreshold  = 0.0f;//invalid
 
     switch (t) {
       case QC_TYPE_CF_STANDARD:
@@ -43,6 +47,8 @@ class QuadcopterConstants {
         angVelControl_timeConst_xy = 0.04f;
         attControl_timeConst_xy = 0.40f;
 
+        lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo
+
         valid = true;
         return;
       case QC_TYPE_CF_BIGMOTORSPROPS:
@@ -57,7 +63,23 @@ class QuadcopterConstants {
 
         maxThrustValue = 1.5f * 9.81f * mass;  //todo (?)
 
+        lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo
+
         valid = true;
+        return;
+      case QC_TYPE_CF_FEEDTHROUGH:
+        // Use arbitrary constants since the vehicle will not be allowed to fly using this type
+        valid = false;
+        mass = 1;
+        inertia_xx = 1;
+        inertia_zz = 1;
+        armLength = 1;
+        propellerThrustFromSpeedSqr = 0;
+        propellerTorqueFromThrust = 0;
+        maxThrustValue = 0;
+        prop0SpinDir = 0;
+
+        lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo (?)
         return;
       default:
         valid = false;
@@ -69,6 +91,7 @@ class QuadcopterConstants {
         propellerTorqueFromThrust = 0;
         maxThrustValue = 0;
         prop0SpinDir = 0;
+
         return;
     }
   }
@@ -79,6 +102,8 @@ class QuadcopterConstants {
         return "QC_TYPE_CF_STANDARD";
       case QC_TYPE_CF_BIGMOTORSPROPS:
         return "QC_TYPE_CF_BIGMOTORSPROPS";
+      case QC_TYPE_CF_FEEDTHROUGH:
+        return "QC_TYPE_CF_FEEDTHROUGH";
       default:
         return "INVALID_TYPE!";
     }
@@ -95,6 +120,8 @@ class QuadcopterConstants {
   float attControl_timeConst_xy;
   float angVelControl_timeConst_z;
   float attControl_timeConst_z;
+
+  float lowBatteryThreshold;
 
   bool valid;
 

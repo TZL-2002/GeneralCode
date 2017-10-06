@@ -13,8 +13,10 @@
 #include "Components/Logic/KalmanFilter6DOF.hpp"
 
 #include "Components/Logic/QuadcopterConstants.hpp"
+#include "Components/Logic/PanicReason.hpp"
 
 namespace Onboard {
+
 class QuadcopterLogic {
  public:
   QuadcopterLogic(BaseTimer* const timer, float onboardLogicPeriod);
@@ -35,14 +37,15 @@ class QuadcopterLogic {
     _imuRateGyro.count++;
     _imuRateGyro.rawMeas = Vec3f(x, y, z);
     _imuRateGyro.filteredMeas = _gyrolowpassfilter.Apply(
-        Vec3f(x, y, z) - _gyroCalibrationBias);
+        _imuRateGyro.rawMeas - _gyroCalibrationBias);
   }
 
   void SetIMUMeasurementAccelerometer(float x, float y, float z) {
     _imuAccelerometer.isNew = true;
     _imuAccelerometer.count++;
     _imuAccelerometer.rawMeas = Vec3f(x, y, z);
-    _imuAccelerometer.filteredMeas = _accellowpassfilter.Apply(Vec3f(x, y, z));
+    _imuAccelerometer.filteredMeas = _accellowpassfilter.Apply(
+        _imuAccelerometer.rawMeas);
   }
 
   void SetUWBMeasurement(float const range, uint8_t const responderId,
@@ -83,6 +86,10 @@ class QuadcopterLogic {
     _gyroCalibrationEnabled = flag;
   }
 
+  bool GetGyroCalibration() const {
+    return _gyroCalibrationEnabled;
+  }
+
   void SetGoAutonomous() {
     if (_state == FS_IDLE) {
       _state = FS_FULLY_AUTONOMOUS;
@@ -106,6 +113,10 @@ class QuadcopterLogic {
     FS_EXTERNAL_ACCELERATION_CONTROL,
     FS_EXTERNAL_RATES_CONTROL,
   };
+
+  FlightState GetFlightState(void) const {
+    return _state;
+  }
 
   void GetEstimate(Vec3f &pos, Vec3f &vel, Rotationf &att,
                    Vec3f &angVel) const {
@@ -161,6 +172,10 @@ class QuadcopterLogic {
 
   int GetLogicRunNumber() const {
     return _cycleCounter;
+  }
+
+  int GetFirstPanicReason() const {
+    return _firstPanicReason;
   }
 
  private:
@@ -256,6 +271,8 @@ class QuadcopterLogic {
   Vec3f _gyroCalibrationBias;
   bool _testMotorsOn;
   float _testMotorsThrustFrac;
+
+  float _lowBatteryThreshold;  // the critical value below which the battery voltage shouldn't drop
 
   enum {
     NUM_DEBUG_VARS = 6,
