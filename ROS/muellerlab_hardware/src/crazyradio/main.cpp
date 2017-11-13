@@ -200,8 +200,6 @@ int main(int argc, char *argv[]) {
   ////////////////////////////////////////////////////////////////
   //ROS setup
   ////////////////////////////////////////////////////////////////
-  ros::init(argc, argv, "crazyradio");
-
   if (argc < 2) {
     printf("ERROR: Must specify the vehicle ID\n");
     return -1;
@@ -212,6 +210,10 @@ int main(int argc, char *argv[]) {
     printf("ERROR: invalid vehicle ID\n");
     return -1;
   }
+
+  std::string node_name = "crazyradio_";
+
+  ros::init(argc, argv, node_name.append(argv[1]));
 
   ros::NodeHandle n;
   ros::Subscriber subRadioCmd = n.subscribe("radio_command", 1,
