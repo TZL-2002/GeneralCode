@@ -43,7 +43,6 @@ void callback_command(const muellerlab_rostools::radio_command& msg) {
 }
 
 int main(int argc, char **argv) {
-  ros::init(argc, argv, "vehicle_monitor");
 
   ros::NodeHandle n;
 
@@ -58,15 +57,14 @@ int main(int argc, char **argv) {
     return -1;
   }
 
-  std::string vehicle_namespace = "vehicle";
-  vehicle_namespace.append(argv[1]);
+  ros::init(argc, argv, "vehicle_monitor" + std::string(argv[1]));
 
   ros::Subscriber subMocap = n.subscribe("mocap_output", 1, callback_mocap);
-  ros::Subscriber subTelemetry = n.subscribe(vehicle_namespace + "/telemetry", 1,
+  ros::Subscriber subTelemetry = n.subscribe("telemetry" + std::string(argv[1]), 1,
                                              callback_telemetry);
   ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
                                             callback_joystick);
-  ros::Subscriber subCommand = n.subscribe(vehicle_namespace + "/radio_command", 1,
+  ros::Subscriber subCommand = n.subscribe("radio_command" + std::string(argv[1]), 1,
                                             callback_command);
   //Set everything up.
   HardwareTimer hwTimer;

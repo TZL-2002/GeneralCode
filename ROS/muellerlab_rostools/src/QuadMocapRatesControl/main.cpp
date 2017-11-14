@@ -57,7 +57,6 @@ void rosThreadFn() {
 }
 
 int main(int argc, char **argv) {
-  ros::init(argc, argv, "quad_mocap_rates_control");
 
   if (argc < 2) {
     printf("ERROR: Must specify the vehicle ID\n");
@@ -70,8 +69,7 @@ int main(int argc, char **argv) {
     return -1;
   }
 
-  std::string vehicle_namespace = "vehicle";
-  vehicle_namespace.append(argv[1]);
+  ros::init(argc, argv, "quad_mocap_rates_control" + std::string(argv[1]));
 
   for (int i = 2; i < argc; i++) {
     if (!strcmp(argv[i], "--no-js")) {
@@ -85,9 +83,9 @@ int main(int argc, char **argv) {
   ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
                                             callback_joystick);
   ros::Publisher pubEstimate = n
-      .advertise<muellerlab_rostools::estimator_output>(vehicle_namespace + "/estimator", 1);
+      .advertise<muellerlab_rostools::estimator_output>("estimator" + std::string(argv[1]), 1);
   ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
-      vehicle_namespace + "/radio_command", 1);
+      "radio_command" + std::string(argv[1]), 1);
 
   //Set everything up.
   HardwareTimer timer;

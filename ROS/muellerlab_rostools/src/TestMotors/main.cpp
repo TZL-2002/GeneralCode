@@ -17,7 +17,6 @@ using namespace std;
 double const CMD_THRUST_VAL = 9.81;
 
 int main(int argc, char **argv) {
-  ros::init(argc, argv, "test_motors");
 
   if (argc < 2) {
     printf("ERROR: Must specify the vehicle ID\n");
@@ -30,12 +29,11 @@ int main(int argc, char **argv) {
     return -1;
   }
 
-  std::string vehicle_namespace = "vehicle";
-  vehicle_namespace.append(argv[1]);
+  ros::init(argc, argv, "test_motors" + std::string(argv[1]));
 
   ros::NodeHandle n;
   ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
-      vehicle_namespace + "/radio_command", 1);
+      "radio_command" + std::string(argv[1]), 1);
 
 //Set everything up.
   HardwareTimer timer;

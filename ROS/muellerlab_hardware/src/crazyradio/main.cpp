@@ -211,16 +211,13 @@ int main(int argc, char *argv[]) {
     return -1;
   }
 
-  std::string vehicle_namespace = "vehicle";
-  vehicle_namespace.append(argv[1]);
-
-  ros::init(argc, argv, "crazyradio");
+  ros::init(argc, argv, "crazyradio" + std::string(argv[1]));
 
   ros::NodeHandle n;
-  ros::Subscriber subRadioCmd = n.subscribe(vehicle_namespace + "/radio_command", 1,
+  ros::Subscriber subRadioCmd = n.subscribe("radio_command" + std::string(argv[1]), 1,
                                             callbackRadioCmd);
   pubTelemetry = n.advertise < muellerlab_rostools::telemetry
-      > (vehicle_namespace + "/telemetry", 1);
+      > ("telemetry" + std::string(argv[1]), 1);
 
   ////////////////////////////////////////////////////////////////
   //USB setup
