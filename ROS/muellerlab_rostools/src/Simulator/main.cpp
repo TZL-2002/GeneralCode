@@ -59,6 +59,9 @@ int main(int argc, char **argv) {
     return -1;
   }
 
+  std::string vehicle_namespace = "vehicle";
+  vehicle_namespace.append(argv[1]);
+
   int vehicleId = atol(argv[1]);
   if (vehicleId <= 0 || vehicleId > 255) {
     printf("ERROR: invalid vehicle ID\n");
@@ -66,14 +69,14 @@ int main(int argc, char **argv) {
   }
 
   ros::NodeHandle n;
-  ros::Subscriber subRadioCmd = n.subscribe("radio_command", 1,
+  ros::Subscriber subRadioCmd = n.subscribe(vehicle_namespace + "/radio_command", 1,
                                             callbackRadioCmd);
   ros::Publisher pubSimTruth = n.advertise
-      < muellerlab_rostools::simulator_truth > ("simulator_truth", 1);
+      < muellerlab_rostools::simulator_truth > (vehicle_namespace + "/simulator_truth", 1);
   ros::Publisher pubMoCap = n.advertise < muellerlab_rostools::mocap_output
       > ("mocap_output", 1);
   ros::Publisher pubTelemetry = n.advertise < muellerlab_rostools::telemetry
-      > ("telemetry", 1);
+      > (vehicle_namespace + "/telemetry", 1);
 
   ////////////////////////////////////////////////////////////////
   //Simulator setup

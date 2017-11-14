@@ -70,6 +70,9 @@ int main(int argc, char **argv) {
     return -1;
   }
 
+  std::string vehicle_namespace = "vehicle";
+  vehicle_namespace.append(argv[1]);
+
   for (int i = 2; i < argc; i++) {
     if (!strcmp(argv[i], "--no-js")) {
       printf("Disabling joystick use.\n");
@@ -82,9 +85,9 @@ int main(int argc, char **argv) {
   ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
                                             callback_joystick);
   ros::Publisher pubEstimate = n
-      .advertise<muellerlab_rostools::estimator_output>("estimator", 1);
+      .advertise<muellerlab_rostools::estimator_output>(vehicle_namespace + "/estimator", 1);
   ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
-      "radio_command", 1);
+      vehicle_namespace + "/radio_command", 1);
 
   //Set everything up.
   HardwareTimer timer;

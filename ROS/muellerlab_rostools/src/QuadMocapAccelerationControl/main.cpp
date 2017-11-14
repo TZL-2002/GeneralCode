@@ -40,13 +40,16 @@ int main(int argc, char **argv) {
     return -1;
   }
 
+  std::string vehicle_namespace = "vehicle";
+  vehicle_namespace.append(argv[1]);
+
   ros::NodeHandle n;
   ros::Subscriber subMocap = n.subscribe("mocap_output", 1,
                                          callback_estimator);
   ros::Publisher pubEstimate = n.advertise
-      < muellerlab_rostools::estimator_output > ("estimator", 1);
+      < muellerlab_rostools::estimator_output > (vehicle_namespace + "/estimator", 1);
   ros::Publisher pubCmd = n.advertise < muellerlab_rostools::radio_command
-      > ("radio_command", 1);
+      > (vehicle_namespace + "/radio_command", 1);
 
   double const systemLatencyTime = 30e-3;  // latency in measurements & commands[s]
 

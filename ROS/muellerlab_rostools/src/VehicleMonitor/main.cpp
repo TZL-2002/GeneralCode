@@ -46,13 +46,6 @@ int main(int argc, char **argv) {
   ros::init(argc, argv, "vehicle_monitor");
 
   ros::NodeHandle n;
-  ros::Subscriber subMocap = n.subscribe("mocap_output", 1, callback_mocap);
-  ros::Subscriber subTelemetry = n.subscribe("telemetry", 1,
-                                             callback_telemetry);
-  ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
-                                            callback_joystick);
-  ros::Subscriber subCommand = n.subscribe("radio_command", 1,
-                                            callback_command);
 
   if (argc < 2) {
     printf("ERROR: Must specify the vehicle ID\n");
@@ -65,6 +58,16 @@ int main(int argc, char **argv) {
     return -1;
   }
 
+  std::string vehicle_namespace = "vehicle";
+  vehicle_namespace.append(argv[1]);
+
+  ros::Subscriber subMocap = n.subscribe("mocap_output", 1, callback_mocap);
+  ros::Subscriber subTelemetry = n.subscribe(vehicle_namespace + "/telemetry", 1,
+                                             callback_telemetry);
+  ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
+                                            callback_joystick);
+  ros::Subscriber subCommand = n.subscribe(vehicle_namespace + "/radio_command", 1,
+                                            callback_command);
   //Set everything up.
   HardwareTimer hwTimer;
 
