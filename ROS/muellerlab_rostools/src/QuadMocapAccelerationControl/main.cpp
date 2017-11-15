@@ -42,7 +42,7 @@ int main(int argc, char **argv) {
   ros::init(argc, argv, "quad_mocap_acceleration_control" + std::string(argv[1]));
 
   ros::NodeHandle n;
-  ros::Subscriber subMocap = n.subscribe("mocap_output", 1,
+  ros::Subscriber subMocap = n.subscribe("mocap_output" + std::string(argv[1]), 1,
                                          callback_estimator);
   ros::Publisher pubEstimate = n.advertise
       < muellerlab_rostools::estimator_output > ("estimator" + std::string(argv[1]), 1);

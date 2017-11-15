@@ -72,7 +72,7 @@ int main(int argc, char **argv) {
   ros::Publisher pubSimTruth = n.advertise
       < muellerlab_rostools::simulator_truth > ("simulator_truth" + std::string(argv[1]), 1);
   ros::Publisher pubMoCap = n.advertise < muellerlab_rostools::mocap_output
-      > ("mocap_output", 1);
+      > ("mocap_output" + std::string(argv[1]), 1);
   ros::Publisher pubTelemetry = n.advertise < muellerlab_rostools::telemetry
       > ("telemetry" + std::string(argv[1]), 1);
 
