@@ -36,13 +36,6 @@ void callback_joystick(const muellerlab_rostools::joystick_values& msg) {
 }
 
 int main(int argc, char **argv) {
-  ros::init(argc, argv, "test_motors");
-
-  ros::NodeHandle n;
-  ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
-      "radio_command", 1);
-  ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
-                                            callback_joystick);
 
   if (argc < 2) {
     printf("ERROR: Must specify the vehicle ID\n");
@@ -55,6 +48,13 @@ int main(int argc, char **argv) {
     return -1;
   }
 
+  ros::init(argc, argv, "test_motors" + std::string(argv[1]));
+
+  ros::NodeHandle n;
+  ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
+      "radio_command" + std::string(argv[1]), 1);
+  ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
+                                            callback_joystick);
 
   HardwareTimer timer;
 

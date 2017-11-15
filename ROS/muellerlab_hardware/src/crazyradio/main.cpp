@@ -200,8 +200,6 @@ int main(int argc, char *argv[]) {
   ////////////////////////////////////////////////////////////////
   //ROS setup
   ////////////////////////////////////////////////////////////////
-  ros::init(argc, argv, "crazyradio");
-
   if (argc < 2) {
     printf("ERROR: Must specify the vehicle ID\n");
     return -1;
@@ -213,11 +211,13 @@ int main(int argc, char *argv[]) {
     return -1;
   }
 
+  ros::init(argc, argv, "crazyradio" + std::string(argv[1]));
+
   ros::NodeHandle n;
-  ros::Subscriber subRadioCmd = n.subscribe("radio_command", 1,
+  ros::Subscriber subRadioCmd = n.subscribe("radio_command" + std::string(argv[1]), 1,
                                             callbackRadioCmd);
   pubTelemetry = n.advertise < muellerlab_rostools::telemetry
-      > ("telemetry", 1);
+      > ("telemetry" + std::string(argv[1]), 1);
 
   ////////////////////////////////////////////////////////////////
   //USB setup
