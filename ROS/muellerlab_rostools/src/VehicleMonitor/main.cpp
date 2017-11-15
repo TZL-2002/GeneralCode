@@ -59,7 +59,7 @@ int main(int argc, char **argv) {
 
   ros::init(argc, argv, "vehicle_monitor" + std::string(argv[1]));
 
-  ros::Subscriber subMocap = n.subscribe("mocap_output", 1, callback_mocap);
+  ros::Subscriber subMocap = n.subscribe("mocap_output" + std::string(argv[1]), 1, callback_mocap);
   ros::Subscriber subTelemetry = n.subscribe("telemetry" + std::string(argv[1]), 1,
                                              callback_telemetry);
   ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
