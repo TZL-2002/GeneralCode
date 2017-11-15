@@ -4,8 +4,24 @@
 #
 vehicles:
     '1':
-        pose: mocap_output
-        child_frame_id: vehicle_1/base_link
-        parent_frame_id: world
+        pose: mocap_output1
+    '2':
+        pose: mocap_output2
+    '3':
+        pose: mocap_output3
+    '4':
+        pose: mocap_output4
+    '5':
+        pose: mocap_output5
+    '6':
+        pose: mocap_output6
+    '7':
+        pose: mocap_output7
+    '8':
+        pose: mocap_output8
+    '9':
+        pose: mocap_output9
+    '10':
+        pose: mocap_output10
 optitrack_config:
         multicast_address: 239.255.42.99
