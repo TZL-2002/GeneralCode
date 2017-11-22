@@ -62,7 +62,7 @@ int main(int argc, char **argv) {
   ros::Subscriber subMocap = n.subscribe("mocap_output" + std::string(argv[1]), 1, callback_mocap);
   ros::Subscriber subTelemetry = n.subscribe("telemetry" + std::string(argv[1]), 1,
                                              callback_telemetry);
-  ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
+  ros::Subscriber subJoystick = n.subscribe("joystick_values" + std::string(argv[1]), 1,
                                             callback_joystick);
   ros::Subscriber subCommand = n.subscribe("radio_command" + std::string(argv[1]), 1,
                                             callback_command);

@@ -80,7 +80,7 @@ int main(int argc, char **argv) {
 
   ros::NodeHandle n;
   ros::Subscriber subMocap = n.subscribe("mocap_output" + std::string(argv[1]), 1, callback_estimator);
-  ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
+  ros::Subscriber subJoystick = n.subscribe("joystick_values" + std::string(argv[1]), 1,
                                             callback_joystick);
   ros::Publisher pubEstimate = n
       .advertise<muellerlab_rostools::estimator_output>("estimator" + std::string(argv[1]), 1);

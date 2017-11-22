@@ -53,7 +53,7 @@ int main(int argc, char **argv) {
   ros::NodeHandle n;
   ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
       "radio_command" + std::string(argv[1]), 1);
-  ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
+  ros::Subscriber subJoystick = n.subscribe("joystick_values" + std::string(argv[1]), 1,
                                             callback_joystick);
 
   HardwareTimer timer;
