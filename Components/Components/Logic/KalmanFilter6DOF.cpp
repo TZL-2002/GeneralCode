@@ -25,7 +25,7 @@ KalmanFilter6DOF::KalmanFilter6DOF(BaseTimer* const masterTimer)
   _outlierDetectionStatisticalDist = 3.0f;
   _numMeasRejected = 0;
   _numMeasRejectedSequentially = 0;
-  _maxNumMeasRejectedSequentially = 5; // TODO: add a set function for this
+  _maxNumMeasRejectedSequentially = 5;  // TODO: add a set function for this
   _numResets = 0;
 }
 
@@ -209,15 +209,21 @@ void KalmanFilter6DOF::Predict(Vec3f const measGyro, Vec3f const measAcc) {
 
   //del(d(att))/del(att)
   f(I_ATT + 0, I_ATT + 0) = 1;
-  f(I_ATT + 1, I_ATT + 0) = -dt * (measGyro.z + _lastMeasUpdateAttCorrection.z);
-  f(I_ATT + 2, I_ATT + 0) = +dt * (measGyro.y + _lastMeasUpdateAttCorrection.y);
+  f(I_ATT + 1, I_ATT + 0) = -(dt * measGyro.z
+      + _lastMeasUpdateAttCorrection.z / 2.0f);
+  f(I_ATT + 2, I_ATT + 0) = +(dt * measGyro.y
+      + _lastMeasUpdateAttCorrection.y / 2.0f);
 
-  f(I_ATT + 0, I_ATT + 1) = +dt * (measGyro.z + _lastMeasUpdateAttCorrection.z);
+  f(I_ATT + 0, I_ATT + 1) = +(dt * measGyro.z
+      + _lastMeasUpdateAttCorrection.z / 2.0f);
   f(I_ATT + 1, I_ATT + 1) = 1;
-  f(I_ATT + 2, I_ATT + 1) = -dt * (measGyro.x + _lastMeasUpdateAttCorrection.x);
+  f(I_ATT + 2, I_ATT + 1) = -(dt * measGyro.x
+      + _lastMeasUpdateAttCorrection.x / 2.0f);
 
-  f(I_ATT + 0, I_ATT + 2) = -dt * (measGyro.y + _lastMeasUpdateAttCorrection.y);
-  f(I_ATT + 1, I_ATT + 2) = +dt * (measGyro.x + _lastMeasUpdateAttCorrection.x);
+  f(I_ATT + 0, I_ATT + 2) = -(dt * measGyro.y
+      + _lastMeasUpdateAttCorrection.y / 2.0f);
+  f(I_ATT + 1, I_ATT + 2) = +(dt * measGyro.x
+      + _lastMeasUpdateAttCorrection.x / 2.0f);
   f(I_ATT + 2, I_ATT + 2) = 1;
   _lastMeasUpdateAttCorrection = Vec3f(0, 0, 0);
 
@@ -268,8 +274,8 @@ void KalmanFilter6DOF::UpdateWithRangeMeasurement(Vec3f const targetPosition,
       > _outlierDetectionStatisticalDist * _outlierDetectionStatisticalDist) {
     //Reject this as an outlier
     _numMeasRejected++;
-    _numMeasRejectedSequentially ++;
-    if(_numMeasRejectedSequentially >= _maxNumMeasRejectedSequentially){
+    _numMeasRejectedSequentially++;
+    if (_numMeasRejectedSequentially >= _maxNumMeasRejectedSequentially) {
       //TODO: Is this the right action? Alternative is to force-accept the measurment. -- blame Saman.
       Reset();
     }
