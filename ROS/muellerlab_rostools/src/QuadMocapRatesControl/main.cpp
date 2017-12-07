@@ -370,7 +370,6 @@ int main(int argc, char **argv) {
 
     }
 
-
     for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
       cmdMsg.raw[i] = rawMsg[i];
     }
