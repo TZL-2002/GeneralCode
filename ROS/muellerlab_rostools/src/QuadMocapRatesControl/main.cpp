@@ -321,8 +321,6 @@ int main(int argc, char **argv) {
               (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
 
           //Publish the commands:
-          uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
-
           RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
                                                               float(cmdThrust),
                                                               Vec3f(cmdAngVel),
@@ -371,6 +369,7 @@ int main(int argc, char **argv) {
         break;
 
     }
+
 
     for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
       cmdMsg.raw[i] = rawMsg[i];
