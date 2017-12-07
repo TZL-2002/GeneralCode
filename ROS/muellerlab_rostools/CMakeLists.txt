@@ -151,9 +151,9 @@ add_executable(quad_mocap_rates_control src/QuadMocapRatesControl/main.cpp)
 target_link_libraries(quad_mocap_rates_control ${catkin_LIBRARIES})
 add_dependencies(quad_mocap_rates_control ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
-add_executable(quad_mocap_rates_control_multiVehicle src/QuadMocapRatesControl/multipleVehicle_main.cpp)
-target_link_libraries(quad_mocap_rates_control_multiVehicle ${catkin_LIBRARIES})
-add_dependencies(quad_mocap_rates_control_multiVehicle ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+add_executable(quad_mocap_rates_control_twoVehicles src/QuadMocapRatesControlTwoVehicles/main.cpp)
+target_link_libraries(quad_mocap_rates_control_twoVehicles ${catkin_LIBRARIES})
+add_dependencies(quad_mocap_rates_control_twoVehicles ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
 add_executable(quad_mocap_acceleration_control src/QuadMocapAccelerationControl/main.cpp)
 target_link_libraries(quad_mocap_acceleration_control ${catkin_LIBRARIES})
