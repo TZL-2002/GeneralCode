@@ -81,7 +81,7 @@ int main(int argc, char **argv) {
     }
   }
 
-  ros::init(argc, argv, "quad_mocap_rates_control_multiVehicles");
+  ros::init(argc, argv, "quad_mocap_rates_control_twoVehicles");
 
   ros::NodeHandle n;
 
