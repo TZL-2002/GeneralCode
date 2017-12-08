@@ -67,7 +67,7 @@ void rosThreadFn() {
   ros::waitForShutdown();
 }
 
-bool controller(int argc, char **argv){
+int main(int argc, char **argv) {
 
   if (argc < 3) {
     printf("ERROR: Must specify two vehicle IDs\n");
@@ -701,11 +701,5 @@ bool controller(int argc, char **argv){
   rosThread.join();
 
   return 1;
-}
-
-int main(int argc, char **argv) {
-
-  controller(argc, argv);
-  return 0;
 
 }
