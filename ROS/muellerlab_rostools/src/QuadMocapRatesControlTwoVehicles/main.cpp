@@ -40,10 +40,12 @@ enum FlightStage {
 void callback_estimator(const muellerlab_rostools::mocap_output& msg) {
   //TODO FIXME: For now, we always assume the mocap is us. Mocap doesn't know about IDs yet.
   if (est1->GetID() == msg.vehicleID) {
+    ROS_DEBUG_ONCE("here 1");
     est1->UpdateWithMeasurement(
         Vec3d(msg.posx, msg.posy, msg.posz),
         Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
   } else {
+    ROS_DEBUG_ONCE("here 2");
     est2->UpdateWithMeasurement(
             Vec3d(msg.posx, msg.posy, msg.posz),
             Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
@@ -127,16 +129,16 @@ bool controller(int argc, char **argv){
   SafetyNet safetyNet1;
   SafetyNet safetyNet2;
 
-  Vec3d desiredPosition1(0, 0, 2.0);
-  Vec3d desiredPosition2(0, 0, 2.0);
+  Vec3d desiredPosition1(0, 1, 2.0);
+  Vec3d desiredPosition2(0, -1, 2.0);
 
   double desiredYawAngle1 = 0 * M_PI / 180.0;
   double desiredYawAngle2 = 0 * M_PI / 180.0;
 
-  cout << "Desired position veh 1 setpoint = <" << desiredPosition1.x << ","
+  cout << "Desired position vehicle " << est1->GetID() << " setpoint = <" << desiredPosition1.x << ","
        << desiredPosition1.y << "," << desiredPosition1.z << ">\n";
 
-  cout << "Desired position veh 2 setpoint = <" << desiredPosition2.x << ","
+  cout << "Desired position vehicle " << est2->GetID() << " setpoint = <" << desiredPosition2.x << ","
        << desiredPosition2.y << "," << desiredPosition2.z << ">\n";
 
   ros::Rate loop_rate(mainLoopFrequency);
@@ -273,7 +275,8 @@ bool controller(int argc, char **argv){
         }
 
         if (est1->GetIsInitialized()) {
-          printf("Estimator for vehicle 1 initialized.");
+          cout << "Estimator for vehicle id = [" << est1->GetID()
+                                                 << "] initialized.\n";
           if (useJoystick) {
             flightStage1 = StageWaitForJoysticStart;
           } else {
@@ -478,7 +481,8 @@ bool controller(int argc, char **argv){
         }
 
         if (est2->GetIsInitialized()) {
-          printf("Estimator initialized.");
+          cout << "Estimator for vehicle id = [" << est2->GetID()
+                                                 << "] initialized.\n";
           if (useJoystick) {
             flightStage2 = StageWaitForJoysticStart;
           } else {
@@ -489,10 +493,10 @@ bool controller(int argc, char **argv){
         break;
 
       case StageWaitForJoysticStart:
-        if (stageChange2) {
-          cout
-              << "Waiting for Joystick start command. Run with argument `--no-js` to disable. \n";
-        }
+//        if (stageChange2) {
+//          cout
+//              << "Waiting for Joystick start command. Run with argument `--no-js` to disable. \n";
+//        }
 
         if (jsButtonStart) {
           if (!safetyNet2.GetIsSafe()) {
