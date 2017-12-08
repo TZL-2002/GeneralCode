@@ -44,11 +44,11 @@ void callback_estimator(const muellerlab_rostools::mocap_output& msg) {
     est1->UpdateWithMeasurement(
         Vec3d(msg.posx, msg.posy, msg.posz),
         Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
-  } else {
+  } else if ((est2->GetID() == msg.vehicleID)) {
     ROS_DEBUG_ONCE("here 2");
     est2->UpdateWithMeasurement(
-            Vec3d(msg.posx, msg.posy, msg.posz),
-            Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
+        Vec3d(msg.posx, msg.posy, msg.posz),
+        Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
   }
 }
 
@@ -61,10 +61,7 @@ void callback_joystick(const muellerlab_rostools::joystick_values& msg) {
 
 void rosThreadFn() {
   // We run this function as a separate thread, allows us to continuously service any subscribers.
-//  ros::spin();
-  ros::AsyncSpinner spinner(4);
-  spinner.start();
-  ros::waitForShutdown();
+  ros::spin();
 }
 
 int main(int argc, char **argv) {
@@ -95,8 +92,6 @@ int main(int argc, char **argv) {
   ros::Publisher pubCmd2;
 
   ros::Subscriber subJoystick = n.subscribe("joystick_values", 1, callback_joystick);
-
-  thread rosThread(rosThreadFn);
 
   int vehicleId[2];
   vehicleId[0] = atol(argv[1]);
@@ -150,6 +145,7 @@ int main(int argc, char **argv) {
 
   cout << "Starting main controller.\n";
 
+  thread rosThread(rosThreadFn);
 
   bool firstPanic = true;
 
@@ -331,10 +327,6 @@ int main(int argc, char **argv) {
                    Vec3d(0, 0, 0), Vec3d(0, 0, 0), desiredYawAngle1, cmdAngVel,
                    cmdThrust);
 
-          ctrl2.Run(estState2.pos, estState2.vel, estState2.att, cmdPos,
-                   Vec3d(0, 0, 0), Vec3d(0, 0, 0), desiredYawAngle1, cmdAngVel,
-                   cmdThrust);
-
           //Tell the estimator:
           est1->SetPredictedValues(
               cmdAngVel,
@@ -376,7 +368,7 @@ int main(int argc, char **argv) {
               (estState1.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
 
           //Publish the commands:
-          uint8_t rawMsg1[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
+//          uint8_t rawMsg1[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
 
           RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId[0], 0,
                                                               float(cmdThrust),
@@ -423,7 +415,7 @@ int main(int argc, char **argv) {
               (estState1.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
 
           //Publish the commands:
-          uint8_t rawMsg1[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
+//          uint8_t rawMsg1[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
 
           RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId[0], 0,
                                                               float(cmdThrust),
@@ -462,7 +454,7 @@ int main(int argc, char **argv) {
       default:
       case StageEmergency:
         if (stageChange1) {
-          cout << "Emergency stage! Safety net = <"
+          cout << "Emergency stage! vehicle " << est1->GetID() <<" Safety net = <"
                << safetyNet1.GetStatusString() << ">.\n";
         }
 
@@ -579,7 +571,7 @@ int main(int argc, char **argv) {
               (estState2.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
 
           //Publish the commands:
-          uint8_t rawMsg2[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
+//          uint8_t rawMsg2[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
 
           RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId[1], 0,
                                                               float(cmdThrust),
@@ -626,7 +618,7 @@ int main(int argc, char **argv) {
               (estState2.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
 
           //Publish the commands:
-          uint8_t rawMsg2[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
+//          uint8_t rawMsg2[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
 
           RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId[1], 0,
                                                               float(cmdThrust),
@@ -666,7 +658,7 @@ int main(int argc, char **argv) {
       default:
       case StageEmergency:
         if (stageChange2) {
-          cout << "Emergency stage! Safety net = <"
+          cout << "Emergency stage! vehicle " << est2->GetID() <<" Safety net = <"
                << safetyNet2.GetStatusString() << ">.\n";
         }
 
