@@ -438,7 +438,7 @@ int main(int argc, char **argv) {
           est1->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
 
           //Publish the commands:
-          uint8_t rawMsg1[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
+//          uint8_t rawMsg1[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
 
           RadioTypes::RadioMessageDecoded::CreateIdleCommand(vehicleId[0], 0,
                                                              rawMsg1);
@@ -642,7 +642,7 @@ int main(int argc, char **argv) {
           est2->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
 
           //Publish the commands:
-          uint8_t rawMsg2[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
+//          uint8_t rawMsg2[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
 
           RadioTypes::RadioMessageDecoded::CreateIdleCommand(vehicleId[1], 0,
                                                              rawMsg2);
