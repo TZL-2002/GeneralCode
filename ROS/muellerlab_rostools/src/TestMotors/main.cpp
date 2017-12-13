@@ -14,7 +14,7 @@
 
 using namespace std;
 
-double const CMD_THRUST_VAL = 9.81;
+double CMD_THRUST_VAL = 9.81;
 
 int main(int argc, char **argv) {
   ros::init(argc, argv, "test_motors");
@@ -32,6 +32,11 @@ int main(int argc, char **argv) {
   if (vehicleId <= 0 || vehicleId > 255) {
     printf("ERROR: invalid vehicle ID\n");
     return -1;
+  }
+
+  if (argc == 3){
+    CMD_THRUST_VAL = atof(argv[2]);
+    printf("Thrust value = %f", CMD_THRUST_VAL);
   }
 
 

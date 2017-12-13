@@ -14,7 +14,8 @@ class QuadcopterConstants {
     QC_TYPE_INVALID = 0,
     QC_TYPE_CF_STANDARD = 1,
     QC_TYPE_CF_BIGMOTORSPROPS = 2,
-    QC_TYPE_CF_FEEDTHROUGH = 3,
+    QC_TYPE_CF_HUMMINGBIRD = 3,
+    QC_TYPE_CF_FEEDTHROUGH,
     QC_TYPE_COUNT,  //number of different types
   };
 
@@ -67,6 +68,25 @@ class QuadcopterConstants {
 
         valid = true;
         return;
+      case QC_TYPE_CF_HUMMINGBIRD:
+        //TODO: Update with actual parameters
+        mass = 39e-3;
+        inertia_xx = 30e-6f;
+        inertia_zz = 60e-6f;
+        armLength = 48e-3f;
+
+        propellerThrustFromSpeedSqr = float(4.14e-8f);  //[N/(rad/s)**2]  //Standard CF motors and props
+        propellerTorqueFromThrust = 0.001;  //??? [N.m/N]
+        prop0SpinDir = 1;  //prop zero spins upwards
+
+        maxThrustValue = 1.5f * 9.81f * mass;  //todo (?)
+
+        lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo
+
+        PWM_RATE = 400; // As defined in PX4-firmware/ROMFS/px4fmu_common/init.d/4900_crazyflie
+
+        valid = true;
+        return;
       case QC_TYPE_CF_FEEDTHROUGH:
         // Use arbitrary constants since the vehicle will not be allowed to fly using this type
         valid = false;
@@ -102,6 +122,8 @@ class QuadcopterConstants {
         return "QC_TYPE_CF_STANDARD";
       case QC_TYPE_CF_BIGMOTORSPROPS:
         return "QC_TYPE_CF_BIGMOTORSPROPS";
+      case QC_TYPE_CF_HUMMINGBIRD:
+        return "QC_TYPE_CF_HUMMINGBIRD";
       case QC_TYPE_CF_FEEDTHROUGH:
         return "QC_TYPE_CF_FEEDTHROUGH";
       default:
@@ -122,6 +144,8 @@ class QuadcopterConstants {
   float attControl_timeConst_z;
 
   float lowBatteryThreshold;
+
+  int PWM_RATE;
 
   bool valid;
 
