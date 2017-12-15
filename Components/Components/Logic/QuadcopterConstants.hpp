@@ -70,10 +70,10 @@ class QuadcopterConstants {
         return;
       case QC_TYPE_CF_HUMMINGBIRD:
         //TODO: Update with actual parameters
-        mass = 39e-3;
-        inertia_xx = 30e-6f;
-        inertia_zz = 60e-6f;
-        armLength = 48e-3f;
+        mass = 0.6;
+        inertia_xx = 3.02e-3f;
+        inertia_zz = 5.84e-3f;
+        armLength = 0.17f;
 
         propellerThrustFromSpeedSqr = float(4.14e-8f);  //[N/(rad/s)**2]  //Standard CF motors and props
         propellerTorqueFromThrust = 0.001;  //??? [N.m/N]
