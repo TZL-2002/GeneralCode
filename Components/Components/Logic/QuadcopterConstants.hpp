@@ -83,8 +83,6 @@ class QuadcopterConstants {
 
         lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo
 
-        PWM_RATE = 400; // As defined in PX4-firmware/ROMFS/px4fmu_common/init.d/4900_crazyflie
-
         valid = true;
         return;
       case QC_TYPE_CF_FEEDTHROUGH:
