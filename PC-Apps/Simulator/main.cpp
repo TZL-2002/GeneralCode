@@ -6,13 +6,15 @@
 #include <Eigen/Dense>
 
 #include "Common/Time/ManualTimer.hpp"
-#include "Components/Simulation/Quadcopter.hpp"
+#include "Components/Simulation/Gyrocopter.hpp"
 #include "Components/Simulation/UWBNetwork.hpp"
 #include "Components/Simulation/CommunicationsDelay.hpp"
 
 #include "Components/Offboard/MocapStateEstimator.hpp"
 #include "Components/Offboard/QuadcopterController.hpp"
 #include "Components/Offboard/SafetyNet.hpp"
+
+#include "Components/Logic/QuadcopterLogic.hpp"
 
 #include <fstream>
 
@@ -78,13 +80,25 @@ int main(void) {
   Eigen::Matrix<double, 3, 3> inertiaMatrix;
   inertiaMatrix << inertia_xx, 0, 0, 0, inertia_yy, 0, 0, 0, inertia_zz;
 
-  std::shared_ptr<Simulation::Quadcopter> quad;
+  double gyroInertia = 0.00064;//TODO: Check this value
+
+//  mass and inertiaMatrix should already include the mass and inertia of the momentum wheel.
+  std::shared_ptr<Simulation::Gyrocopter> quad;
   quad.reset(
-      new Simulation::Quadcopter(&simTimer, mass, inertiaMatrix, armLength,
+      new Simulation::Gyrocopter(&simTimer, mass, inertiaMatrix, armLength,
                                  centreOfMassError, motorMinSpeed,
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
-                                 motorInertia, vehicleId, quadcopterType, dt));
+                                 motorInertia, vehicleId, quadcopterType, dt,
+                                 gyroInertia));
+//  std::shared_ptr<Simulation::Quadcopter<Onboard::QuadcopterLogic>> quad;
+//  quad.reset(
+//      new Simulation::Quadcopter<Onboard::QuadcopterLogic>(
+//                                   &simTimer, mass, inertiaMatrix, armLength,
+//                                   centreOfMassError, motorMinSpeed,
+//                                   motorMaxSpeed, propThrustFromSpeedSqr,
+//                                   propTorqueFromSpeedSqr, motorTimeConst,
+//                                   motorInertia, vehicleId, quadcopterType, dt));
 
   //Create other UWB objects:
   double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.
@@ -134,12 +148,12 @@ int main(void) {
 //  controllerType = CTRL_OFFBOARD_ACCELERATION;
 
   //create an initial error:
-  Vec3d const initErrPos = Vec3d(2, 0, 0);
+  Vec3d const initErrPos = Vec3d(1.5, 0, 0);
   Rotationd const initErrAtt = Rotationd::FromEulerYPR(20 * M_PI / 180.0,
                                                        0 * M_PI / 180.0, 0);
 
   //where we want the quadcopter to fly to:
-  Vec3d desiredPosition(0, 0, 1.5);
+  Vec3d desiredPosition(0, 0, 2);
   double desYawAngleDeg = 0;  //[deg]
 
   //file for logging:

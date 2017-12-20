@@ -126,7 +126,7 @@ class QuadcopterLogic {
     angVel = _kf.GetAngularVelocity();
   }
 
-  float GetMotorSpeedCmd(unsigned i) const {
+  virtual float GetMotorSpeedCmd(unsigned i) const {
     assert(i < 4);
     return _desMotorSpeeds[i];
   }
@@ -177,6 +177,8 @@ class QuadcopterLogic {
   int GetFirstPanicReason() const {
     return _firstPanicReason;
   }
+ protected:
+  float _desMotorSpeeds[4];  //[rad/s]
 
  private:
 
@@ -219,7 +221,6 @@ class QuadcopterLogic {
   //desired position:
   Vec3f _desPos;
 
-  float _desMotorSpeeds[4];  //[rad/s]
   float _desMotorForcesForTelemetry[4];  //[N]
   float _mass;  //[kg]
 

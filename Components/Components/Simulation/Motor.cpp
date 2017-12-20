@@ -24,8 +24,8 @@ Motor::Motor(BaseTimer* const timer, Vec3d position, Vec3d rotAxis,
       _angularMomentum(Vec3d(0, 0, 0)),
       _powerConsumptionInstantaneous(0),
       _speedCmd(0) {
-  assert(thrustFromSpeedSqr > 0);
-  assert(torqueFromSpeedSqr > 0);
+  assert(thrustFromSpeedSqr >= 0);
+  assert(torqueFromSpeedSqr >= 0);
   assert(maxSpeed > minSpeed);
   assert(fabs(rotAxis.GetNorm2() - 1) < 1e-6);  //expect a unit vector.
 

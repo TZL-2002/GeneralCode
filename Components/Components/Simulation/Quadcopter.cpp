@@ -5,7 +5,8 @@ using namespace Simulation;
 double const ACCELEROMETER_NOISE_STD_DEV = 0.2;
 double const RATE_GYRO_NOISE_STD_DEV = 0.1;
 
-Quadcopter::Quadcopter(
+template <class logicType>
+Quadcopter<logicType>::Quadcopter(
     BaseTimer* const masterTimer, double mass,
     Eigen::Matrix<double, 3, 3> inertiaMatrix, double armLength,
     Vec3d centreOfMassError, double motorMinSpeed, double motorMaxSpeed,
@@ -14,6 +15,7 @@ Quadcopter::Quadcopter(
     Onboard::QuadcopterConstants::QuadcopterType quadcopterType,
     double onboardLogicPeriod)
     : SimulationObject(masterTimer),
+      _logic(masterTimer, float(onboardLogicPeriod)),
       _inertiaMatrix(inertiaMatrix),
       _inertiaMatrixInv(inertiaMatrix.inverse()),
       _mass(mass),
@@ -22,15 +24,10 @@ Quadcopter::Quadcopter(
       _att(Rotationd::Identity()),
       _angVel(0, 0, 0),
       _externalForce(0, 0, 0),
-      _logic(masterTimer, float(onboardLogicPeriod)),
       _stdDevAccNoise(ACCELEROMETER_NOISE_STD_DEV),  //No idea if this is accurate or not...
       _stdDevRateGyroNoise(RATE_GYRO_NOISE_STD_DEV),  //guesstimated from some flight data. Probably not very accurate
       _generator(),
       _normalDistribution(0, 1) {
-  _motorSpeedCommands[0] = 0;
-  _motorSpeedCommands[1] = 0;
-  _motorSpeedCommands[2] = 0;
-  _motorSpeedCommands[3] = 0;
 
   // Create the motors
   //NOTE: the order you add must match the IDs used by the motors app, i.e. the first motor
@@ -79,7 +76,8 @@ Quadcopter::Quadcopter(
   _logic.Initialise(quadcopterType, id);
 }
 
-void Quadcopter::Run() {
+template <class logicType>
+void Quadcopter<logicType>::Run() {
   const double dt = _integrationTimer.GetSeconds<double>();
   if (dt < 1e-6) {
     return;
@@ -179,7 +177,7 @@ void Quadcopter::Run() {
   //Run the logic TODO: This assumes that the simulation & logic run at the same frequency...
   _logic.Run();
   //output the motor forces:
-  for (int i = 0; i < 4; i++) {
+  for (unsigned int i = 0; i < _motors.size(); i++) {
     _motorSpeedCommands[i] = _logic.GetMotorSpeedCmd(i);
   }
 
@@ -196,3 +194,5 @@ void Quadcopter::Run() {
   return;
 }
 
+template class Quadcopter<Onboard::QuadcopterLogic>;
+template class Quadcopter<Onboard::GyrocopterLogic>;

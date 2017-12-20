@@ -14,9 +14,10 @@
 #include "Components/Simulation/Motor.hpp"
 #include "Components/Simulation/UWBRadio.hpp"
 #include "Components/Logic/QuadcopterLogic.hpp"
+#include "Components/Logic/GyrocopterLogic.hpp"
 
 namespace Simulation {
-
+template <class logicType>
 class Quadcopter : public SimulationObject {
  public:
   enum {
@@ -108,8 +109,7 @@ class Quadcopter : public SimulationObject {
     return;
   }
 
- private:
-
+ protected:
   //NOTE! You must add them in the order of the enum, above (FR>LE>RE>RI)
   void AddMotor(Vec3d position, Vec3d spinDirection,
                 Motor::PropellerHandedness handedness, double minSpeed,
@@ -119,7 +119,12 @@ class Quadcopter : public SimulationObject {
         Motor(_integrationTimer.GetMasterTimer(), position, spinDirection,
               handedness, minSpeed, maxSpeed, thrustFromSpeedSqr,
               torqueFromSpeedSqr, timeConst, inertia));
+    _motorSpeedCommands.push_back(0);
   }
+
+  logicType _logic;
+
+ private:
 
   Eigen::Matrix<double, 3, 3> _inertiaMatrix;
   Eigen::Matrix<double, 3, 3> _inertiaMatrixInv;
@@ -134,9 +139,7 @@ class Quadcopter : public SimulationObject {
   Vec3d _externalForce; //external force acting on vehicle, in [N], and expressed in world frame
 
   std::vector<Motor> _motors;
-  float _motorSpeedCommands[4];
-
-  Onboard::QuadcopterLogic _logic;
+  std::vector<float> _motorSpeedCommands;
 
   std::shared_ptr<UWBRadio> _radio;
 
