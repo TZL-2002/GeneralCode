@@ -14,7 +14,7 @@ class QuadcopterConstants {
     QC_TYPE_INVALID = 0,
     QC_TYPE_CF_STANDARD = 1,
     QC_TYPE_CF_BIGMOTORSPROPS = 2,
-    QC_TYPE_CF_HUMMINGBIRD = 3,
+    QC_TYPE_CF_LARGEQUAD = 3,
     QC_TYPE_CF_FEEDTHROUGH,
     QC_TYPE_COUNT,  //number of different types
   };
@@ -68,7 +68,7 @@ class QuadcopterConstants {
 
         valid = true;
         return;
-      case QC_TYPE_CF_HUMMINGBIRD:
+      case QC_TYPE_CF_LARGEQUAD:
         //TODO: Update with actual parameters
         mass = 0.6;
         inertia_xx = 3.02e-3f;
@@ -120,8 +120,8 @@ class QuadcopterConstants {
         return "QC_TYPE_CF_STANDARD";
       case QC_TYPE_CF_BIGMOTORSPROPS:
         return "QC_TYPE_CF_BIGMOTORSPROPS";
-      case QC_TYPE_CF_HUMMINGBIRD:
-        return "QC_TYPE_CF_HUMMINGBIRD";
+      case QC_TYPE_CF_LARGEQUAD:
+        return "QC_TYPE_CF_LARGEQUAD";
       case QC_TYPE_CF_FEEDTHROUGH:
         return "QC_TYPE_CF_FEEDTHROUGH";
       default:
@@ -142,8 +142,6 @@ class QuadcopterConstants {
   float attControl_timeConst_z;
 
   float lowBatteryThreshold;
-
-  int PWM_RATE;
 
   bool valid;
 

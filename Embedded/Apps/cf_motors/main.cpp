@@ -95,12 +95,12 @@ void initConstants() {
   mapConst_k_3_0[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
   mapConst_k_3_1[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
 
-  mapConst_k_1_0[QuadcopterConstants::QC_TYPE_CF_HUMMINGBIRD] = 0.0f;
-  mapConst_k_1_1[QuadcopterConstants::QC_TYPE_CF_HUMMINGBIRD] = 0.0f;
-  mapConst_k_2_0[QuadcopterConstants::QC_TYPE_CF_HUMMINGBIRD] = 1.0f;
-  mapConst_k_2_1[QuadcopterConstants::QC_TYPE_CF_HUMMINGBIRD] = 0.0f;
-  mapConst_k_3_0[QuadcopterConstants::QC_TYPE_CF_HUMMINGBIRD] = 0.0f;
-  mapConst_k_3_1[QuadcopterConstants::QC_TYPE_CF_HUMMINGBIRD] = 0.0f;
+  mapConst_k_1_0[QuadcopterConstants::QC_TYPE_CF_LARGEQUAD] = 0.0f;
+  mapConst_k_1_1[QuadcopterConstants::QC_TYPE_CF_LARGEQUAD] = 0.0f;
+  mapConst_k_2_0[QuadcopterConstants::QC_TYPE_CF_LARGEQUAD] = 1.0f;
+  mapConst_k_2_1[QuadcopterConstants::QC_TYPE_CF_LARGEQUAD] = 0.0f;
+  mapConst_k_3_0[QuadcopterConstants::QC_TYPE_CF_LARGEQUAD] = 0.0f;
+  mapConst_k_3_1[QuadcopterConstants::QC_TYPE_CF_LARGEQUAD] = 0.0f;
 
   mapConst_k_1_0[QuadcopterConstants::QC_TYPE_CF_STANDARD] = -86.19993685f;
   mapConst_k_1_1[QuadcopterConstants::QC_TYPE_CF_STANDARD] = 22.87189816f;
@@ -131,7 +131,7 @@ static void usage() {
 }
 
 int pwm_value_from_speed(const float speed, float battV) {
-  if (currentQuadType == QuadcopterConstants::QC_TYPE_CF_HUMMINGBIRD) {
+  if (currentQuadType == QuadcopterConstants::QC_TYPE_CF_LARGEQUAD) {
     // Formulate signal to send to ESC
 
     float period = 1000000/PPM_RATE; // PPM period in us
@@ -251,7 +251,7 @@ int testMotors(float desiredSpeed[4]) {
   printf("Arming = %d, %d\n", ret1, ret2);
 
   // If using ESCs, first go through arming sequence
-  if(currentQuadType == QuadcopterConstants::QC_TYPE_CF_HUMMINGBIRD){
+  if(currentQuadType == QuadcopterConstants::QC_TYPE_CF_LARGEQUAD){
     armESCs(fd);
   }
 
