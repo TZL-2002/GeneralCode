@@ -30,4 +30,9 @@ Gyrocopter::Gyrocopter(
   _logic.SetGyroSpeed(0);
 }
 
+void Gyrocopter::Run(){
+  Quadcopter::Run();
+  _motorSpeedCommands[4] = _logic.GetGyroSpeedCmd();
+}
+
 } /* namespace Simulation */

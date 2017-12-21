@@ -123,6 +123,7 @@ class Quadcopter : public SimulationObject {
   }
 
   logicType _logic;
+  std::vector<float> _motorSpeedCommands;
 
  private:
 
@@ -139,7 +140,6 @@ class Quadcopter : public SimulationObject {
   Vec3d _externalForce; //external force acting on vehicle, in [N], and expressed in world frame
 
   std::vector<Motor> _motors;
-  std::vector<float> _motorSpeedCommands;
 
   std::shared_ptr<UWBRadio> _radio;
 

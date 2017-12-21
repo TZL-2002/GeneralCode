@@ -177,7 +177,7 @@ void Quadcopter<logicType>::Run() {
   //Run the logic TODO: This assumes that the simulation & logic run at the same frequency...
   _logic.Run();
   //output the motor forces:
-  for (unsigned int i = 0; i < _motors.size(); i++) {
+  for (unsigned int i = 0; i < 4; i++) {
     _motorSpeedCommands[i] = _logic.GetMotorSpeedCmd(i);
   }
 

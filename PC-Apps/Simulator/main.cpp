@@ -45,7 +45,7 @@ int main(void) {
   //Create the quadcopter:
   uint8_t vehicleId = 1;  //For UWB network, commands, etc.
   Onboard::QuadcopterConstants::QuadcopterType quadcopterType =
-      Onboard::QuadcopterConstants::QC_TYPE_CF_STANDARD;
+      Onboard::QuadcopterConstants::QC_TYPE_CF_LARGEQUAD;
 
   Onboard::QuadcopterConstants vehConsts(quadcopterType);
   //Create the quadcopter:

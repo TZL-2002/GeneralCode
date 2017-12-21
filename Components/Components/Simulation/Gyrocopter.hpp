@@ -13,6 +13,7 @@ class Gyrocopter : public Quadcopter<Onboard::GyrocopterLogic> {
       Onboard::QuadcopterConstants::QuadcopterType quadcopterType,
       double onboardLogicPeriod,
       double gyroInertia);
+  void Run() override;
 };
 
 } /* namespace Simulation */

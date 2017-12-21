@@ -7,16 +7,16 @@ class GyrocopterLogic : public QuadcopterLogic {
   GyrocopterLogic(BaseTimer* const timer,
                   float onboardLogicPeriod);
 
-  float GetMotorSpeedCmd(unsigned i) const override {
-      assert(i < 5);
-      return _desMotorSpeeds[i];
-    }
+  float GetGyroSpeedCmd() const {
+    return _gyroSpeed;
+  }
 
   void SetGyroSpeed(float gyroSpeed){
-    _desMotorSpeeds[4] = gyroSpeed;
+    _gyroSpeed = gyroSpeed;
   }
+
  private:
-  float _desMotorSpeeds[5];  //[rad/s]
+  float _gyroSpeed;  //[rad/s]
 };
 
 } /* namespace Onboard */
