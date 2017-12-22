@@ -5,6 +5,8 @@
  * Effectively, centralized hard-coding.
  */
 
+#include <Eigen/Dense>
+
 namespace Onboard {
 
 class QuadcopterConstants {
@@ -51,7 +53,7 @@ class QuadcopterConstants {
         lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo
 
         valid = true;
-        return;
+        break;
       case QC_TYPE_CF_BIGMOTORSPROPS:
         mass = 39e-3;
         inertia_xx = 30e-6f;
@@ -67,7 +69,7 @@ class QuadcopterConstants {
         lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo
 
         valid = true;
-        return;
+        break;
       case QC_TYPE_CF_LARGEQUAD:
         //TODO: Update with actual parameters
         mass = 0.6;
@@ -84,7 +86,7 @@ class QuadcopterConstants {
         lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo
 
         valid = true;
-        return;
+        break;
       case QC_TYPE_CF_FEEDTHROUGH:
         // Use arbitrary constants since the vehicle will not be allowed to fly using this type
         valid = false;
@@ -110,8 +112,13 @@ class QuadcopterConstants {
         maxThrustValue = 0;
         prop0SpinDir = 0;
 
-        return;
+        break;
     }
+
+    inertiaMatrix << inertia_xx, 0,          0,
+                     0,          inertia_xx, 0,
+                     0,          0,          inertia_zz;
+    return;
   }
 
   static char const* GetNameString(QuadcopterType t) {
@@ -144,6 +151,8 @@ class QuadcopterConstants {
   float lowBatteryThreshold;
 
   bool valid;
+
+  Eigen::Matrix<float, 3, 3> inertiaMatrix;
 
 };
 
