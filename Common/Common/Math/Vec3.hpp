@@ -7,7 +7,7 @@
 #include <math.h>
 #include <limits>
 #include <cerrno>
-#include <Eigen/Dense>
+#include "Common/Math/OnboardMatrix.hpp"
 
 template<typename Real>
 class Vec3;
@@ -196,7 +196,7 @@ Vec3<Real> operator*(const int lhs, const Vec3<Real> rhs) {
 
 //Multiply with Matrix
 template<typename Real>
-Vec3<Real> operator*(const Eigen::Matrix<Real,3,3> lhs, const Vec3<Real> rhs) {
+Vec3<Real> operator*(const Onboard::Matrix<3,3> lhs, const Vec3<Real> rhs) {
   Vec3<Real> outVec(0,0,0);
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j < 3; j++) {
@@ -205,3 +205,17 @@ Vec3<Real> operator*(const Eigen::Matrix<Real,3,3> lhs, const Vec3<Real> rhs) {
   }
   return outVec;
 }
+
+// Include support for Matrices of type double if running offboard
+#ifndef _MICROCONTROLLER
+template<typename Real>
+Vec3<Real> operator*(const Eigen::Matrix<double,3,3> lhs, const Vec3<Real> rhs) {
+  Vec3<Real> outVec(0,0,0);
+  for (int i = 0; i < 3; i++) {
+    for (int j = 0; j < 3; j++) {
+      outVec[i] += lhs(i, j) * rhs[j];
+    }
+  }
+  return outVec;
+}
+#endif

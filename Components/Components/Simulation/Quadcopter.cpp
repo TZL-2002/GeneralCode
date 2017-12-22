@@ -102,26 +102,13 @@ void Quadcopter<logicType>::Run() {
   //totalForce_b +=
   //totalTorque_b +=
 
-  //todo cleaner solution
-  Vec3d angMomentum(0, 0, 0);  //_inertiaMatrix*omega;
-  for (int i = 0; i < 3; i++) {
-    for (int j = 0; j < 3; j++) {
-      angMomentum[i] += _inertiaMatrix(i, j) * _angVel[j];
-    }
-  }
+  Vec3d angMomentum = _inertiaMatrix*_angVel;
 
   for (auto m = _motors.begin(); m != _motors.end(); m++) {
     angMomentum += m->GetAngularMomentum();
   }
 
-  //todo cleaner solution
-  Vec3d angAcceleration(0, 0, 0);
-  for (int i = 0; i < 3; i++) {
-    for (int j = 0; j < 3; j++) {
-      angAcceleration[i] += _inertiaMatrixInv(i, j)
-          * (totalTorque_b - _angVel.Cross(angMomentum))[j];
-    }
-  }
+  Vec3d angAcceleration = _inertiaMatrixInv*(totalTorque_b - _angVel.Cross(angMomentum));
 
   //do the integration:
   Vec3d acc = Vec3d(0, 0, -9.81);  //gravity

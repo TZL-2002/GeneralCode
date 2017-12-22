@@ -5,7 +5,7 @@
  * Effectively, centralized hard-coding.
  */
 
-#include <Eigen/Dense>
+#include "Common/Math/OnboardMatrix.hpp"
 
 namespace Onboard {
 
@@ -115,9 +115,10 @@ class QuadcopterConstants {
         break;
     }
 
-    inertiaMatrix << inertia_xx, 0,          0,
-                     0,          inertia_xx, 0,
-                     0,          0,          inertia_zz;
+    inertiaMatrix(1,1) = inertia_xx;
+    inertiaMatrix(2,2) = inertia_xx;
+    inertiaMatrix(3,3) = inertia_zz;
+
     return;
   }
 
@@ -152,7 +153,7 @@ class QuadcopterConstants {
 
   bool valid;
 
-  Eigen::Matrix<float, 3, 3> inertiaMatrix;
+  Matrix<3, 3> inertiaMatrix = Onboard::ZeroMatrix<3,3>();
 
 };
 
