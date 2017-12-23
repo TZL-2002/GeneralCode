@@ -87,6 +87,10 @@ class Quadcopter : public SimulationObject {
     _externalForce = in;
   }
 
+  void SetExternalTorque(Vec3d in) {
+    _externalTorque = in;
+  }
+
   void GetEstimate(Vec3f &pos, Vec3f &vel, Rotationf &att,
                    Vec3f &angVel) const {
     _logic.GetEstimate(pos, vel, att, angVel);
@@ -138,6 +142,7 @@ class Quadcopter : public SimulationObject {
   Vec3d _angVel;
 
   Vec3d _externalForce; //external force acting on vehicle, in [N], and expressed in world frame
+  Vec3d _externalTorque; //external torque acting on vehicle, in [Nm], and expressed in world frame
 
   std::vector<Motor> _motors;
 

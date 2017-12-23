@@ -85,6 +85,9 @@ class QuadcopterConstants {
 
         lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo
 
+        gyroInertia = 0.00064; //TODO: Check this value
+        gyroCorrFactor = 0.8;
+
         valid = true;
         break;
       case QC_TYPE_CF_FEEDTHROUGH:
@@ -115,9 +118,9 @@ class QuadcopterConstants {
         break;
     }
 
+    inertiaMatrix(0,0) = inertia_xx;
     inertiaMatrix(1,1) = inertia_xx;
-    inertiaMatrix(2,2) = inertia_xx;
-    inertiaMatrix(3,3) = inertia_zz;
+    inertiaMatrix(2,2) = inertia_zz;
 
     return;
   }
@@ -139,6 +142,7 @@ class QuadcopterConstants {
 
   float mass, inertia_xx, inertia_zz, armLength;
   float propellerThrustFromSpeedSqr, propellerTorqueFromThrust, maxThrustValue;
+  float gyroInertia, gyroCorrFactor;
   int prop0SpinDir;
 
   //controller parameters:

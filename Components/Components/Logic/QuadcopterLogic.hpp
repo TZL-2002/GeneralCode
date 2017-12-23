@@ -126,7 +126,7 @@ class QuadcopterLogic {
     angVel = _kf.GetAngularVelocity();
   }
 
-  virtual float GetMotorSpeedCmd(unsigned i) const {
+  float GetMotorSpeedCmd(unsigned i) const {
     assert(i < 4);
     return _desMotorSpeeds[i];
   }
@@ -178,9 +178,6 @@ class QuadcopterLogic {
     return _firstPanicReason;
   }
  protected:
-  float _desMotorSpeeds[4];  //[rad/s]
-
- private:
 
   int GetRangingTargetPosition(const uint8_t id, Vec3f &posOut);
 
@@ -198,7 +195,7 @@ class QuadcopterLogic {
 
   void RunControllerFullyAutonomous();
   void RunControllerExternalAcceleration();
-  void RunControllerExternalRatesControl();
+  virtual void RunControllerExternalRatesControl();
 
   FlightState _state;
 
@@ -221,6 +218,7 @@ class QuadcopterLogic {
   //desired position:
   Vec3f _desPos;
 
+  float _desMotorSpeeds[4];  //[rad/s]
   float _desMotorForcesForTelemetry[4];  //[N]
   float _mass;  //[kg]
 

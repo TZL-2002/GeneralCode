@@ -27,7 +27,7 @@ Gyrocopter::Gyrocopter(
              Motor::PROP_CLOCKWISE, motorMinSpeed, motorMaxSpeed,
              0, 0, motorTimeConst,
              gyroInertia);
-  _logic.SetGyroSpeed(0);
+  _logic.SetGyroSpeed(400);
 }
 
 void Gyrocopter::Run(){

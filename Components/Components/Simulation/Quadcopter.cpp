@@ -24,6 +24,7 @@ Quadcopter<logicType>::Quadcopter(
       _att(Rotationd::Identity()),
       _angVel(0, 0, 0),
       _externalForce(0, 0, 0),
+      _externalTorque(0, 0, 0),
       _stdDevAccNoise(ACCELEROMETER_NOISE_STD_DEV),  //No idea if this is accurate or not...
       _stdDevRateGyroNoise(RATE_GYRO_NOISE_STD_DEV),  //guesstimated from some flight data. Probably not very accurate
       _generator(),
@@ -96,6 +97,8 @@ void Quadcopter<logicType>::Run() {
     totalForce_b += m->GetForce();
     totalTorque_b += m->GetTorque();
   }
+
+  totalTorque_b += _att.Inverse()*_externalTorque;
 
   //add noise
   //TODO FIXME

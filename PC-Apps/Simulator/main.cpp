@@ -40,6 +40,8 @@ int main(void) {
   const double dt = 1.0 / 500.0;  //run the simulation at this rate
 
   const double endTime = 10.0f;  //[s]
+  const double disturbanceStartTime = 3.3;
+  const double disturbanceEndTime = 6.6;
   ManualTimer simTimer;
 
   //Create the quadcopter:
@@ -80,7 +82,7 @@ int main(void) {
   Eigen::Matrix<double, 3, 3> inertiaMatrix;
   inertiaMatrix << inertia_xx, 0, 0, 0, inertia_yy, 0, 0, 0, inertia_zz;
 
-  double gyroInertia = 0.00064;//TODO: Check this value
+  double gyroInertia = vehConsts.gyroInertia;
 
 //  mass and inertiaMatrix should already include the mass and inertia of the momentum wheel.
   std::shared_ptr<Simulation::Gyrocopter> quad;
@@ -173,6 +175,16 @@ int main(void) {
   Timer timerOffboardMainLoop(&simTimer);
 
   while (t.GetSeconds<double>() < endTime) {
+
+    if (t.GetSeconds<double>() > disturbanceStartTime &&
+        t.GetSeconds<double>() < disturbanceEndTime){
+      Vec3d externalTorque(0.1, 0, 0);
+      quad->SetExternalTorque(externalTorque);
+    } else {
+      Vec3d externalTorque(0, 0, 0);
+      quad->SetExternalTorque(externalTorque);
+    }
+
     quad->Run();
     uwbNetwork->Run();
     simTimer.AdvanceMicroSeconds(uint64_t(dt * 1e6));
