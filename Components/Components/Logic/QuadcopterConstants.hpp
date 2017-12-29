@@ -81,7 +81,7 @@ class QuadcopterConstants {
         propellerTorqueFromThrust = 0.01716;  //??? [N.m/N]
         prop0SpinDir = 1;  //prop zero spins upwards
 
-        maxThrustValue = 1.5f * 9.81f * mass;  //todo (?)
+        maxThrustValue = 3.8f*4;  //todo (?)
 
         lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo
 

@@ -39,9 +39,9 @@ int main(void) {
   //Basic timing:
   const double dt = 1.0 / 500.0;  //run the simulation at this rate
 
-  const double endTime = 10.0f;  //[s]
-  const double disturbanceStartTime = 3.3;
-  const double disturbanceEndTime = 6.6;
+  const double endTime = 20.0f;  //[s]
+  const double disturbanceStartTime = 10;
+  const double disturbanceEndTime = 10.01;
   ManualTimer simTimer;
 
   //Create the quadcopter:
@@ -60,16 +60,16 @@ int main(void) {
   double propTorqueFromSpeedSqr = vehConsts.propellerTorqueFromThrust
       * vehConsts.propellerThrustFromSpeedSqr;
 
-  double motorTimeConst = 0.00;  //totally made up. [s]
+  double motorTimeConst = 0;  //totally made up. [s]
   double motorInertia = 0;  //Motor & Propeller. Set to zero for now. [kg.m**2]
   double motorMinSpeed = 0;  //[rad/s]
-  double motorMaxSpeed = 2700;  //[rad/s]
+  double motorMaxSpeed = 770;  //[rad/s]
 
   Vec3d centreOfMassError = Vec3d(0, 0, 0);
 
   //Mocap system:
   double const periodMocapSystem = 1.0 / 200.0;  //[s] time between mocap measurments
-  double const periodOffboardMainLoop = 1.0 / 50.0;  //[s] time between offboard main loop runs
+  double const periodOffboardMainLoop = 1.0 / 200.0;  //[s] time between offboard main loop runs
 
   double const timeDelayOffboardControlLoopTrue = 0.03;  //[s] TODO: we should measure this!
   double const timeDelayOffboardControlLoopEstimate = 0.03;  //[s]
@@ -178,7 +178,7 @@ int main(void) {
 
     if (t.GetSeconds<double>() > disturbanceStartTime &&
         t.GetSeconds<double>() < disturbanceEndTime){
-      Vec3d externalTorque(0.1, 0, 0);
+      Vec3d externalTorque(5, 0, 0);
       quad->SetExternalTorque(externalTorque);
     } else {
       Vec3d externalTorque(0, 0, 0);
