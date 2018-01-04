@@ -28,7 +28,9 @@ Quadcopter<logicType>::Quadcopter(
       _stdDevAccNoise(ACCELEROMETER_NOISE_STD_DEV),  //No idea if this is accurate or not...
       _stdDevRateGyroNoise(RATE_GYRO_NOISE_STD_DEV),  //guesstimated from some flight data. Probably not very accurate
       _generator(),
-      _normalDistribution(0, 1) {
+      _normalDistribution(0, 1),
+      _timerOnboardLogic(masterTimer),
+      _onboardLogicPeriod(onboardLogicPeriod) {
 
   // Create the motors
   //NOTE: the order you add must match the IDs used by the motors app, i.e. the first motor
@@ -142,42 +144,44 @@ void Quadcopter<logicType>::Run() {
   _angVel = newangVel;
 
   //Run the onboard logic:
+  if(_timerOnboardLogic.GetSeconds<double>() > _onboardLogicPeriod) {
+    _timerOnboardLogic.AdjustTimeBySeconds(-_onboardLogicPeriod);
 
-  //TODO: worry about timing for these sensors (should they really be updating every loop?)
-  //TODO: Battery simulation to be done.
-  const float battVoltage = 3.7f;
-  const float battCurrent = -1.0f;
-  _logic.SetBatteryMeasurement(battVoltage, battCurrent);
+    //TODO: worry about timing for these sensors (should they really be updating every loop?)
+    //TODO: Battery simulation to be done.
+    const float battVoltage = 3.7f;
+    const float battCurrent = -1.0f;
+    _logic.SetBatteryMeasurement(battVoltage, battCurrent);
 
-  Vec3f rateGyroMeas(_angVel);  // TODO + noise, scaling error, biases
-  rateGyroMeas += Vec3f(float(_normalDistribution(_generator)),
-                        float(_normalDistribution(_generator)),
-                        float(_normalDistribution(_generator)))
-      * float(_stdDevRateGyroNoise);
-  _logic.SetIMUMeasurementRateGyro(rateGyroMeas.x, rateGyroMeas.y,
-                                   rateGyroMeas.z);
+    Vec3f rateGyroMeas(_angVel);  // TODO + noise, scaling error, biases
+    rateGyroMeas += Vec3f(float(_normalDistribution(_generator)),
+                          float(_normalDistribution(_generator)),
+                          float(_normalDistribution(_generator)))
+        * float(_stdDevRateGyroNoise);
+    _logic.SetIMUMeasurementRateGyro(rateGyroMeas.x, rateGyroMeas.y,
+                                     rateGyroMeas.z);
 
-  Vec3f accMeas = Vec3f(_att.Inverse() * (acc + Vec3d(0, 0, 9.81)));  // TODO + noise, scaling error, biases
-  accMeas += Vec3f(float(_normalDistribution(_generator)),
-                   float(_normalDistribution(_generator)),
-                   float(_normalDistribution(_generator)))
-      * float(_stdDevAccNoise);
-  _logic.SetIMUMeasurementAccelerometer(accMeas.x, accMeas.y, accMeas.z);
+    Vec3f accMeas = Vec3f(_att.Inverse() * (acc + Vec3d(0, 0, 9.81)));  // TODO + noise, scaling error, biases
+    accMeas += Vec3f(float(_normalDistribution(_generator)),
+                     float(_normalDistribution(_generator)),
+                     float(_normalDistribution(_generator)))
+        * float(_stdDevAccNoise);
+    _logic.SetIMUMeasurementAccelerometer(accMeas.x, accMeas.y, accMeas.z);
 
-  //Run the logic TODO: This assumes that the simulation & logic run at the same frequency...
-  _logic.Run();
-  //output the motor forces:
-  for (unsigned int i = 0; i < 4; i++) {
-    _motorSpeedCommands[i] = _logic.GetMotorSpeedCmd(i);
-  }
+    _logic.Run();
+    //output the motor forces:
+    for (unsigned int i = 0; i < 4; i++) {
+      _motorSpeedCommands[i] = _logic.GetMotorSpeedCmd(i);
+    }
 
-  if (_radio) {
-    //Talk to the UWB radio:
-    _radio->SetPosition(_pos);
-    _radio->SetNextRangingTarget(_logic.GetNextUWBRangingTarget());
-    if (_radio->GetHaveNewMeasurement()) {
-      UWBRadio::RangingMeasurement meas = _radio->GetMeasurement();
-      _logic.SetUWBMeasurement(meas.range, meas.responderId, meas.failure);
+    if (_radio) {
+      //Talk to the UWB radio:
+      _radio->SetPosition(_pos);
+      _radio->SetNextRangingTarget(_logic.GetNextUWBRangingTarget());
+      if (_radio->GetHaveNewMeasurement()) {
+        UWBRadio::RangingMeasurement meas = _radio->GetMeasurement();
+        _logic.SetUWBMeasurement(meas.range, meas.responderId, meas.failure);
+      }
     }
   }
 

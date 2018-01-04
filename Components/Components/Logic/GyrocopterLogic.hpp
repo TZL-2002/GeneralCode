@@ -1,5 +1,6 @@
 #include "QuadcopterLogic.hpp"
 #include "Components/Logic/GyrocopterAngularVelocityController.hpp"
+#include "Components/Logic/GyrocopterAttitudeController.hpp"
 
 namespace Onboard {
 
@@ -17,9 +18,11 @@ class GyrocopterLogic : public QuadcopterLogic {
   }
 
  private:
+  void RunControllerExternalAcceleration() override;
   void RunControllerExternalRatesControl() override;
 
   GyrocopterAngularVelocityController _gyroAngVelCtrl;
+  GyrocopterAttitudeController _gyroAttCtr;
 
   float _gyroSpeed;  //[rad/s]
 };

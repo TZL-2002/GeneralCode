@@ -153,6 +153,9 @@ class Quadcopter : public SimulationObject {
 
   std::default_random_engine _generator;
   std::normal_distribution<double> _normalDistribution;
+
+  Timer _timerOnboardLogic;
+  double _onboardLogicPeriod;
 };
 
 }  //namespace Simulation

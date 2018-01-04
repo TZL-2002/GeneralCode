@@ -86,7 +86,10 @@ class QuadcopterConstants {
         lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo
 
         gyroInertia = 0.00064; //TODO: Check this value
-        gyroCorrFactor = 0.8;
+
+        gyroCorrFactor = 1.0f;
+        angVelControl_timeConst_xy = 0.0377f;
+        attControl_timeConst_xy = 0.0755f;
 
         valid = true;
         break;

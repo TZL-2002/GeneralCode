@@ -37,7 +37,7 @@ string toCSV(const Vec3<Real> v) {
 int main(void) {
   ////////////////////////////////////////////
   //Basic timing:
-  const double dt = 1.0 / 500.0;  //run the simulation at this rate
+  const double dt = 1.0 / 10000.0;  //run the simulation at this rate
 
   const double endTime = 20.0f;  //[s]
   const double disturbanceStartTime = 10;
@@ -60,7 +60,7 @@ int main(void) {
   double propTorqueFromSpeedSqr = vehConsts.propellerTorqueFromThrust
       * vehConsts.propellerThrustFromSpeedSqr;
 
-  double motorTimeConst = 0;  //totally made up. [s]
+  double motorTimeConst = 0.01;  //totally made up. [s]
   double motorInertia = 0;  //Motor & Propeller. Set to zero for now. [kg.m**2]
   double motorMinSpeed = 0;  //[rad/s]
   double motorMaxSpeed = 770;  //[rad/s]
@@ -69,10 +69,11 @@ int main(void) {
 
   //Mocap system:
   double const periodMocapSystem = 1.0 / 200.0;  //[s] time between mocap measurments
-  double const periodOffboardMainLoop = 1.0 / 200.0;  //[s] time between offboard main loop runs
+  double const periodOffboardMainLoop = 1.0 / 50.0;  //[s] time between offboard main loop runs
+  double const periodOnboardLogic = 1.0 / 500.0; //[s] time between onboard logic runs
 
-  double const timeDelayOffboardControlLoopTrue = 0.03;  //[s] TODO: we should measure this!
-  double const timeDelayOffboardControlLoopEstimate = 0.03;  //[s]
+  double const timeDelayOffboardControlLoopTrue = 0.0;  //[s] TODO: we should measure this!
+  double const timeDelayOffboardControlLoopEstimate = 0.0;  //[s]
 
   //noise in the UWB system:
   double uwbNoiseStdDev = 50e-3;  //[m]
@@ -84,15 +85,15 @@ int main(void) {
 
   double gyroInertia = vehConsts.gyroInertia;
 
-//  mass and inertiaMatrix should already include the mass and inertia of the momentum wheel.
+  //mass and inertiaMatrix should already include the mass and inertia of the momentum wheel.
   std::shared_ptr<Simulation::Gyrocopter> quad;
   quad.reset(
       new Simulation::Gyrocopter(&simTimer, mass, inertiaMatrix, armLength,
                                  centreOfMassError, motorMinSpeed,
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
-                                 motorInertia, vehicleId, quadcopterType, dt,
-                                 gyroInertia));
+                                 motorInertia, vehicleId, quadcopterType,
+                                 periodOnboardLogic, gyroInertia));
 //  std::shared_ptr<Simulation::Quadcopter<Onboard::QuadcopterLogic>> quad;
 //  quad.reset(
 //      new Simulation::Quadcopter<Onboard::QuadcopterLogic>(
@@ -100,7 +101,8 @@ int main(void) {
 //                                   centreOfMassError, motorMinSpeed,
 //                                   motorMaxSpeed, propThrustFromSpeedSqr,
 //                                   propTorqueFromSpeedSqr, motorTimeConst,
-//                                   motorInertia, vehicleId, quadcopterType, dt));
+//                                   motorInertia, vehicleId, quadcopterType,
+//                                   periodOnboardLogic));
 
   //Create other UWB objects:
   double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.
@@ -141,7 +143,7 @@ int main(void) {
   Onboard::QuadcopterPositionController ctrlPos;
 
   SafetyNet safetyNet;
-  const float timeConstYaw = 1.0f;
+  //const float timeConstYaw = 1.0f;
   const float posControl_natFreq = 1.0f;
   const float posControl_damping = 0.7f;
   ctrlPos.SetParameters(posControl_natFreq, posControl_damping);
@@ -248,23 +250,23 @@ int main(void) {
                                                         Vec3f(0, 0, 0));
 
         //ugly, lazy hack -- there will be a nicer, geometric trick to do this too, no euler angles
-        double yaw = estState.att.ToEulerYPR()[0];
-        Rotationf yawCorrection = Rotationd::FromEulerYPR(float(yaw), 0, 0);
-        Vec3f cmdAccYawed = yawCorrection.Inverse() * cmdAcc;
-
-        double yawError = desYawAngleDeg * M_PI / 180 - yaw;
-        if (yawError > M_PI) {
-          yawError -= 2 * M_PI;
-        } else if (yawError < -M_PI) {
-          yawError += 2 * M_PI;
-        }
-
-        float const desYawRate = yawError / timeConstYaw;
+//        double yaw = estState.att.ToEulerYPR()[0];
+//        Rotationf yawCorrection = Rotationd::FromEulerYPR(float(yaw), 0, 0);
+//        Vec3f cmdAccYawed = yawCorrection.Inverse() * cmdAcc;
+//
+//        double yawError = desYawAngleDeg * M_PI / 180 - yaw;
+//        if (yawError > M_PI) {
+//          yawError -= 2 * M_PI;
+//        } else if (yawError < -M_PI) {
+//          yawError += 2 * M_PI;
+//        }
+//
+//        float const desYawRate = yawError / timeConstYaw;
 
         //Publish the commands:
         RadioTypes::RadioMessageDecoded::CreateAccelerationCommand(vehicleId, 0,
-                                                                   cmdAccYawed,
-                                                                   desYawRate,
+                                                                   cmdAcc,
+                                                                   desYawAngleDeg * M_PI / 180.0,
                                                                    rawMsg.raw);
       } else if (controllerType == CTRL_ONBOARD_UWB) {
         RadioTypes::RadioMessageDecoded::CreatePositionCommand(vehicleId, 0,

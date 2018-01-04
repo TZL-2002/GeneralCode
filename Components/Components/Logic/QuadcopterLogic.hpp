@@ -194,7 +194,7 @@ class QuadcopterLogic {
   }
 
   void RunControllerFullyAutonomous();
-  void RunControllerExternalAcceleration();
+  virtual void RunControllerExternalAcceleration();
   virtual void RunControllerExternalRatesControl();
 
   FlightState _state;
