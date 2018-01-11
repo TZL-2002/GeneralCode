@@ -34,7 +34,8 @@
 #include "Common/Time/Timer.hpp"
 #include "Components/Logic/QuadcopterConstants.hpp"
 
-#include "drivers/boards/crazyflie/board_config.h"
+//#include "drivers/boards/crazyflie/board_config.h"
+const int TIME_SCALING = 10; // Should be TIM_SCALE from above header, but TIM_SCALE evaluates as 0 for some reason
 
 static volatile bool thread_running = false; /**< Daemon status flag */
 static int daemon_task; /**< Handle of daemon task / thread */
@@ -61,8 +62,8 @@ volatile float batt_v = 4.1;
 float const battFiltConst = 0.01;
 
 // Min and Max PPM widths in us
-const int ESC_PPM_MIN = 1000;
-const int ESC_PPM_MAX = 2000;
+const int ESC_PERIOD_MIN = 1000;
+const int ESC_PERIOD_MAX = 2000;
 
 using namespace Onboard;
 
@@ -75,7 +76,7 @@ float mapConst_k_2_1[QuadcopterConstants::QC_TYPE_COUNT];
 float mapConst_k_3_0[QuadcopterConstants::QC_TYPE_COUNT];
 float mapConst_k_3_1[QuadcopterConstants::QC_TYPE_COUNT];
 
-int PPM_RATE = 400; // Used for ESC control only (Hz)
+int PWM_RATE = 400; // Used for ESC control only (Hz)
 
 void initConstants() {
   //Populate the constants:
@@ -134,23 +135,22 @@ int pwm_value_from_speed(const float speed, float battV) {
   if (currentQuadType == QuadcopterConstants::QC_TYPE_CF_LARGEQUAD) {
     // Formulate signal to send to ESC
 
-    float period = 1000000/PPM_RATE; // PPM period in us
+    float desPWM = 1048 + 1.457f*speed;
 
-    //TODO: Find mapping between speed in rad/s and pwm_val in us
-    // For now assume that speed is the desired PPM width given in us
+    if (desPWM < ESC_PERIOD_MIN) {
+      desPWM = ESC_PERIOD_MIN;
+    } else if (desPWM > ESC_PERIOD_MAX) {
+      desPWM = ESC_PERIOD_MAX;
+    }
+
+    float period = 1000000/PWM_RATE; // PWM period in us
 
     // Because a high motor signal pulls the line low, invert the signal
     // We need to do this because of the pullup resistor added in place of the CF motors
-    int pwm_val = (int)(period - speed);
-
-    if (pwm_val < ESC_PPM_MIN){
-      pwm_val = ESC_PPM_MIN;
-    } else if (pwm_val > ESC_PPM_MAX){
-      pwm_val = ESC_PPM_MAX;
-    }
+    int pwm_val = (int)(period - desPWM);
 
     // We must scale the value sent to ioctl due to the fact that the clock frequency is scaled
-    return pwm_val*TIM_SCALE;
+    return pwm_val*TIME_SCALING;
 
   } else {
     float const MIN_BATT_V = 3.1f;
@@ -190,19 +190,19 @@ int armESCs(int fd) {
   Timer t(&hwtimer);
 
   //Time in seconds
-  const float OFF_TIME = 1;
-  const float RAMP_UP = OFF_TIME + 0.5f;
-  const float RAMP_DOWN = RAMP_UP + 0.51f;
+  const float OFF_TIME = 1.0f;
+  const float RAMP_UP = OFF_TIME + 1.0f;
+  const float RAMP_DOWN = RAMP_UP + 1.0f;
 
   const float batt_v = 0; // Satisfy pwm_value_from_speed input requirements. Probably a better way to do this.
 
-  int ppm_val; // Given in microseconds
+  int pwm_val; // Given in microseconds
 
   printf("Starting ESC arming procedure... \n");
   while(t.GetSeconds<float>() < OFF_TIME){
-    ppm_val = ESC_PPM_MIN; // Motors off
+    pwm_val = ESC_PERIOD_MIN; // Motors off
     for(int i=0; i < 4; i++){
-      ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(ppm_val, batt_v));
+      ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(pwm_val, batt_v));
     }
     usleep(updatePeriod_us);
   }
@@ -210,9 +210,9 @@ int armESCs(int fd) {
   printf("Ramping up.\n");
   while(t.GetSeconds<float>() < RAMP_UP){
     // Ramp from 1000 to 2000 i.e. from motors off to full speed
-    ppm_val = ESC_PPM_MIN + (t.GetSeconds<float>() - OFF_TIME)/(RAMP_UP - OFF_TIME)*(ESC_PPM_MAX - ESC_PPM_MIN);
+    pwm_val = ESC_PERIOD_MIN + (t.GetSeconds<float>() - OFF_TIME)/(RAMP_UP - OFF_TIME)*(ESC_PERIOD_MAX - ESC_PERIOD_MIN);
     for(int i=0; i < 4; i++){
-      ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(ppm_val, batt_v));
+      ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(pwm_val, batt_v));
     }
     usleep(updatePeriod_us);
   }
@@ -220,9 +220,9 @@ int armESCs(int fd) {
   printf("Ramping down.\n");
   while(t.GetSeconds<float>() < RAMP_DOWN){
     // Ramp from 2000 to 1000 i.e. from motors full speed to off
-    ppm_val = ESC_PPM_MAX - (t.GetSeconds<float>() - RAMP_UP)/(RAMP_DOWN - RAMP_UP)*(ESC_PPM_MAX - ESC_PPM_MIN);
+    pwm_val = ESC_PERIOD_MAX - (t.GetSeconds<float>() - RAMP_UP)/(RAMP_DOWN - RAMP_UP)*(ESC_PERIOD_MAX - ESC_PERIOD_MIN);
     for(int i=0; i < 4; i++){
-      ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(ppm_val, batt_v));
+      ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(pwm_val, batt_v));
     }
     usleep(updatePeriod_us);
   }
@@ -256,7 +256,7 @@ int testMotors(float desiredSpeed[4]) {
   }
 
   Timer t(&hwtimer);
-  const float RUN_TIME = 5.0f;
+  const float RUN_TIME = 30.0f;
   struct battery_status_s batt;
 
   unsigned const printPeriod_us = 500000;
