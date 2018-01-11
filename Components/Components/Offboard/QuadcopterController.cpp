@@ -3,30 +3,16 @@
 using namespace Offboard;
 
 QuadcopterController::QuadcopterController() {
-  //control (tuning) parameters:
-  const float posControl_natFreq = 2.0f;
-  const float posControl_damping = 0.7f;
-
-  const float attControl_timeConst_xy = 0.20f;  //roll&pitch
-  const float attControl_timeConst_z = 1.0f;  //yaw
-
-  _posCtrl.SetParameters(posControl_natFreq, posControl_damping);
-  _attCtr.SetParameters(attControl_timeConst_xy, attControl_timeConst_z);
-
   _minVerticalProperAcceleration = 0.5 * 9.81;  //we can fall at ~ 0.5*gravity
   _maxProperAcc = 20;
 }
 
 void QuadcopterController::SetParameters(
     const double posControl_natFreq, const double posControl_damping,
-    const double attControl_timeConst_xy, const double attControl_timeConst_z,
-    const double minVerticalProperAcceleration, const double maxProperAcc) {
+    const double attControl_timeConst_xy, const double attControl_timeConst_z) {
 
   _posCtrl.SetParameters(posControl_natFreq, posControl_damping);
   _attCtr.SetParameters(attControl_timeConst_xy, attControl_timeConst_z);
-
-  _minVerticalProperAcceleration = minVerticalProperAcceleration;
-  _maxProperAcc = maxProperAcc;
 
 }
 

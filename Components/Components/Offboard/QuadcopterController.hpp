@@ -22,9 +22,7 @@ class QuadcopterController {
   void SetParameters(const double posControl_natFreq,
                      const double posControl_damping,
                      const double attControl_timeConst_xy,
-                     const double attControl_timeConst_z,
-                     const double minVerticalProperAcceleration,
-                     const double maxProperAcc);
+                     const double attControl_timeConst_z);
 
   /**! Run full feedback controller.
    * Can set the desired velocity, attitude and angular velocity to zero if feedforwards aren't available.
