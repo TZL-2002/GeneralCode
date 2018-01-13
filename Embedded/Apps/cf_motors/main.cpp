@@ -46,6 +46,7 @@ int cf_motors_thread(int argc, char *argv[]);
 int pwm_value_from_speed(const float speed, float battV);
 void initConstants();
 int armESCs(int fd);
+int invert_and_scale_pwm_value(float pwmUninverted);
 
 const unsigned LOOP_FREQUENCY = 1000;  //Hz
 const uint32_t updatePeriod_us = 1000000 / LOOP_FREQUENCY;
@@ -77,6 +78,7 @@ float mapConst_k_3_0[QuadcopterConstants::QC_TYPE_COUNT];
 float mapConst_k_3_1[QuadcopterConstants::QC_TYPE_COUNT];
 
 int PWM_RATE = 400; // Used for ESC control only (Hz)
+float period = 1000000/PWM_RATE; // PWM period in us
 
 void initConstants() {
   //Populate the constants:
@@ -143,26 +145,18 @@ int pwm_value_from_speed(const float speed, float battV) {
       desPWM = ESC_PERIOD_MAX;
     }
 
-    float period = 1000000/PWM_RATE; // PWM period in us
+  	// We must scale the value sent to ioctl due to the fact that the clock frequency is scaled
+  	return invert_and_scale_pwm_value(desPWM);
+	} else {
+	float const MIN_BATT_V = 3.1f;
+	float const MAX_BATT_V = 4.1f;
 
-    // Because a high motor signal pulls the line low, invert the signal
-    // We need to do this because of the pullup resistor added in place of the CF motors
-    int pwm_val = (int)(period - desPWM);
-
-    // We must scale the value sent to ioctl due to the fact that the clock frequency is scaled
-    return pwm_val*TIME_SCALING;
-
-  } else {
-    float const MIN_BATT_V = 3.1f;
-    float const MAX_BATT_V = 4.1f;
-
-    if (battV < MIN_BATT_V) {
-      battV = MIN_BATT_V;
-    } else if (battV > MAX_BATT_V) {
-      battV = MAX_BATT_V;
-    }
-
-    float const k_1 = mapConst_k_1_0[currentQuadType]
+	if (battV < MIN_BATT_V) {
+	  battV = MIN_BATT_V;
+	} else if (battV > MAX_BATT_V) {
+	  battV = MAX_BATT_V;
+	}
+	float const k_1 = mapConst_k_1_0[currentQuadType]
         + mapConst_k_1_1[currentQuadType] * battV;
     float const k_2 = mapConst_k_2_0[currentQuadType]
         + mapConst_k_2_1[currentQuadType] * battV;
@@ -183,6 +177,13 @@ int pwm_value_from_speed(const float speed, float battV) {
   }
 }
 
+int invert_and_scale_pwm_value(float desPWM){
+  // Because a high motor signal pulls the line low, invert the signal
+  // We need to do this because of the pullup resistor added in place of the CF motors
+  return (int)(period - desPWM)*TIME_SCALING;
+}
+
+
 int armESCs(int fd) {
   // This function mimics moving throttle from 0 to full and back to 0
   // TODO: Check if leaving the motors off for a few seconds is enough to arm
@@ -202,7 +203,7 @@ int armESCs(int fd) {
   while(t.GetSeconds<float>() < OFF_TIME){
     pwm_val = ESC_PERIOD_MIN; // Motors off
     for(int i=0; i < 4; i++){
-      ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(pwm_val, batt_v));
+      ioctl(fd, PWM_SERVO_SET(i), invert_and_scale_pwm_value(pwm_val));
     }
     usleep(updatePeriod_us);
   }
@@ -212,7 +213,7 @@ int armESCs(int fd) {
     // Ramp from 1000 to 2000 i.e. from motors off to full speed
     pwm_val = ESC_PERIOD_MIN + (t.GetSeconds<float>() - OFF_TIME)/(RAMP_UP - OFF_TIME)*(ESC_PERIOD_MAX - ESC_PERIOD_MIN);
     for(int i=0; i < 4; i++){
-      ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(pwm_val, batt_v));
+      ioctl(fd, PWM_SERVO_SET(i), invert_and_scale_pwm_value(pwm_val));
     }
     usleep(updatePeriod_us);
   }
@@ -222,7 +223,7 @@ int armESCs(int fd) {
     // Ramp from 2000 to 1000 i.e. from motors full speed to off
     pwm_val = ESC_PERIOD_MAX - (t.GetSeconds<float>() - RAMP_UP)/(RAMP_DOWN - RAMP_UP)*(ESC_PERIOD_MAX - ESC_PERIOD_MIN);
     for(int i=0; i < 4; i++){
-      ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(pwm_val, batt_v));
+      ioctl(fd, PWM_SERVO_SET(i), invert_and_scale_pwm_value(pwm_val));
     }
     usleep(updatePeriod_us);
   }
@@ -256,7 +257,7 @@ int testMotors(float desiredSpeed[4]) {
   }
 
   Timer t(&hwtimer);
-  const float RUN_TIME = 30.0f;
+  const float RUN_TIME = 10.0f;
   struct battery_status_s batt;
 
   unsigned const printPeriod_us = 500000;
@@ -294,6 +295,7 @@ int testMotors(float desiredSpeed[4]) {
   }
 
   //Make sure we exit with motors off:
+  //TODO: Do we need to send a signal of 1000us instead of 0?
   for (int i = 0; i < 4; i++) {
     int ret = ioctl(fd, PWM_SERVO_SET(i), 0);
 
