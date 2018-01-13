@@ -40,6 +40,45 @@ __END_DECLS
 #include "Components/Logic/QuadcopterLogic.hpp"
 #include "Common/DataTypes/TelemetryPacket.hpp"
 
+//->
+//For the current sensor. This is ugly, should probably be moved elsewhere:
+#include <fcntl.h>
+#include <stdio.h>
+#include <arch/board/board.h>
+#include <drivers/drv_adc.h>
+
+int fd_adc = -1;
+int const currentSensorChannel = 2;
+int const voltageSensorChannel = 3;//@conrad?
+
+float currentMeas(0.0f), voltageMeas(0.0f);
+int GetCurrentMeasurement(void);
+int GetCurrentMeasurement(void) {
+  if (fd_adc<=0) {
+    return -1.0f;
+  }
+
+  adc_msg_s data[12];
+  ssize_t count = read(fd_adc, data, sizeof(data));
+
+  if (count < 0) {
+    return -1;
+  }
+  unsigned channels = count / sizeof(data[0]);
+
+  for (unsigned j = 0; j < channels; j++) {
+    if (currentSensorChannel == data[j].am_channel) {
+      currentMeas = float(data[j].am_data); // TODO: Explain and move in apposite class
+    }
+    if (voltageSensorChannel == data[j].am_channel) {
+      voltageMeas = float(data[j].am_data);
+    }
+  }
+  //didn't find the right channel!
+  return 0;
+}
+//<-
+
 static volatile bool thread_running = false; /**< Daemon status flag */
 static int daemon_task; /**< Handle of daemon task / thread */
 static volatile bool syslink_ready = false;
@@ -133,6 +172,15 @@ int logicThread(int argc, char *argv[]) {
   if (!orb_sub_radioSendReady) {
     orb_sub_radioSendReady = orb_subscribe(ORB_ID(radio_send_ready));
   }
+
+  //->
+  //For CF current sensor:
+  fd_adc = open(ADC0_DEVICE_PATH, O_RDONLY);
+
+  if (fd_adc < 0) {
+    printf("ERROR: can't open ADC device\n");
+  }
+  //<-
 
   static struct hrt_call ol_tick_call;
   memset(&ol_tick_call, 0, sizeof(ol_tick_call));
@@ -243,7 +291,12 @@ int logicThread(int argc, char *argv[]) {
     orb_check(orb_sub_battery, &updated);
     if (updated) {
       orb_copy(ORB_ID(battery_status), orb_sub_battery, &batt);
-      logic.SetBatteryMeasurement(batt.voltage_v, batt.current_a);
+      if (batt.current_a < 0) {
+        GetCurrentMeasurement();
+        logic.SetBatteryMeasurement(voltageMeas, currentMeas);
+      } else {
+        logic.SetBatteryMeasurement(voltageMeas, batt.current_a);
+      }
     }
 
     updated = false;
@@ -514,6 +567,19 @@ int quad_main(int argc, char *argv[]) {
       logic.PrintStatus();
       usleep((TEST_TIME - 1) * 1000 * 1000);
       logic.TestMotors(false, 0);
+      return 0;
+    }
+
+    if (!strcmp(argv[2], "current")){
+      const unsigned TEST_TIME = 5;
+      printf("Running current test for %ds\n", TEST_TIME);
+      for(unsigned i=0; i<100*TEST_TIME; i++){
+        GetCurrentMeasurement();
+        printf("i = %6.3fA\n", double(currentMeas));
+        printf("v = %6.3fV\n", double(voltageMeas));
+        usleep(10 * 1000);
+      }
+      return 0;
     }
   }
 
