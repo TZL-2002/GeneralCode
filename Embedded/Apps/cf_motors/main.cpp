@@ -148,15 +148,15 @@ int pwm_value_from_speed(const float speed, float battV) {
   	// We must scale the value sent to ioctl due to the fact that the clock frequency is scaled
   	return invert_and_scale_pwm_value(desPWM);
 	} else {
-	float const MIN_BATT_V = 3.1f;
-	float const MAX_BATT_V = 4.1f;
+    float const MIN_BATT_V = 3.1f;
+    float const MAX_BATT_V = 4.1f;
 
-	if (battV < MIN_BATT_V) {
-	  battV = MIN_BATT_V;
-	} else if (battV > MAX_BATT_V) {
-	  battV = MAX_BATT_V;
-	}
-	float const k_1 = mapConst_k_1_0[currentQuadType]
+    if (battV < MIN_BATT_V) {
+      battV = MIN_BATT_V;
+    } else if (battV > MAX_BATT_V) {
+      battV = MAX_BATT_V;
+    }
+    float const k_1 = mapConst_k_1_0[currentQuadType]
         + mapConst_k_1_1[currentQuadType] * battV;
     float const k_2 = mapConst_k_2_0[currentQuadType]
         + mapConst_k_2_1[currentQuadType] * battV;
