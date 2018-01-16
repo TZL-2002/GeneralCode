@@ -8,13 +8,19 @@
 #include "muellerlab_rostools/mocap_output.h"
 #include "muellerlab_rostools/estimator_output.h"
 #include "muellerlab_rostools/radio_command.h"
+#include "muellerlab_rostools/joystick_values.h"
 
 #include "Common/DataTypes/RadioTypes.hpp"
 #include "Common/Time/HardwareTimer.hpp"
 
 using namespace std;
 
-double const CMD_THRUST_VAL = 9.81;
+bool volatile jsButtonStart = false;
+bool volatile jsButtonStop = false;
+void callback_joystick(const muellerlab_rostools::joystick_values& msg) {
+  jsButtonStart = msg.buttonStart > 0;
+  jsButtonStop = msg.buttonRed > 0;
+}
 
 int main(int argc, char **argv) {
   ros::init(argc, argv, "test_motors");
@@ -22,9 +28,19 @@ int main(int argc, char **argv) {
   ros::NodeHandle n;
   ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
       "radio_command", 1);
+  ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
+                                            callback_joystick);
 
-  if (argc < 2) {
-    printf("ERROR: Must specify the vehicle ID\n");
+  if (argc < 3) {
+    printf("ERROR: Must specify the vehicle ID, and the thrust value (in G)\n");
+    printf("E.g. rosrun muellerlab_rostools testMotors 13 0.3\n");
+    printf("  to run with vehicle 13, at thrust of 0.3\n");
+    printf("\n\nMust have the joystick running.\n");
+    printf(
+        "Usage: Start the program. If you press no joystick button, nothing should happen\n");
+    printf(
+        "\tAs long as you're holding down the green button, the motors should run.\n");
+    printf("\tIf you press the red button, you'll actively kill the vehicle\n");
     return -1;
   }
 
@@ -34,40 +50,66 @@ int main(int argc, char **argv) {
     return -1;
   }
 
+  double CMD_THRUST_VAL = 9.81;
 
-//Set everything up.
+  CMD_THRUST_VAL = atof(argv[2])*9.81;
+
+  //Set everything up.
   HardwareTimer timer;
 
   double const mainLoopFrequency = 50;  //Hz
 
   ros::Rate loop_rate(mainLoopFrequency);
+  bool kill = false;
+
+  printf("Starting mainloop. Vehicle ID = <%d>, thrust value is <%.3f>g\n", vehicleId, CMD_THRUST_VAL);
+  printf("Hold green js button to run motors, red to kill the vehicle.\n");
+
   while (ros::ok()) {
     ros::spinOnce();
 
-    Vec3d cmdAngVel(0, 0, 0);
-    double cmdThrust(CMD_THRUST_VAL);
-    uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
-    RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
-                                                        float(cmdThrust),
-                                                        Vec3f(cmdAngVel),
-                                                        rawMsg);
+    if (!jsButtonStop) {
+      cout << "KILLING THE VEHICLE!\n";
+      kill = true;
+    }
 
     muellerlab_rostools::radio_command cmdMsg;
     cmdMsg.header.stamp = ros::Time::now();
     cmdMsg.vehicleID = vehicleId;
-    for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
-      cmdMsg.raw[i] = rawMsg[i];
-    }
-    cmdMsg.debugvals[0] = float(cmdThrust);
-    cmdMsg.debugvals[1] = float(cmdAngVel.x);
-    cmdMsg.debugvals[2] = float(cmdAngVel.y);
-    cmdMsg.debugvals[3] = float(cmdAngVel.z);
-    pubCmd.publish(cmdMsg);
+    uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
 
-    RadioTypes::RadioMessageDecoded sent(rawMsg);
+    if (kill) {
+      RadioTypes::RadioMessageDecoded::CreateKillOneCommand(vehicleId, 0,
+                                                            rawMsg);
+      cmdMsg.debugtype = RadioTypes::emergencyKillOne;
+    } else if (!jsButtonStart) {
+      RadioTypes::RadioMessageDecoded::CreateIdleCommand(vehicleId, 0, rawMsg);
+      cmdMsg.debugtype = RadioTypes::idleCommand;
+    } else {
+      //run the motors
+      Vec3d cmdAngVel(0, 0, 0);
+      double cmdThrust(CMD_THRUST_VAL);
+      RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
+                                                          float(cmdThrust),
+                                                          Vec3f(cmdAngVel),
+                                                          rawMsg);
+      cmdMsg.debugtype = RadioTypes::externalRatesCmd;
+
+      for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE;
+          i++) {
+        cmdMsg.raw[i] = rawMsg[i];
+      }
+      cmdMsg.debugvals[0] = float(cmdThrust);
+      cmdMsg.debugvals[1] = float(cmdAngVel.x);
+      cmdMsg.debugvals[2] = float(cmdAngVel.y);
+      cmdMsg.debugvals[3] = float(cmdAngVel.z);
+    }
+
+    pubCmd.publish(cmdMsg);
 
     loop_rate.sleep();
   }
 
   return 0;
 }
+
