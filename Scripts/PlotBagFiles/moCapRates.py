@@ -2,13 +2,19 @@ from __future__ import print_function, division
 
 import sys
 import matplotlib.pyplot as plt
-from convertToPickle import getData, removeInvalids
+from convertToPickle import get_data
 
 from py3dmath import Rotation
 import numpy as np
 
-time,df,fname = getData(sys.argv)
+dat,fname = get_data(sys.argv)
 print('Plotting')
+
+#shorthands:
+mocap = dat['/mocap_output']
+est = dat['/estimator']
+tel = dat['/telemetry']
+radioCmd = dat['/radio_command']
 
 figAtt = plt.figure()
 figAtt.suptitle(fname)
@@ -19,10 +25,11 @@ for j in range(3):
     else:
         figAtt.add_subplot(3, 1, j+1, sharex=figAtt.axes[0])    
 
-tatts, atts_q0 = removeInvalids(time, df['mocap_output__attq0'].values)
-tatts, atts_q1 = removeInvalids(time, df['mocap_output__attq1'].values)
-tatts, atts_q2 = removeInvalids(time, df['mocap_output__attq2'].values)
-tatts, atts_q3 = removeInvalids(time, df['mocap_output__attq3'].values)
+tatts = mocap['t']
+atts_q0 = mocap['attq0']
+atts_q1 = mocap['attq1']
+atts_q2 = mocap['attq2']
+atts_q3 = mocap['attq3']
 
 nPoints = tatts.shape[0]
 angVelMocap = np.zeros([nPoints,3])
@@ -34,7 +41,6 @@ for i in range(2,nPoints):
     t0 = tatts[i-1]
 
     angVelMocap[i,:] = ((a0.inverse()*a1).to_rotation_vector()/(t1-t0)).to_list()
-    #angVelMocap[i,:] = ((a1*a0.inverse()).to_rotation_vector()/(t1-t0)).to_list() #should be wrong
     
 
 dt = tatts[1:]-tatts[:-1]
@@ -44,9 +50,9 @@ print('Plotting')
 #plot ang velocity
 for j in range(3):
     axNo = j
-    figAtt.axes[axNo].plot(*removeInvalids(time, df['estimator__angvel'+'xyz'[j]].values),color='b', label='est')
-    figAtt.axes[axNo].plot(*removeInvalids(time, df['telemetry__rateGyro'+'012'[j]].values),color='g', label='gyro')
-    figAtt.axes[axNo].plot(*removeInvalids(time, df['radio_command__debugvals'+'123'[j]].values),color='r', label='cmd')
+    figAtt.axes[axNo].plot(est['t'], est['angvel'+'xyz'[j]], color='b', label='est')
+    figAtt.axes[axNo].plot(tel['t'], tel['rateGyro'][:,j], color='g', label='gyro')
+    figAtt.axes[axNo].plot(radioCmd['t'], radioCmd['debugvals'][:,j+1], color='r', label='cmd')
     figAtt.axes[axNo].plot(tatts, angVelMocap[:,j], color='c', label='mocapDerivative')
     figAtt.axes[axNo].set_ylabel('AngVel_'+'xyz'[j])
 
