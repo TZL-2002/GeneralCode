@@ -137,7 +137,7 @@ int pwm_value_from_speed(const float speed, float battV) {
   if (currentQuadType == QuadcopterConstants::QC_TYPE_CF_LARGEQUAD) {
     // Formulate signal to send to ESC
 
-    float desPWM = 1048 + 1.457f*speed;
+    float desPWM = 1042 + 1.458f*speed;
 
     if (desPWM < ESC_PERIOD_MIN) {
       desPWM = ESC_PERIOD_MIN;
@@ -343,6 +343,11 @@ int cf_motors_thread(int argc, char *argv[]) {
 
   bool motorsOff = true;
   const unsigned MOTOR_TIMEOUT_ms = 50;  //if we don't receive a command every this often, kill motors.
+
+  // If using ESCs, first go through arming sequence
+  if(currentQuadType == QuadcopterConstants::QC_TYPE_CF_LARGEQUAD){
+    armESCs(fd);
+  }
 
   while (thread_running) {
     int poll_ret = px4_poll(fds, 1, MOTOR_TIMEOUT_ms);
