@@ -84,6 +84,11 @@ class QuadcopterConstants {
 
         lowBatteryThreshold = 3*perCellLowVoltage; //3 cell lipo
 
+        angVelControl_timeConst_xy = 0.0457f;
+        attControl_timeConst_xy = 0.0914f;
+        angVelControl_timeConst_z = 0.2545f;
+        attControl_timeConst_z = 0.5089f;
+
         valid = true;
         break;
       case QC_TYPE_CF_FEEDTHROUGH:
