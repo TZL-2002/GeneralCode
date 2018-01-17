@@ -161,7 +161,7 @@ void Quadcopter::Run() {
   //Run the onboard logic:
 
   //TODO: worry about timing for these sensors (should they really be updating every loop?)
-  _logic.SetBatteryMeasurement(battVoltage, battCurrent);
+  _logic.SetBatteryMeasurement(_battVoltage, _battCurrent);
 
   Vec3f rateGyroMeas(_angVel);  // TODO + noise, scaling error, biases
   rateGyroMeas += Vec3f(float(_normalDistribution(_generator)),
