@@ -61,7 +61,7 @@ int main(void) {
   double motorTimeConst = 0.01;  //totally made up. [s]
   double motorInertia = 0;  //Motor & Propeller. Set to zero for now. [kg.m**2]
   double motorMinSpeed = 0;  //[rad/s]
-  double motorMaxSpeed = 770;  //[rad/s]
+  double motorMaxSpeed = 660;  //[rad/s]
 
   Vec3d centreOfMassError = Vec3d(0, 0, 0);
 
