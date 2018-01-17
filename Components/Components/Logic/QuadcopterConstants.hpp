@@ -138,7 +138,6 @@ class QuadcopterConstants {
 
   float mass, inertia_xx, inertia_zz, armLength;
   float propellerThrustFromSpeedSqr, propellerTorqueFromThrust, maxThrustValue;
-  float gyroInertia, gyroCorrFactor;
   int prop0SpinDir;
 
   //controller parameters:
