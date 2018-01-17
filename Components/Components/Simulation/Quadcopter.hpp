@@ -140,6 +140,9 @@ class Quadcopter : public SimulationObject {
 
   std::shared_ptr<UWBRadio> _radio;
 
+  float _battVoltage;
+  float _battCurrent;
+
   //Noise characteristics:
   double _stdDevAccNoise, _stdDevRateGyroNoise;
 
