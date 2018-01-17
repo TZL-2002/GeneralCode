@@ -71,25 +71,18 @@ class QuadcopterConstants {
         valid = true;
         break;
       case QC_TYPE_CF_LARGEQUAD:
-        //TODO: Update with actual parameters
-        mass = 0.6;
-        inertia_xx = 3.02e-3f;
-        inertia_zz = 5.84e-3f;
-        armLength = 0.17f;
+        mass = 0.732;
+        inertia_xx = 0.004406f;
+        inertia_zz = 0.008611f;
+        armLength = 0.166f;
 
-        propellerThrustFromSpeedSqr = 8.15e-6f;  //[N/(rad/s)**2]  //Standard CF motors and props
-        propellerTorqueFromThrust = 0.001620f;  //??? [N.m/N]
+        propellerThrustFromSpeedSqr = 7.64e-6f;  //[N/(rad/s)**2]
+        propellerTorqueFromThrust = 0.0140f;  // [N.m/N]
         prop0SpinDir = 1;  //prop zero spins upwards
 
-        maxThrustValue = 3.8f*4;  //todo (?)
+        maxThrustValue = 3.2312f*4; // [N]
 
-        lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo
-
-        gyroInertia = 0.00064; //TODO: Check this value
-
-        gyroCorrFactor = 1.0f;
-        angVelControl_timeConst_xy = 0.0377f;
-        attControl_timeConst_xy = 0.0755f;
+        lowBatteryThreshold = 3*perCellLowVoltage; //3 cell lipo
 
         valid = true;
         break;

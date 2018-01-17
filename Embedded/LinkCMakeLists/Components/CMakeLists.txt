@@ -8,7 +8,6 @@ px4_add_module(
 	STACK_MAIN 1500
 	SRCS
 		Components/Logic/QuadcopterLogic.cpp
-		Components/Logic/GyrocopterLogic.cpp
 		Components/Logic/KalmanFilter6DOF.cpp
 	DEPENDS
 		platforms__common

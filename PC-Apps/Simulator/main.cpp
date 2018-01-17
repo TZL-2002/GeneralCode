@@ -6,7 +6,7 @@
 #include <Eigen/Dense>
 
 #include "Common/Time/ManualTimer.hpp"
-#include "Components/Simulation/Gyrocopter.hpp"
+#include "Components/Simulation/Quadcopter.hpp"
 #include "Components/Simulation/UWBNetwork.hpp"
 #include "Components/Simulation/CommunicationsDelay.hpp"
 
@@ -39,9 +39,7 @@ int main(void) {
   //Basic timing:
   const double dt = 1.0 / 10000.0;  //run the simulation at this rate
 
-  const double endTime = 20.0f;  //[s]
-  const double disturbanceStartTime = 10;
-  const double disturbanceEndTime = 10.01;
+  const double endTime = 10.0f;  //[s]
   ManualTimer simTimer;
 
   //Create the quadcopter:
@@ -83,26 +81,15 @@ int main(void) {
   Eigen::Matrix<double, 3, 3> inertiaMatrix;
   inertiaMatrix << inertia_xx, 0, 0, 0, inertia_yy, 0, 0, 0, inertia_zz;
 
-  double gyroInertia = vehConsts.gyroInertia;
-
-  //mass and inertiaMatrix should already include the mass and inertia of the momentum wheel.
-  std::shared_ptr<Simulation::Gyrocopter> quad;
+  std::shared_ptr<Simulation::Quadcopter<Onboard::QuadcopterLogic>> quad;
   quad.reset(
-      new Simulation::Gyrocopter(&simTimer, mass, inertiaMatrix, armLength,
-                                 centreOfMassError, motorMinSpeed,
-                                 motorMaxSpeed, propThrustFromSpeedSqr,
-                                 propTorqueFromSpeedSqr, motorTimeConst,
-                                 motorInertia, vehicleId, quadcopterType,
-                                 periodOnboardLogic, gyroInertia));
-//  std::shared_ptr<Simulation::Quadcopter<Onboard::QuadcopterLogic>> quad;
-//  quad.reset(
-//      new Simulation::Quadcopter<Onboard::QuadcopterLogic>(
-//                                   &simTimer, mass, inertiaMatrix, armLength,
-//                                   centreOfMassError, motorMinSpeed,
-//                                   motorMaxSpeed, propThrustFromSpeedSqr,
-//                                   propTorqueFromSpeedSqr, motorTimeConst,
-//                                   motorInertia, vehicleId, quadcopterType,
-//                                   periodOnboardLogic));
+      new Simulation::Quadcopter<Onboard::QuadcopterLogic>(
+                                   &simTimer, mass, inertiaMatrix, armLength,
+                                   centreOfMassError, motorMinSpeed,
+                                   motorMaxSpeed, propThrustFromSpeedSqr,
+                                   propTorqueFromSpeedSqr, motorTimeConst,
+                                   motorInertia, vehicleId, quadcopterType,
+                                   periodOnboardLogic));
 
   //Create other UWB objects:
   double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.
@@ -177,15 +164,6 @@ int main(void) {
   Timer timerOffboardMainLoop(&simTimer);
 
   while (t.GetSeconds<double>() < endTime) {
-
-    if (t.GetSeconds<double>() > disturbanceStartTime &&
-        t.GetSeconds<double>() < disturbanceEndTime){
-      Vec3d externalTorque(5, 0, 0);
-      quad->SetExternalTorque(externalTorque);
-    } else {
-      Vec3d externalTorque(0, 0, 0);
-      quad->SetExternalTorque(externalTorque);
-    }
 
     quad->Run();
     uwbNetwork->Run();

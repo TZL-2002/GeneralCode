@@ -76,6 +76,11 @@ Quadcopter<logicType>::Quadcopter(
   //create the radio
   _radio.reset(new UWBRadio(masterTimer, id));
 
+  //TODO: Battery simulation to be done.
+  Onboard::QuadcopterConstants consts(quadcopterType);
+  _battVoltage = consts.lowBatteryThreshold + 0.5;
+  _battCurrent = -1.0;
+
   _logic.Initialise(quadcopterType, id);
 }
 
@@ -148,10 +153,7 @@ void Quadcopter<logicType>::Run() {
     _timerOnboardLogic.AdjustTimeBySeconds(-_onboardLogicPeriod);
 
     //TODO: worry about timing for these sensors (should they really be updating every loop?)
-    //TODO: Battery simulation to be done.
-    const float battVoltage = 3.7f;
-    const float battCurrent = -1.0f;
-    _logic.SetBatteryMeasurement(battVoltage, battCurrent);
+    _logic.SetBatteryMeasurement(_battVoltage, _battCurrent);
 
     Vec3f rateGyroMeas(_angVel);  // TODO + noise, scaling error, biases
     rateGyroMeas += Vec3f(float(_normalDistribution(_generator)),
@@ -189,4 +191,3 @@ void Quadcopter<logicType>::Run() {
 }
 
 template class Quadcopter<Onboard::QuadcopterLogic>;
-template class Quadcopter<Onboard::GyrocopterLogic>;

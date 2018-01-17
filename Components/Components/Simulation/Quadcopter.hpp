@@ -14,7 +14,6 @@
 #include "Components/Simulation/Motor.hpp"
 #include "Components/Simulation/UWBRadio.hpp"
 #include "Components/Logic/QuadcopterLogic.hpp"
-#include "Components/Logic/GyrocopterLogic.hpp"
 
 namespace Simulation {
 template <class logicType>
@@ -147,6 +146,9 @@ class Quadcopter : public SimulationObject {
   std::vector<Motor> _motors;
 
   std::shared_ptr<UWBRadio> _radio;
+
+  float _battVoltage;
+  float _battCurrent;
 
   //Noise characteristics:
   double _stdDevAccNoise, _stdDevRateGyroNoise;
