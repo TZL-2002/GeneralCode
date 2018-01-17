@@ -134,6 +134,8 @@ int main(void) {
   const float posControl_natFreq = 1.0f;
   const float posControl_damping = 0.7f;
   ctrlPos.SetParameters(posControl_natFreq, posControl_damping);
+  ctrl.SetParameters(vehConsts.posControl_natFreq, vehConsts.posControl_damping,
+                     vehConsts.attControl_timeConst_xy, vehConsts.attControl_timeConst_z);
 
   controllerType = CTRL_OFFBOARD_RATES;
 //  controllerType = CTRL_OFFBOARD_ACCELERATION;
