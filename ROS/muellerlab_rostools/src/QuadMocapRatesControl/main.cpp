@@ -249,6 +249,7 @@ int main(int argc, char **argv) {
                                                               float(cmdThrust),
                                                               Vec3f(cmdAngVel),
                                                               rawMsg);
+
           cmdMsg.debugvals[0] = float(cmdThrust);
           cmdMsg.debugvals[1] = float(cmdAngVel.x);
           cmdMsg.debugvals[2] = float(cmdAngVel.y);

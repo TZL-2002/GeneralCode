@@ -116,9 +116,10 @@ int main(int argc, char **argv) {
   Eigen::Matrix<double, 3, 3> inertiaMatrix;
   inertiaMatrix << inertia_xx, 0, 0, 0, inertia_yy, 0, 0, 0, inertia_zz;
 
-  shared_ptr<Simulation::Quadcopter> quad;
+  shared_ptr<Simulation::Quadcopter<Onboard::QuadcopterLogic>> quad;
   quad.reset(
-      new Simulation::Quadcopter(&simTimer, mass, inertiaMatrix, armLength,
+      new Simulation::Quadcopter<Onboard::QuadcopterLogic>(
+                                 &simTimer, mass, inertiaMatrix, armLength,
                                  centreOfMassError, motorMinSpeed,
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
