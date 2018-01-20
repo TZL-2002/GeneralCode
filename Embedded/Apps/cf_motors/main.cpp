@@ -98,7 +98,7 @@ void initConstants() {
   mapConst_k_1_0[QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS] = -379.31113434f;
   mapConst_k_1_1[QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS] = 84.84738207f;
   mapConst_k_2_0[QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS] = 0.65309704f;
-  mapConst_k_2_1[QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS] = -0.13852527;
+  mapConst_k_2_1[QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS] = -0.13852527f;
   mapConst_k_3_0[QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS] = -1.34462353e-04f;
   mapConst_k_3_1[QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS] = 3.57662798e-05f;
 }
