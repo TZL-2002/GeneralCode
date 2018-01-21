@@ -36,12 +36,12 @@ enum FlightStage {
 };
 
 void callback_estimator(const muellerlab_rostools::mocap_output& msg) {
-  //TODO FIXME: For now, we always assume the mocap is us. Mocap doesn't know about IDs yet.
-//  if (est->GetID() == msg.vehicleID) {
-  est->UpdateWithMeasurement(
-      Vec3d(msg.posx, msg.posy, msg.posz),
-      Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
-//  }
+
+  if (est->GetID() == msg.vehicleID) {
+    est->UpdateWithMeasurement(
+        Vec3d(msg.posx, msg.posy, msg.posz),
+        Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
+  }
 }
 
 bool volatile jsButtonStart = false;

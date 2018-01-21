@@ -101,7 +101,7 @@ void PublishedRigidBody::publish(RigidBody &body)
   // TODO Below was const, see if there a way to keep it like that.
   muellerlab_rostools::mocap_output pose = body.get_ros_pose(body.ID);
 
-  //BEGIN HACK, want to ensure we don't re-transmit old measurements. Definitely not multi-vehicle safe.
+  //BEGIN HACK, want to ensure we don't re-transmit old measurements.
   static Vec3d oldPos(0,0,0);
   static Rotationd oldAtt(1,0,0,0);
   Vec3d newPos(pose.posx,pose.posz,pose.posz);
