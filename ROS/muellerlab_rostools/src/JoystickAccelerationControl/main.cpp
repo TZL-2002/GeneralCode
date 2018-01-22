@@ -42,17 +42,17 @@ int main(int argc, char **argv) {
     return -1;
   }
 
-  int vehicleId = atol(argv[1]);
+  int const vehicleId = atol(argv[1]);
   if (vehicleId <= 0 || vehicleId > 255) {
     printf("ERROR: invalid vehicle ID\n");
     return -1;
   }
 
-  ros::init(argc, argv, "test_motors" + std::string(argv[1]));
+  ros::init(argc, argv, "test_motors" + std::to_string(vehicleId));
 
   ros::NodeHandle n;
   ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
-      "radio_command" + std::string(argv[1]), 1);
+      "radio_command" + std::to_string(vehicleId), 1);
   ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
                                             callback_joystick);
 

@@ -51,20 +51,20 @@ int main(int argc, char **argv) {
     return -1;
   }
 
-  int vehicleId = atol(argv[1]);
+  int const vehicleId = atol(argv[1]);
   if (vehicleId <= 0 || vehicleId > 255) {
     printf("ERROR: invalid vehicle ID\n");
     return -1;
   }
 
-  ros::init(argc, argv, "vehicle_monitor" + std::string(argv[1]));
+  ros::init(argc, argv, "vehicle_monitor" + std::to_string(vehicleId));
 
-  ros::Subscriber subMocap = n.subscribe("mocap_output" + std::string(argv[1]), 1, callback_mocap);
-  ros::Subscriber subTelemetry = n.subscribe("telemetry" + std::string(argv[1]), 1,
+  ros::Subscriber subMocap = n.subscribe("mocap_output" + std::to_string(vehicleId), 1, callback_mocap);
+  ros::Subscriber subTelemetry = n.subscribe("telemetry" + std::to_string(vehicleId), 1,
                                              callback_telemetry);
   ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
                                             callback_joystick);
-  ros::Subscriber subCommand = n.subscribe("radio_command" + std::string(argv[1]), 1,
+  ros::Subscriber subCommand = n.subscribe("radio_command" + std::to_string(vehicleId), 1,
                                             callback_command);
   //Set everything up.
   HardwareTimer hwTimer;
