@@ -4,10 +4,9 @@ import sys
 import matplotlib.pyplot as plt
 from convertToPickle import get_data
 
-if len(sys.argv) < 3:
-    print('Failed to specify vehicle ID')
-
 dat,fname = get_data(sys.argv)
+if len(sys.argv) < 3:
+        raise AssertionError('Failed to specify vehicle ID')
 vehID = str(sys.argv[2])
 print('Plotting')
 

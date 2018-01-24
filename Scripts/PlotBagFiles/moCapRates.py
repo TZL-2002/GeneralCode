@@ -7,10 +7,9 @@ from convertToPickle import get_data
 from py3dmath import Rotation
 import numpy as np
 
-if len(sys.argv) < 3:
-    print('Failed to specify vehicle ID')
-
 dat,fname = get_data(sys.argv)
+if len(sys.argv) < 3:
+    raise AssertionError('Failed to specify vehicle ID')
 vehID = str(sys.argv[2])
 print('Plotting')
 
