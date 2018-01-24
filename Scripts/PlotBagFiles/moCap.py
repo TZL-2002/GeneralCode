@@ -5,7 +5,11 @@ import numpy as np
 import matplotlib.pyplot as plt
 from convertToPickle import get_data
 
+if len(sys.argv) < 3:
+    print('Failed to specify vehicle ID')
+
 dat, fname = get_data(sys.argv)
+vehID = str(sys.argv[2])
 print('Plotting')
 
 figPos = plt.figure() 
@@ -23,13 +27,13 @@ for i in range(2):
 for j in range(3):
     axNo = 0*3+j
 
-    figPos.axes[axNo].plot(dat['/estimator']['t'], dat['/estimator']['pos'+'xyz'[j]], color='b', label='est')
-    figPos.axes[axNo].plot(dat['/mocap_output']['t'], dat['/mocap_output']['pos'+'xyz'[j]], color='r', label='mocap')
+    figPos.axes[axNo].plot(dat['/estimator'+vehID]['t'], dat['/estimator'+vehID]['pos'+'xyz'[j]], color='b', label='est')
+    figPos.axes[axNo].plot(dat['/mocap_output'+vehID]['t'], dat['/mocap_output'+vehID]['pos'+'xyz'[j]], color='r', label='mocap')
     figPos.axes[axNo].set_ylabel('Pos_'+'xyz'[j])
 #plot velocity
 for j in range(3):
     axNo = 1*3+j
-    figPos.axes[axNo].plot(dat['/estimator']['t'], dat['/estimator']['vel'+'xyz'[j]], color='b', label='est')
+    figPos.axes[axNo].plot(dat['/estimator'+vehID]['t'], dat['/estimator'+vehID]['vel'+'xyz'[j]], color='b', label='est')
     figPos.axes[axNo].set_ylabel('Vel_'+'xyz'[j])
 
 

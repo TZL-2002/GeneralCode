@@ -5,13 +5,17 @@ import matplotlib.pyplot as plt
 import numpy as np
 from convertToPickle import get_data
 
+if len(sys.argv) < 3:
+    print('Failed to specify vehicle ID')
+
 dat, fname = get_data(sys.argv)
+vehID = str(sys.argv[2])
 print('Plotting')
 
-mocap = dat['/mocap_output']
-est = dat['/estimator']
-tel = dat['/telemetry']
-radioCmd = dat['/radio_command']
+mocap = dat['/mocap_output'+vehID]
+est = dat['/estimator'+vehID]
+tel = dat['/telemetry'+vehID]
+radioCmd = dat['/radio_command'+vehID]
 
 #Thrust
 sumMotorForces = np.sum(tel['motorForces'],1)

@@ -7,14 +7,18 @@ from convertToPickle import get_data
 from py3dmath import Rotation
 import numpy as np
 
+if len(sys.argv) < 3:
+    print('Failed to specify vehicle ID')
+
 dat,fname = get_data(sys.argv)
+vehID = str(sys.argv[2])
 print('Plotting')
 
 #shorthands:
-mocap = dat['/mocap_output']
-est = dat['/estimator']
-tel = dat['/telemetry']
-radioCmd = dat['/radio_command']
+mocap = dat['/mocap_output'+vehID]
+est = dat['/estimator'+vehID]
+tel = dat['/telemetry'+vehID]
+radioCmd = dat['/radio_command'+vehID]
 
 figAtt = plt.figure()
 figAtt.suptitle(fname)

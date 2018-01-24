@@ -5,7 +5,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 from convertToPickle import get_data
 
+if len(sys.argv) < 3:
+    print('Failed to specify vehicle ID')
+
 dat, fname = get_data(sys.argv)
+vehID = str(sys.argv[2])
 print('Plotting')
 
 fig = plt.figure()
@@ -16,7 +20,7 @@ for i in range(2, n + 1):
         fig.add_subplot(n, 1, i, sharex=fig.axes[0])    
 
 
-tel = dat['/telemetry']
+tel = dat['/telemetry'+vehID]
 #Thrust
 sumMotorForces = np.sum(tel['motorForces'],1)
 
@@ -25,7 +29,7 @@ mass = 38e-3  #kg
 
 fig.axes[0].plot(tel['t'], tel['accelerometer'][:,2], color='b', label='meas z')
 fig.axes[0].plot(tel['t'], tel['debugVals'][:,0], color='c',label='tel cmd')
-fig.axes[0].plot(dat['/radio_command']['t'], dat['/radio_command']['debugvals'][:,0], color='k',label='radio cmd')
+fig.axes[0].plot(dat['/radio_command'+vehID]['t'], dat['/radio_command'+vehID]['debugvals'][:,0], color='k',label='radio cmd'+vehID)
 fig.axes[0].plot(tel['t'], sumMotorForces/mass, color='r', label='motor forces')
 fig.axes[0].set_ylabel('Accel')
 fig.axes[0].legend()
