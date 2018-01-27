@@ -21,8 +21,8 @@ def strip_name(fname):
         return fname[:-1]
     elif fname[-4:]=='.bag':
         return fname[:-4]
-    elif not fname[-7:]=='.pickle':
-        return fname[-7:]
+    elif fname[-7:]=='.pickle':
+        return fname[:-7]
     else:
         return fname
 
