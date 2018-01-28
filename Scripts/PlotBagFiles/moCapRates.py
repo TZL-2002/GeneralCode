@@ -8,13 +8,16 @@ from py3dmath import Rotation
 import numpy as np
 
 dat,fname = get_data(sys.argv)
+if len(sys.argv) < 3:
+    raise AssertionError('Failed to specify vehicle ID')
+vehID = str(sys.argv[2])
 print('Plotting')
 
 #shorthands:
-mocap = dat['/mocap_output']
-est = dat['/estimator']
-tel = dat['/telemetry']
-radioCmd = dat['/radio_command']
+mocap = dat['/mocap_output'+vehID]
+est = dat['/estimator'+vehID]
+tel = dat['/telemetry'+vehID]
+radioCmd = dat['/radio_command'+vehID]
 
 figAtt = plt.figure()
 figAtt.suptitle(fname)
