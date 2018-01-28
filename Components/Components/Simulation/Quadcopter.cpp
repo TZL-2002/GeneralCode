@@ -10,7 +10,7 @@ Quadcopter::Quadcopter(
     Eigen::Matrix<double, 3, 3> inertiaMatrix, double armLength,
     Vec3d centreOfMassError, double motorMinSpeed, double motorMaxSpeed,
     double propThrustFromSpeedSqr, double propTorqueFromSpeedSqr,
-    double motorTimeConst, double motorInertia, uint8_t id,
+    double motorTimeConst, double motorInertia, Vec3d linDragCoeffB, uint8_t id,
     Onboard::QuadcopterConstants::QuadcopterType quadcopterType,
     double onboardLogicPeriod)
     : SimulationObject(masterTimer),
@@ -22,6 +22,7 @@ Quadcopter::Quadcopter(
       _att(Rotationd::Identity()),
       _angVel(0, 0, 0),
       _externalForce(0, 0, 0),
+      _linDragCoeffB(linDragCoeffB),
       _logic(masterTimer, float(onboardLogicPeriod)),
       _stdDevAccNoise(ACCELEROMETER_NOISE_STD_DEV),  //No idea if this is accurate or not...
       _stdDevRateGyroNoise(RATE_GYRO_NOISE_STD_DEV),  //guesstimated from some flight data. Probably not very accurate
@@ -129,6 +130,14 @@ void Quadcopter::Run() {
           * (totalTorque_b - _angVel.Cross(angMomentum))[j];
     }
   }
+
+  // drag force
+  Rotationd R_wb = _att;
+  Vec3d vel_b = R_wb.Inverse() * _vel;
+  Vec3d dragForce_b = Vec3d(_linDragCoeffB.x * (-vel_b.x),
+                            _linDragCoeffB.y * (-vel_b.y),
+                            _linDragCoeffB.z * (-vel_b.z));
+  totalForce_b += dragForce_b;
 
   //do the integration:
   Vec3d acc = Vec3d(0, 0, -9.81);  //gravity
