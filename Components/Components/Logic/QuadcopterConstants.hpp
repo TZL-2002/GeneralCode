@@ -49,6 +49,10 @@ class QuadcopterConstants {
 
         lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo
 
+        linDragCoeffBx = 0.0f; // [N/(m/s)] todo
+        linDragCoeffBy = 0.0f; // [N/(m/s)] todo
+        linDragCoeffBz = 0.0f; // [N/(m/s)] todo
+
         valid = true;
         return;
       case QC_TYPE_CF_BIGMOTORSPROPS:
@@ -65,6 +69,10 @@ class QuadcopterConstants {
 
         lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo
 
+        linDragCoeffBx = 0.0206185f; // [N/(m/s)]
+        linDragCoeffBy = 0.0216621f; // [N/(m/s)]
+        linDragCoeffBz = 0.0f; // [N/(m/s)] todo
+
         valid = true;
         return;
       case QC_TYPE_CF_FEEDTHROUGH:
@@ -80,6 +88,11 @@ class QuadcopterConstants {
         prop0SpinDir = 0;
 
         lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo (?)
+
+        linDragCoeffBx = 0.0f; // [N/(m/s)]
+        linDragCoeffBy = 0.0f; // [N/(m/s)]
+        linDragCoeffBz = 0.0f; // [N/(m/s)]
+
         return;
       default:
         valid = false;
@@ -112,6 +125,7 @@ class QuadcopterConstants {
   float mass, inertia_xx, inertia_zz, armLength;
   float propellerThrustFromSpeedSqr, propellerTorqueFromThrust, maxThrustValue;
   int prop0SpinDir;
+  float linDragCoeffBx, linDragCoeffBy, linDragCoeffBz;
 
   //controller parameters:
   float posControl_natFreq;
