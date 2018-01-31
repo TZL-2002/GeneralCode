@@ -21,6 +21,8 @@ estAngVel = data[:, 26:29]
 
 cmdPos = data[:, 29:32]
 
+cmdThrust = data[:,33]
+cmdAngVel = data[:,34:38]
 
 # plot the data:
 fig = plt.figure()
@@ -42,6 +44,7 @@ for i in range(3):  # over each spatial axis:
     fig.axes[2].plot(t, estAttYPR[:, i] / np.pi * 180, ':' + colours[i])
     fig.axes[3].plot(t, angVel[:, i], colours[i], label=dim[i])
     fig.axes[3].plot(t, estAngVel[:, i], ':'+colours[i])
+    fig.axes[3].plot(t, cmdAngVel[:, i], '--'+colours[i])
     
 fig.axes[4].plot(t, motForces)
 

@@ -20,6 +20,10 @@ class QuadcopterMixer {
     _motorID[2] = 2;
     _motorID[3] = 3;
     _maxThrust = 1000000.0f;  //just a very large number
+
+    for (int i = 0; i < 4; i++) {
+      _corrFac[i] = 1.0f;
+    }
   }
 
   void SetParameters(float armLength, float propellerThrustFromSpeedSqr,
@@ -45,6 +49,12 @@ class QuadcopterMixer {
     }
   }
 
+  void SetPropellerCorrectionFactors(float factors[4]) {
+    for (int i = 0; i < 4; i++) {
+      _corrFac[i] = factors[i];
+    }
+  }
+
   void GetMotorForces(const float totF, const Vec3f t, float outF[4]) {
     //outF is the output (similar to pass-bz-reference)
 
@@ -60,11 +70,22 @@ class QuadcopterMixer {
     return;
   }
 
-  float PropellerSpeedFromThrust(float thrust) const {
-    if (thrust <= 0) {
-      return 0;
+  void PropellerSpeedsFromThrust(float const thrusts[4],
+                                 float outSpeeds[4]) const {
+    for (int i = 0; i < 4; i++) {
+      float const thrust = thrusts[i];
+      if (thrust <= 0) {
+        outSpeeds[i] = 0;
+        continue;
+      }
+      outSpeeds[i] = sqrtf(thrust / (_corrFac[i] * _kf));
     }
-    return sqrtf(thrust / _kf);
+    return;
+  }
+
+  // used for propeller calibration
+  float GetUncorrectedForce(float const inSpeed) const {
+    return _kf * inSpeed * inSpeed;
   }
 
  private:
@@ -72,6 +93,7 @@ class QuadcopterMixer {
   float _kt;  //prop torque constant, [N.m/N]
   float _kf;  //prop force constant, [N/(rad/s)**2]
   float _maxThrust;  // a saturation on the thrust we produce, to ensure we have something left for attitude control.
+  float _corrFac[4];  //propeller correction factors, per motor.
 
   /*Forces are assumed to be assigned as follows:
    *       x

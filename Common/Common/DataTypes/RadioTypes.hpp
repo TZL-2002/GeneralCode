@@ -24,6 +24,11 @@ enum Type {
   idleCommand = 6,
 };
 
+//Reserved flag bits. Must be between 1 and 8.
+enum ReservedFlags {
+  calibrateMotors = 0x01,
+};
+
 struct RadioMessageDecoded {
  public:
   enum {
