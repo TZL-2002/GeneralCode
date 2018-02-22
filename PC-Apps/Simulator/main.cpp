@@ -78,13 +78,19 @@ int main(void) {
   Eigen::Matrix<double, 3, 3> inertiaMatrix;
   inertiaMatrix << inertia_xx, 0, 0, 0, inertia_yy, 0, 0, 0, inertia_zz;
 
+  //drag coefficients
+  Vec3d linDragCoeffB = Vec3d(vehConsts.linDragCoeffBx,
+                              vehConsts.linDragCoeffBy,
+                              vehConsts.linDragCoeffBz);
+
   std::shared_ptr<Simulation::Quadcopter> quad;
   quad.reset(
       new Simulation::Quadcopter(&simTimer, mass, inertiaMatrix, armLength,
                                  centreOfMassError, motorMinSpeed,
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
-                                 motorInertia, vehicleId, quadcopterType, dt));
+                                 motorInertia, linDragCoeffB, vehicleId,
+                                 quadcopterType, dt));
 
   //Create other UWB objects:
   double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.

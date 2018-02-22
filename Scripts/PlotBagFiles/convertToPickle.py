@@ -21,8 +21,8 @@ def strip_name(fname):
         return fname[:-1]
     elif fname[-4:]=='.bag':
         return fname[:-4]
-    elif not fname[-7:]=='.pickle':
-        return fname[-7:]
+    elif fname[-7:]=='.pickle':
+        return fname[:-7]
     else:
         return fname
 
@@ -105,6 +105,7 @@ def parse_bag(fname):
     import rosbag, yaml, subprocess
     bag = rosbag.Bag(fname)
 
+    tMin = np.inf  # first time we see
 
     yaml_info =yaml.load(subprocess.Popen(['rosbag', 'info', '--yaml', fname],
         stdout=subprocess.PIPE).communicate()[0]) 
@@ -153,6 +154,7 @@ def parse_bag(fname):
             #mark with time received, not sent
             t_sec = t.to_sec()
             out[topic]['t'] += [t_sec]
+            tMin = min([tMin, out[topic]['t'][0]])
 
             for k in out[topic].keys():
                 if k == 't':
@@ -170,6 +172,9 @@ def parse_bag(fname):
     for topic in out.keys():
         for k in out[topic].keys():
             out[topic][k] = np.array(out[topic][k])
+
+
+        out[topic]['t'] -= tMin
 
 
     return out

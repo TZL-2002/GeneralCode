@@ -10,7 +10,7 @@ Quadcopter::Quadcopter(
     Eigen::Matrix<double, 3, 3> inertiaMatrix, double armLength,
     Vec3d centreOfMassError, double motorMinSpeed, double motorMaxSpeed,
     double propThrustFromSpeedSqr, double propTorqueFromSpeedSqr,
-    double motorTimeConst, double motorInertia, uint8_t id,
+    double motorTimeConst, double motorInertia, Vec3d linDragCoeffB, uint8_t id,
     Onboard::QuadcopterConstants::QuadcopterType quadcopterType,
     double onboardLogicPeriod)
     : SimulationObject(masterTimer),
@@ -22,6 +22,7 @@ Quadcopter::Quadcopter(
       _att(Rotationd::Identity()),
       _angVel(0, 0, 0),
       _externalForce(0, 0, 0),
+      _linDragCoeffB(linDragCoeffB),
       _logic(masterTimer, float(onboardLogicPeriod)),
       _stdDevAccNoise(ACCELEROMETER_NOISE_STD_DEV),  //No idea if this is accurate or not...
       _stdDevRateGyroNoise(RATE_GYRO_NOISE_STD_DEV),  //guesstimated from some flight data. Probably not very accurate
@@ -76,6 +77,11 @@ Quadcopter::Quadcopter(
   //create the radio
   _radio.reset(new UWBRadio(masterTimer, id));
 
+  //TODO: Battery simulation to be done.
+  Onboard::QuadcopterConstants consts(quadcopterType);
+  _battVoltage = consts.lowBatteryThreshold + 0.5;
+  _battCurrent = -1.0;
+
   _logic.Initialise(quadcopterType, id);
 }
 
@@ -125,6 +131,14 @@ void Quadcopter::Run() {
     }
   }
 
+  // drag force
+  Rotationd R_wb = _att;
+  Vec3d vel_b = R_wb.Inverse() * _vel;
+  Vec3d dragForce_b = Vec3d(_linDragCoeffB.x * (-vel_b.x),
+                            _linDragCoeffB.y * (-vel_b.y),
+                            _linDragCoeffB.z * (-vel_b.z));
+  totalForce_b += dragForce_b;
+
   //do the integration:
   Vec3d acc = Vec3d(0, 0, -9.81);  //gravity
   acc += (_att * totalForce_b + _externalForce) / _mass;
@@ -156,10 +170,7 @@ void Quadcopter::Run() {
   //Run the onboard logic:
 
   //TODO: worry about timing for these sensors (should they really be updating every loop?)
-  //TODO: Battery simulation to be done.
-  const float battVoltage = 3.7f;
-  const float battCurrent = -1.0f;
-  _logic.SetBatteryMeasurement(battVoltage, battCurrent);
+  _logic.SetBatteryMeasurement(_battVoltage, _battCurrent);
 
   Vec3f rateGyroMeas(_angVel);  // TODO + noise, scaling error, biases
   rateGyroMeas += Vec3f(float(_normalDistribution(_generator)),

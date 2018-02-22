@@ -52,28 +52,30 @@ int main(int argc, char **argv) {
   ////////////////////////////////////////////////////////////////
   //ROS setup
   ////////////////////////////////////////////////////////////////
-  ros::init(argc, argv, "simulator");
 
   if (argc < 2) {
     printf("ERROR: Must specify the vehicle ID\n");
     return -1;
   }
 
-  int vehicleId = atol(argv[1]);
+  int const vehicleId = atol(argv[1]);
   if (vehicleId <= 0 || vehicleId > 255) {
     printf("ERROR: invalid vehicle ID\n");
     return -1;
   }
 
+  ros::init(argc, argv, "simulator");
+
   ros::NodeHandle n;
-  ros::Subscriber subRadioCmd = n.subscribe("radio_command", 1,
+  ros::Subscriber subRadioCmd = n.subscribe("radio_command" + std::to_string(vehicleId), 1,
                                             callbackRadioCmd);
+                                            
   ros::Publisher pubSimTruth = n.advertise
-      < muellerlab_rostools::simulator_truth > ("simulator_truth", 1);
+      < muellerlab_rostools::simulator_truth > ("simulator_truth" + std::to_string(vehicleId), 1);
   ros::Publisher pubMoCap = n.advertise < muellerlab_rostools::mocap_output
-      > ("mocap_output", 1);
+      > ("mocap_output" + std::to_string(vehicleId), 1);
   ros::Publisher pubTelemetry = n.advertise < muellerlab_rostools::telemetry
-      > ("telemetry", 1);
+      > ("telemetry" + std::to_string(vehicleId), 1);
 
   ////////////////////////////////////////////////////////////////
   //Simulator setup
@@ -116,13 +118,18 @@ int main(int argc, char **argv) {
   Eigen::Matrix<double, 3, 3> inertiaMatrix;
   inertiaMatrix << inertia_xx, 0, 0, 0, inertia_yy, 0, 0, 0, inertia_zz;
 
+  //drag coefficients
+  Vec3d linDragCoeffB = Vec3d(vehConsts.linDragCoeffBx,
+                              vehConsts.linDragCoeffBy,
+                              vehConsts.linDragCoeffBz);
+
   shared_ptr<Simulation::Quadcopter> quad;
   quad.reset(
       new Simulation::Quadcopter(&simTimer, mass, inertiaMatrix, armLength,
                                  centreOfMassError, motorMinSpeed,
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
-                                 motorInertia, vehicleId, quadcopterType,
+                                 motorInertia, linDragCoeffB, vehicleId, quadcopterType,
                                  1.0 / frequencySimulation));
 
   //The communication transport delay:
@@ -194,8 +201,8 @@ int main(int argc, char **argv) {
 
     if (t.GetSeconds<double>() > timePrintNextInfo) {
       timePrintNextInfo += 1;
-      cout << "Current sim time = " << int(t.GetSeconds<double>()+0.5) << "s; pos = <"
-           << toCSV(quad->GetPosition()) << ">\n";
+      cout << "Current sim time = " << int(t.GetSeconds<double>() + 0.5)
+           << "s; pos = <" << toCSV(quad->GetPosition()) << ">\n";
     }
 
     {
@@ -282,7 +289,6 @@ int main(int argc, char **argv) {
         telMsgOut.motorForces[i] = dataPacket1.motorForces[i];
       }
       telMsgOut.batteryVoltage = dataPacket1.battVoltage;
-
 
       for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_DEBUG_FLOATS;
           i++) {
