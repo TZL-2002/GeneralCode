@@ -5,6 +5,9 @@ import matplotlib.pyplot as plt
 from convertToPickle import get_data
 
 dat,fname = get_data(sys.argv)
+if len(sys.argv) < 3:
+        raise AssertionError('Failed to specify vehicle ID')
+vehID = str(sys.argv[2])
 print('Plotting')
 
 fig = plt.figure() 
@@ -19,7 +22,7 @@ for i in range(2):
             fig.add_subplot(2, 3, 1+i*3+j, sharex=fig.axes[0])    
 
 
-tel = dat['/telemetry']
+tel = dat['/telemetry'+vehID]
 for j in range(3):
     axNo = 0*3+j
     fig.axes[axNo].plot(tel['t'], tel['accelerometer'][:,j], 'g.-', label='imu')

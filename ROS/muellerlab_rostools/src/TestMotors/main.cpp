@@ -14,31 +14,26 @@
 
 using namespace std;
 
-double CMD_THRUST_VAL = 9.81;
+double const CMD_THRUST_VAL = 9.81;
 
 int main(int argc, char **argv) {
-  ros::init(argc, argv, "test_motors");
-
-  ros::NodeHandle n;
-  ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
-      "radio_command", 1);
 
   if (argc < 2) {
     printf("ERROR: Must specify the vehicle ID\n");
     return -1;
   }
 
-  int vehicleId = atol(argv[1]);
+  int const vehicleId = atol(argv[1]);
   if (vehicleId <= 0 || vehicleId > 255) {
     printf("ERROR: invalid vehicle ID\n");
     return -1;
   }
 
-  if (argc == 3){
-    CMD_THRUST_VAL = atof(argv[2]);
-    printf("Thrust value = %f", CMD_THRUST_VAL);
-  }
+  ros::init(argc, argv, "test_motors" + std::to_string(vehicleId));
 
+  ros::NodeHandle n;
+  ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
+      "radio_command" + std::to_string(vehicleId), 1);
 
 //Set everything up.
   HardwareTimer timer;

@@ -31,7 +31,8 @@ class Quadcopter : public SimulationObject {
              Vec3d centreOfMassError, double motorMinSpeed,
              double motorMaxSpeed, double propThrustFromSpeedSqr,
              double propTorqueFromSpeedSqr, double motorTimeConst,
-             double motorInertia, uint8_t id,
+             double motorInertia, Vec3d linDragCoeffB,
+             uint8_t id,
              Onboard::QuadcopterConstants::QuadcopterType quadcopterType,
              double onboardLogicPeriod);
 
@@ -140,8 +141,11 @@ class Quadcopter : public SimulationObject {
   Rotationd _att;  //<vector in world frame> = _att*<vector in body frame>
   Vec3d _angVel;
 
-  Vec3d _externalForce; //external force acting on vehicle, in [N], and expressed in world frame
+  Vec3d _externalForce;  //external force acting on vehicle, in [N], and expressed in world frame
   Vec3d _externalTorque; //external torque acting on vehicle, in [Nm], and expressed in world frame
+
+  // Drag coefficients
+  Vec3d _linDragCoeffB; // [N*s/m] For x, y and z components of body frame
 
   std::vector<Motor> _motors;
 

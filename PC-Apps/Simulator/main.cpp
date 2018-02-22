@@ -37,7 +37,7 @@ string toCSV(const Vec3<Real> v) {
 int main(void) {
   ////////////////////////////////////////////
   //Basic timing:
-  const double dt = 1.0 / 10000.0;  //run the simulation at this rate
+  const double dt = 1.0 / 500.0;  //run the simulation at this rate
 
   const double endTime = 10.0f;  //[s]
   ManualTimer simTimer;
@@ -81,15 +81,19 @@ int main(void) {
   Eigen::Matrix<double, 3, 3> inertiaMatrix;
   inertiaMatrix << inertia_xx, 0, 0, 0, inertia_yy, 0, 0, 0, inertia_zz;
 
+  //drag coefficients
+  Vec3d linDragCoeffB = Vec3d(vehConsts.linDragCoeffBx,
+                              vehConsts.linDragCoeffBy,
+                              vehConsts.linDragCoeffBz);
+
   std::shared_ptr<Simulation::Quadcopter<Onboard::QuadcopterLogic>> quad;
   quad.reset(
-      new Simulation::Quadcopter<Onboard::QuadcopterLogic>(
-                                   &simTimer, mass, inertiaMatrix, armLength,
-                                   centreOfMassError, motorMinSpeed,
-                                   motorMaxSpeed, propThrustFromSpeedSqr,
-                                   propTorqueFromSpeedSqr, motorTimeConst,
-                                   motorInertia, vehicleId, quadcopterType,
-                                   periodOnboardLogic));
+      new Simulation::Quadcopter<Onboard::QuadcopterLogic>(&simTimer, mass, inertiaMatrix, armLength,
+                                 centreOfMassError, motorMinSpeed,
+                                 motorMaxSpeed, propThrustFromSpeedSqr,
+                                 propTorqueFromSpeedSqr, motorTimeConst,
+                                 motorInertia, linDragCoeffB, vehicleId,
+                                 quadcopterType, periodOnboardLogic));
 
   //Create other UWB objects:
   double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.

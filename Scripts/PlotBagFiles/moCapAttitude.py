@@ -6,6 +6,9 @@ import matplotlib.pyplot as plt
 from convertToPickle import get_data
 
 dat, fname = get_data(sys.argv)
+if len(sys.argv) < 3:
+    raise AssertionError('Failed to specify vehicle ID')
+vehID = str(sys.argv[2])
 print('Plotting')
 
 figPos = plt.figure() 
@@ -24,14 +27,14 @@ att = ["roll", "pitch", "yaw"]
 for j in range(3):
     axNo = 0*3+j
 
-    figPos.axes[axNo].plot(dat['/estimator']['t'], dat['/estimator']['pos'+'xyz'[j]], color='b', label='est')
-    figPos.axes[axNo].plot(dat['/mocap_output']['t'], dat['/mocap_output']['pos'+'xyz'[j]], color='r', label='mocap')
+    figPos.axes[axNo].plot(dat['/estimator'+vehID]['t'], dat['/estimator'+vehID]['pos'+'xyz'[j]], color='b', label='est')
+    figPos.axes[axNo].plot(dat['/mocap_output'+vehID]['t'], dat['/mocap_output'+vehID]['pos'+'xyz'[j]], color='r', label='mocap')
     figPos.axes[axNo].set_ylabel('Pos_'+'xyz'[j])
 #plot attitude
 for j in range(3):
     axNo = 1*3+j
-    figPos.axes[axNo].plot(dat['/estimator']['t'], dat['/estimator']['att'+att[j]], color='b', label='est')
-    figPos.axes[axNo].plot(dat['/mocap_output']['t'], dat['/mocap_output']['att'+att[j]], color='r', label='mocap')
+    figPos.axes[axNo].plot(dat['/estimator'+vehID]['t'], dat['/estimator'+vehID]['att'+att[j]], color='b', label='est')
+    figPos.axes[axNo].plot(dat['/mocap_output'+vehID]['t'], dat['/mocap_output'+vehID]['att'+att[j]], color='r', label='mocap')
     figPos.axes[axNo].set_ylabel('Att_'+att[j])
 
 
