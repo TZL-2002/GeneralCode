@@ -220,7 +220,6 @@ int testMotors(float desiredSpeed[4]) {
       for (int i = 0; i < 4; i++) {
         ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(0,0));
       }
-      ioctl(fd, PWM_SERVO_SET(4), gyro_pwm_value_from_speed(0,0));
     }
     t.AdjustTimeBySeconds(-2);
   }
