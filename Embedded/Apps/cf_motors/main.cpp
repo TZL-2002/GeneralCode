@@ -143,7 +143,7 @@ int pwm_value_from_speed(const float speed, float battV) {
   // p = # of poles of motor (12 for EMAX motors)
   // Speed of motor (in rad/s) = eRPM*(2/p)*(2*pi/60)
   // Mapping should be desPWM = ESC_PERIOD_MIN + (ESC_PERIOD_MAX - ESC_PERIOD_MIN)/(eRPM_max*(2/p)*(2*pi/60))*desSpeed
-  float desPWM = 1000 + 0.573f*speed;
+  float desPWM = 972 + 0.742f*speed;
 
     if (desPWM < ESC_PERIOD_MIN) {
       desPWM = ESC_PERIOD_MIN;
