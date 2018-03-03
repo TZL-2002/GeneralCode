@@ -149,6 +149,24 @@ class QuadcopterLogic {
   void GetTelemetryDataPackets(TelemetryPacket::data_packet_t &dataPacket1,
                                TelemetryPacket::data_packet_t &dataPacket2);
 
+  bool GetAndResetShouldWriteParameters(void) {
+    bool tmp = _shouldWriteParameters;
+    _shouldWriteParameters = false;
+    return tmp;
+  }
+
+  float GetPropellerCorrectionFactor(unsigned i) const {
+    return _propellerCalibration.activeFactors[i];
+  }
+
+  void SetPropellerCorrectionFactor(float f0, float f1, float f2, float f3) {
+    _propellerCalibration.activeFactors[0] = f0;
+    _propellerCalibration.activeFactors[1] = f1;
+    _propellerCalibration.activeFactors[2] = f2;
+    _propellerCalibration.activeFactors[3] = f3;
+    _mixer.SetPropellerCorrectionFactors(_propellerCalibration.activeFactors);
+  }
+
   void PrintStatus() const;
 
   void ClearRangingTargets() {
@@ -280,6 +298,17 @@ class QuadcopterLogic {
   float _debug[NUM_DEBUG_VARS];  //first three are sent over telemetry
 
   int _firstPanicReason;
+
+  struct {
+    bool currentlyRunning;
+    float activeFactors[4];  //should all be near one, used in flight, overwritten by _accumulators
+    float accumulators[4];  //only used during the calibration
+    unsigned accumulatorCount;
+    float calibrationFactorMin, calibrationFactorMax;  //limits on the factors
+    unsigned minAccumulatorCount;  //need at least this many data points
+  } _propellerCalibration;
+
+  bool _shouldWriteParameters;
 
   uint8_t _myId;  //each vehicle should have a unique identifier.
 
