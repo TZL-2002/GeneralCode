@@ -68,7 +68,7 @@ int GetCurrentMeasurement(void) {
 
   for (unsigned j = 0; j < channels; j++) {
     if (currentSensorChannel == data[j].am_channel) {
-      currentMeas = float(data[j].am_data);
+      currentMeas = float(data[j].am_data) * 0.02230f;
     }
     if (voltageSensorChannel == data[j].am_channel) {
       voltageMeas = float(data[j].am_data) * 0.0073869f;
