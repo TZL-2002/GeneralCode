@@ -169,6 +169,11 @@ int main(void) {
   Timer timerMocap(&simTimer);
   Timer timerOffboardMainLoop(&simTimer);
 
+  float lastRadioCommand[4];
+  for (int i = 0; i < 4; i++) {
+    lastRadioCommand[i] = 0;
+  }
+
   while (t.GetSeconds<double>() < endTime) {
 
     quad->Run();
@@ -203,14 +208,20 @@ int main(void) {
 
         Vec3d cmdAngVel;
         double cmdThrust;
+        uint8_t flags = 0;
         ctrl.Run(estState.pos, estState.vel, estState.att, desiredPosition,
                  Vec3d(0, 0, 0), Vec3d(0, 0, 0), desYawAngleDeg * M_PI / 180.0,
                  cmdAngVel, cmdThrust);
 
-        RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
+        RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, flags,
                                                             float(cmdThrust),
                                                             Vec3f(cmdAngVel),
                                                             rawMsg.raw);
+
+        lastRadioCommand[0] = cmdThrust;
+        lastRadioCommand[1] = cmdAngVel.x;
+        lastRadioCommand[2] = cmdAngVel.y;
+        lastRadioCommand[3] = cmdAngVel.z;
 
         est->SetPredictedValues(
             cmdAngVel,
@@ -274,10 +285,10 @@ int main(void) {
       logfile << toCSV(quad->GetVelocity());
       logfile << toCSV(quad->GetAttitude().ToEulerYPR());
       logfile << toCSV(quad->GetAngularVelocity());
-      logfile << quad->GetMotorForce(0) << ",";
-      logfile << quad->GetMotorForce(1) << ",";
-      logfile << quad->GetMotorForce(2) << ",";
-      logfile << quad->GetMotorForce(3) << ",";
+      logfile << dataPacket.motorForces[0] << ",";
+      logfile << dataPacket.motorForces[1] << ",";
+      logfile << dataPacket.motorForces[2] << ",";
+      logfile << dataPacket.motorForces[3] << ",";
 
       //estimator state:
       Vec3f pos;
@@ -306,6 +317,10 @@ int main(void) {
       logfile << toCSV(desiredPosition);
 
       logfile << int(dataPacket.panicReason) << ",";
+
+      for (int i = 0; i < 4; i++) {
+        logfile << double(lastRadioCommand[i]) << ",";
+      }
 
       logfile << "\n";
     }  //main loop

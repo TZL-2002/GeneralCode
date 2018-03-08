@@ -257,7 +257,6 @@ int main(int argc, char **argv) {
           RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
                                                               float(cmdThrust),
                                                               Vec3f(cmdAngVel),
-                                                              0,
                                                               rawMsg);
           cmdMsg.debugvals[0] = float(cmdThrust);
           cmdMsg.debugvals[1] = float(cmdAngVel.x);
@@ -293,7 +292,6 @@ int main(int argc, char **argv) {
           RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
                                                               float(cmdThrust),
                                                               Vec3f(cmdAngVel),
-                                                              0,
                                                               rawMsg);
           cmdMsg.debugvals[0] = float(cmdThrust);
           cmdMsg.debugvals[1] = float(cmdAngVel.x);
@@ -375,7 +373,6 @@ int main(int argc, char **argv) {
           RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, flags,
                                                               float(cmdThrust),
                                                               Vec3f(cmdAngVel),
-                                                              0,
                                                               rawMsg);
           cmdMsg.debugvals[0] = float(cmdThrust);
           cmdMsg.debugvals[1] = float(cmdAngVel.x);
@@ -422,7 +419,6 @@ int main(int argc, char **argv) {
           RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
                                                               float(cmdThrust),
                                                               Vec3f(cmdAngVel),
-                                                              0,
                                                               rawMsg);
           cmdMsg.debugvals[0] = float(cmdThrust);
           cmdMsg.debugvals[1] = float(cmdAngVel.x);

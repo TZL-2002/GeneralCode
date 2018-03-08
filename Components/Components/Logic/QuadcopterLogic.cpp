@@ -54,6 +54,21 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
 
   _lowBatteryThreshold = 0;
 
+  _shouldWriteParameters = false;
+
+  _propellerCalibration.currentlyRunning = false;
+  for (int i = 0; i < 4; i++) {
+    _propellerCalibration.activeFactors[i] = 1.0f;
+    _propellerCalibration.accumulators[i] = 0.0f;
+  }
+  _propellerCalibration.accumulatorCount = 0;
+  _propellerCalibration.minAccumulatorCount = 750;
+
+  //Hard coded for now, max 30% change!
+  _propellerCalibration.calibrationFactorMin = 0.7f;
+  _propellerCalibration.calibrationFactorMax = 1.0f
+      / _propellerCalibration.calibrationFactorMin;
+
   for (int i = 0; i < NUM_DEBUG_VARS; i++) {
     _debug[i] = 0;
   }
@@ -199,7 +214,7 @@ void QuadcopterLogic::Run() {
     if (_radioMessage.msg.type == RadioTypes::emergencyKillAll) {
       //always obey this command
       _state = FS_KILLED;
-      if(!_firstPanicReason){
+      if (!_firstPanicReason) {
         _firstPanicReason = PANIC_KILLED_EXTERNALLY;
       }
     } else if (_radioMessage.msg.targetId == _myId) {
@@ -291,10 +306,8 @@ void QuadcopterLogic::Run() {
                           _desMotorForcesForTelemetry);
 
     //convert forces to speeds
-    for (int i = 0; i < 4; i++) {
-      _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(
-          _desMotorForcesForTelemetry[i]);
-    }
+    _mixer.PropellerSpeedsFromThrust(_desMotorForcesForTelemetry,
+                                     _desMotorSpeeds);
     return;
   }
 
@@ -386,10 +399,8 @@ void QuadcopterLogic::RunControllerFullyAutonomous() {
   _mixer.GetMotorForces(totalNormThrust * _mass, desTorque,
                         _desMotorForcesForTelemetry);
   //convert forces to speeds
-  for (int i = 0; i < 4; i++) {
-    _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(
-        _desMotorForcesForTelemetry[i]);
-  }
+  _mixer.PropellerSpeedsFromThrust(_desMotorForcesForTelemetry,
+                                   _desMotorSpeeds);
 
   return;
 }
@@ -461,10 +472,8 @@ void QuadcopterLogic::RunControllerExternalAcceleration() {
   _mixer.GetMotorForces(totalNormThrust * _mass, desTorque,
                         _desMotorForcesForTelemetry);
   //convert forces to speeds
-  for (int i = 0; i < 4; i++) {
-    _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(
-        _desMotorForcesForTelemetry[i]);
-  }
+  _mixer.PropellerSpeedsFromThrust(_desMotorForcesForTelemetry,
+                                   _desMotorSpeeds);
 
   return;
 }
@@ -485,10 +494,51 @@ void QuadcopterLogic::RunControllerExternalRatesControl() {
 
   _mixer.GetMotorForces(totalNormThrust * _mass, desTorque,
                         _desMotorForcesForTelemetry);
-  //convert forces to speeds
-  for (int i = 0; i < 4; i++) {
-    _desMotorSpeeds[i] = _mixer.PropellerSpeedFromThrust(
-        _desMotorForcesForTelemetry[i]);
+  _mixer.PropellerSpeedsFromThrust(_desMotorForcesForTelemetry,
+                                   _desMotorSpeeds);
+
+  //Propeller calibration:
+  if (_radioMessage.msg.flags & RadioTypes::ReservedFlags::calibrateMotors) {
+    //run the motor constant calibration
+    if (!_propellerCalibration.currentlyRunning) {
+      //start a new calibration!
+      _propellerCalibration.currentlyRunning = true;
+      _propellerCalibration.accumulatorCount = 0;
+      for (int i = 0; i < 4; i++) {
+        _propellerCalibration.accumulators[i] = 0;
+      }
+    }
+
+    //keep track of what we're commanding
+    for (int i = 0; i < 4; i++) {
+      _propellerCalibration.accumulators[i] += _mixer.GetUncorrectedForce(
+          _desMotorSpeeds[i]);
+    }
+    _propellerCalibration.accumulatorCount++;
+  } else if (_propellerCalibration.currentlyRunning) {
+    //just finished running calibration. Compute & store!
+    _propellerCalibration.currentlyRunning = false;
+
+    //do we have enough data?
+    if (_propellerCalibration.accumulatorCount
+        >= _propellerCalibration.minAccumulatorCount) {
+      //in hover, each propeller should support one quarter vehicle weight
+      float truePerPropellerForce = _mass * 9.81f / 4.0f;
+      for (int i = 0; i < 4; i++) {
+        float f = (_propellerCalibration.accumulatorCount
+            * truePerPropellerForce) / _propellerCalibration.accumulators[i];
+        //apply bounds:
+        if (f > _propellerCalibration.calibrationFactorMax) {
+          f = _propellerCalibration.calibrationFactorMax;
+        }
+        if (f < _propellerCalibration.calibrationFactorMin) {
+          f = _propellerCalibration.calibrationFactorMin;
+        }
+        _propellerCalibration.activeFactors[i] = f;
+      }
+      _mixer.SetPropellerCorrectionFactors(_propellerCalibration.activeFactors);
+      _shouldWriteParameters = true;
+    }
   }
 
   return;
@@ -642,6 +692,12 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   printf("\t\t[%.3f, %.3f, %.3f, %.3f]\n", double(_desMotorSpeeds[0]),
          double(_desMotorSpeeds[1]), double(_desMotorSpeeds[2]),
          double(_desMotorSpeeds[3]));
+  printf("\tPropeller correction factors:\n");
+  printf("\t\t[%.3f, %.3f, %.3f, %.3f]\n",
+         double(_propellerCalibration.activeFactors[0]),
+         double(_propellerCalibration.activeFactors[1]),
+         double(_propellerCalibration.activeFactors[2]),
+         double(_propellerCalibration.activeFactors[3]));
 
   printf("\tRadio:\n");
   printf("\t\tcount = %d, type = %d, target = %d, flags = %d\n\t\t",

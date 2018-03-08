@@ -412,6 +412,21 @@ int logicThread(int argc, char *argv[]) {
       continue;
     }
 
+    if (logic.GetFlightState() == Onboard::QuadcopterLogic::FS_IDLE) {
+      if (logic.GetAndResetShouldWriteParameters()) {
+        float f0 = logic.GetPropellerCorrectionFactor(0);
+        float f1 = logic.GetPropellerCorrectionFactor(1);
+        float f2 = logic.GetPropellerCorrectionFactor(2);
+        float f3 = logic.GetPropellerCorrectionFactor(3);
+
+        param_set(param_find("PROPCORR_0"), &f0);
+        param_set(param_find("PROPCORR_1"), &f1);
+        param_set(param_find("PROPCORR_2"), &f2);
+        param_set(param_find("PROPCORR_3"), &f3);
+        param_save_default();
+      }
+    }
+
     //Run the LEDs:
     if (logic.GetGyroCalibration()) {
       //Turn on LED when we're calibrating
@@ -500,6 +515,30 @@ int quad_main(int argc, char *argv[]) {
       printf("Failed to get param <VEHICLE_ID>\n");
       vehId = 0;
     }
+
+    //Read the propeller correction factors:
+    float propCorr0, propCorr1, propCorr2, propCorr3;
+    if (0 != param_get(param_find("PROPCORR_0"), &propCorr0)) {
+      printf("Failed to get param <PROPCORR_0>\n");
+      vehId = 0;
+    }
+
+    if (0 != param_get(param_find("PROPCORR_1"), &propCorr1)) {
+      printf("Failed to get param <PROPCORR_1>\n");
+      vehId = 0;
+    }
+
+    if (0 != param_get(param_find("PROPCORR_2"), &propCorr2)) {
+      printf("Failed to get param <PROPCORR_2>\n");
+      vehId = 0;
+    }
+
+    if (0 != param_get(param_find("PROPCORR_3"), &propCorr3)) {
+      printf("Failed to get param <PROPCORR_3>\n");
+      vehId = 0;
+    }
+    logic.SetPropellerCorrectionFactor(propCorr0, propCorr1, propCorr2,
+                                       propCorr3);
 
     logic.Initialise(Onboard::QuadcopterConstants::QuadcopterType(quadType),
                      vehId);
