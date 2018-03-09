@@ -79,23 +79,34 @@ class QuadcopterConstants {
         valid = true;
         break;
       case QC_TYPE_CF_LARGEQUAD:
-        mass = 0.732;
-        inertia_xx = 0.004406f;
+        mass = 0.695; // [kg]
+        inertia_xx = 0.004406f; // Measured from CAD, [kg*m^2]
         inertia_zz = 0.008611f;
         armLength = 0.166f;
 
+        // Measured using test stand. Speeds measured with optical tachometer.
+        // Data is here under "Propeller 2": https://docs.google.com/spreadsheets/d/1G8jk59uORHqtUQ7bAEJloMTFE8x1uWwJqDx5DdCS6mc/edit?usp=sharing
         propellerThrustFromSpeedSqr = 7.64e-6f;  //[N/(rad/s)**2]
         propellerTorqueFromThrust = 0.0140f;  // [N.m/N]
         prop0SpinDir = 1;  //prop zero spins upwards
 
-        maxThrustValue = 3.2312f*4; // [N]
+        // Maximum constant thrust. Peak thrust may be higher.
+        // Measured using test stand.
+        maxThrustValue = 6.86f*4; // [N]
 
         lowBatteryThreshold = 3*perCellLowVoltage; //3 cell lipo
 
+        // LQR attitude control gains computed by Nathan
+        // These values should probably be tuned
         angVelControl_timeConst_xy = 0.0457f;
         attControl_timeConst_xy = 0.0914f;
         angVelControl_timeConst_z = 0.2545f;
         attControl_timeConst_z = 0.5089f;
+
+        // Measured by Andrea
+        linDragCoeffBx = 0.1286181f; // [N/(m/s)]
+        linDragCoeffBy = 0.1286181f; // [N/(m/s)]
+        linDragCoeffBz = 0.1286181f; // [N/(m/s)]
 
         valid = true;
         break;
