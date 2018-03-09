@@ -128,7 +128,7 @@ class QuadcopterConstants {
         linDragCoeffBy = 0.0f; // [N/(m/s)]
         linDragCoeffBz = 0.0f; // [N/(m/s)]
 
-        return;
+        break;
       default:
         valid = false;
         mass = 1;
