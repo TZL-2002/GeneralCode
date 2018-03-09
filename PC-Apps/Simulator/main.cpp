@@ -45,7 +45,7 @@ int main(void) {
   //Create the quadcopter:
   uint8_t vehicleId = 1;  //For UWB network, commands, etc.
   Onboard::QuadcopterConstants::QuadcopterType quadcopterType =
-      Onboard::QuadcopterConstants::QC_TYPE_CF_LARGEQUAD;
+      Onboard::QuadcopterConstants::QC_TYPE_CF_STANDARD;
 
   Onboard::QuadcopterConstants vehConsts(quadcopterType);
   //Create the quadcopter:
@@ -58,10 +58,10 @@ int main(void) {
   double propTorqueFromSpeedSqr = vehConsts.propellerTorqueFromThrust
       * vehConsts.propellerThrustFromSpeedSqr;
 
-  double motorTimeConst = 0.01;  //totally made up. [s]
+  double motorTimeConst = 0.00;  //totally made up. [s]
   double motorInertia = 0;  //Motor & Propeller. Set to zero for now. [kg.m**2]
   double motorMinSpeed = 0;  //[rad/s]
-  double motorMaxSpeed = 660;  //[rad/s]
+  double motorMaxSpeed = 2700;  //[rad/s]
 
   Vec3d centreOfMassError = Vec3d(0, 0, 0);
 
@@ -70,8 +70,8 @@ int main(void) {
   double const periodOffboardMainLoop = 1.0 / 50.0;  //[s] time between offboard main loop runs
   double const periodOnboardLogic = 1.0 / 500.0; //[s] time between onboard logic runs
 
-  double const timeDelayOffboardControlLoopTrue = 0.0;  //[s] TODO: we should measure this!
-  double const timeDelayOffboardControlLoopEstimate = 0.0;  //[s]
+  double const timeDelayOffboardControlLoopTrue = 0.03;  //[s] TODO: we should measure this!
+  double const timeDelayOffboardControlLoopEstimate = 0.03;  //[s]
 
   //noise in the UWB system:
   double uwbNoiseStdDev = 50e-3;  //[m]
@@ -134,7 +134,7 @@ int main(void) {
   Onboard::QuadcopterPositionController ctrlPos;
 
   SafetyNet safetyNet;
-  //const float timeConstYaw = 1.0f;
+  const float timeConstYaw = 1.0f;
   const float posControl_natFreq = 1.0f;
   const float posControl_damping = 0.7f;
   ctrlPos.SetParameters(posControl_natFreq, posControl_damping);
@@ -145,12 +145,12 @@ int main(void) {
 //  controllerType = CTRL_OFFBOARD_ACCELERATION;
 
   //create an initial error:
-  Vec3d const initErrPos = Vec3d(1.5, 0, 0);
+  Vec3d const initErrPos = Vec3d(2, 0, 0);
   Rotationd const initErrAtt = Rotationd::FromEulerYPR(20 * M_PI / 180.0,
                                                        0 * M_PI / 180.0, 0);
 
   //where we want the quadcopter to fly to:
-  Vec3d desiredPosition(0, 0, 2);
+  Vec3d desiredPosition(0, 0, 1.5);
   double desYawAngleDeg = 0;  //[deg]
 
   //file for logging:
@@ -175,7 +175,6 @@ int main(void) {
   }
 
   while (t.GetSeconds<double>() < endTime) {
-
     quad->Run();
     uwbNetwork->Run();
     simTimer.AdvanceMicroSeconds(uint64_t(dt * 1e6));
@@ -245,23 +244,23 @@ int main(void) {
                                                         Vec3f(0, 0, 0));
 
         //ugly, lazy hack -- there will be a nicer, geometric trick to do this too, no euler angles
-//        double yaw = estState.att.ToEulerYPR()[0];
-//        Rotationf yawCorrection = Rotationd::FromEulerYPR(float(yaw), 0, 0);
-//        Vec3f cmdAccYawed = yawCorrection.Inverse() * cmdAcc;
-//
-//        double yawError = desYawAngleDeg * M_PI / 180 - yaw;
-//        if (yawError > M_PI) {
-//          yawError -= 2 * M_PI;
-//        } else if (yawError < -M_PI) {
-//          yawError += 2 * M_PI;
-//        }
-//
-//        float const desYawRate = yawError / timeConstYaw;
+        double yaw = estState.att.ToEulerYPR()[0];
+        Rotationf yawCorrection = Rotationd::FromEulerYPR(float(yaw), 0, 0);
+        Vec3f cmdAccYawed = yawCorrection.Inverse() * cmdAcc;
+
+        double yawError = desYawAngleDeg * M_PI / 180 - yaw;
+        if (yawError > M_PI) {
+          yawError -= 2 * M_PI;
+        } else if (yawError < -M_PI) {
+          yawError += 2 * M_PI;
+        }
+
+        float const desYawRate = yawError / timeConstYaw;
 
         //Publish the commands:
         RadioTypes::RadioMessageDecoded::CreateAccelerationCommand(vehicleId, 0,
-                                                                   cmdAcc,
-                                                                   desYawAngleDeg * M_PI / 180.0,
+                                                                   cmdAccYawed,
+                                                                   desYawRate,
                                                                    rawMsg.raw);
       } else if (controllerType == CTRL_ONBOARD_UWB) {
         RadioTypes::RadioMessageDecoded::CreatePositionCommand(vehicleId, 0,
