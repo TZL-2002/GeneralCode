@@ -40,16 +40,15 @@ __END_DECLS
 #include "Components/Logic/QuadcopterLogic.hpp"
 #include "Common/DataTypes/TelemetryPacket.hpp"
 
-//->
-//For the current sensor. This is ugly, should probably be moved elsewhere:
+//For the current sensor. This is ugly, should probably be moved elsewhere.
 #include <fcntl.h>
 #include <stdio.h>
 #include <arch/board/board.h>
 #include <drivers/drv_adc.h>
 
 int fd_adc = -1;
-int const currentSensorChannel = 2;
-int const voltageSensorChannel = 3;//@conrad?
+int const currentSensorChannel = 2; // Pin 1 on crazyflie right header
+int const voltageSensorChannel = 3; // Pin 2 on crazyflie right header
 
 float currentMeas(0.0f), voltageMeas(0.0f);
 int GetCurrentMeasurement(void);
@@ -68,16 +67,15 @@ int GetCurrentMeasurement(void) {
 
   for (unsigned j = 0; j < channels; j++) {
     if (currentSensorChannel == data[j].am_channel) {
-      currentMeas = float(data[j].am_data) * 0.02230f;
+      currentMeas = float(data[j].am_data) * 0.02230f; // Calibration measurement by Andrea
     }
     if (voltageSensorChannel == data[j].am_channel) {
-      voltageMeas = float(data[j].am_data) * 0.0073869f;
+      voltageMeas = float(data[j].am_data) * 0.0073869f; // Claibration measurement by Nathan
     }
   }
   //didn't find the right channel!
   return 0;
 }
-//<-
 
 static volatile bool thread_running = false; /**< Daemon status flag */
 static int daemon_task; /**< Handle of daemon task / thread */
@@ -94,6 +92,7 @@ static bool verbose = false;
 static HardwareTimer hwtimer;
 
 Onboard::QuadcopterLogic logic(&hwtimer, 1.0f / float(ONBOARD_FREQUENCY));
+int quadType = 0;
 
 void OnTimer(void* p) {
   sem_t* _sem = (sem_t*) p;
@@ -173,14 +172,12 @@ int logicThread(int argc, char *argv[]) {
     orb_sub_radioSendReady = orb_subscribe(ORB_ID(radio_send_ready));
   }
 
-  //->
   //For CF current sensor:
   fd_adc = open(ADC0_DEVICE_PATH, O_RDONLY);
 
   if (fd_adc < 0) {
     printf("ERROR: can't open ADC device\n");
   }
-  //<-
 
   static struct hrt_call ol_tick_call;
   memset(&ol_tick_call, 0, sizeof(ol_tick_call));
@@ -291,11 +288,11 @@ int logicThread(int argc, char *argv[]) {
     orb_check(orb_sub_battery, &updated);
     if (updated) {
       orb_copy(ORB_ID(battery_status), orb_sub_battery, &batt);
-      if (batt.current_a < 0) {
+      if (quadType == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_LARGEQUAD) {
         GetCurrentMeasurement();
         logic.SetBatteryMeasurement(voltageMeas, currentMeas);
       } else {
-        logic.SetBatteryMeasurement(voltageMeas, batt.current_a);
+        logic.SetBatteryMeasurement(batt.voltage_v, batt.current_a);
       }
     }
 
@@ -504,7 +501,6 @@ int quad_main(int argc, char *argv[]) {
       }
     }
 
-    int quadType = 0;
     if (0 != param_get(param_find("QUADCOPTER_TYPE"), &quadType)) {
       printf("Failed to get param <QUADCOPTER_TYPE>\n");
       quadType = 0;
