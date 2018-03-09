@@ -34,9 +34,6 @@
 #include "Common/Time/Timer.hpp"
 #include "Components/Logic/QuadcopterConstants.hpp"
 
-//#include "drivers/boards/crazyflie/board_config.h"
-const int TIME_SCALING = 12; // Should be TIM_SCALE from above header, but TIM_SCALE evaluates as 0 for some reason
-
 static volatile bool thread_running = false; /**< Daemon status flag */
 static int daemon_task; /**< Handle of daemon task / thread */
 
@@ -44,12 +41,8 @@ extern "C" __EXPORT int cf_motors_main(int argc, char *argv[]);
 int testMotors(float desiredSpeed[4]);
 int cf_motors_thread(int argc, char *argv[]);
 int pwm_value_from_speed(const float speed, float battV);
-void initConstants();
-int armESCs(int fd);
-int invert_and_scale_pwm_value(float pwmUninverted);
 
 const unsigned LOOP_FREQUENCY = 1000;  //Hz
-const uint32_t updatePeriod_us = 1000000 / LOOP_FREQUENCY;
 
 volatile unsigned numTimeouts = 0;
 volatile unsigned numCmdsReceived = 0;
@@ -62,10 +55,6 @@ static HardwareTimer hwtimer;
 volatile float batt_v = 4.1;
 float const battFiltConst = 0.01;
 
-// Min and Max PPM widths in us
-const int ESC_PERIOD_MIN = 1000;
-const int ESC_PERIOD_MAX = 2000;
-
 using namespace Onboard;
 
 int currentQuadType = QuadcopterConstants::QC_TYPE_INVALID;
@@ -77,8 +66,7 @@ float mapConst_k_2_1[QuadcopterConstants::QC_TYPE_COUNT];
 float mapConst_k_3_0[QuadcopterConstants::QC_TYPE_COUNT];
 float mapConst_k_3_1[QuadcopterConstants::QC_TYPE_COUNT];
 
-int PWM_RATE = 396; // Used for ESC control only (Hz)
-float period = 1000000/PWM_RATE; // PWM period in us
+void initConstants();
 
 void initConstants() {
   //Populate the constants:
@@ -91,19 +79,14 @@ void initConstants() {
     mapConst_k_3_1[i] = 0.0f;
   }
 
+//  param_get(param_find("QUADCOPTER_TYPE"), &quadType)
+
   mapConst_k_1_0[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
   mapConst_k_1_1[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
   mapConst_k_2_0[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 1.0f;
   mapConst_k_2_1[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
   mapConst_k_3_0[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
   mapConst_k_3_1[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
-
-  mapConst_k_1_0[QuadcopterConstants::QC_TYPE_CF_LARGEQUAD] = 0.0f;
-  mapConst_k_1_1[QuadcopterConstants::QC_TYPE_CF_LARGEQUAD] = 0.0f;
-  mapConst_k_2_0[QuadcopterConstants::QC_TYPE_CF_LARGEQUAD] = 1.0f;
-  mapConst_k_2_1[QuadcopterConstants::QC_TYPE_CF_LARGEQUAD] = 0.0f;
-  mapConst_k_3_0[QuadcopterConstants::QC_TYPE_CF_LARGEQUAD] = 0.0f;
-  mapConst_k_3_1[QuadcopterConstants::QC_TYPE_CF_LARGEQUAD] = 0.0f;
 
   mapConst_k_1_0[QuadcopterConstants::QC_TYPE_CF_STANDARD] = -86.19993685f;
   mapConst_k_1_1[QuadcopterConstants::QC_TYPE_CF_STANDARD] = 22.87189816f;
@@ -127,66 +110,37 @@ static void usage() {
       "\tTest operation (replace <Ni> with desired speed for the four motors [rad/s]: cf_motors test N1 N2 N3 N4\n");
   printf(
       "\t\tif you provide only one, all motors spin at same speed: cf_motors test N\n");
-  printf("\n");
-  printf(
-      "Set the motor/quad type by calling `quad setQuadType X`, with X an integer:\n");
   return;
 }
 
 int pwm_value_from_speed(const float speed, float battV) {
-  if (currentQuadType == QuadcopterConstants::QC_TYPE_CF_LARGEQUAD) {
-    // Formulate signal to send to ESC
+  float const MIN_BATT_V = 3.1f;
+  float const MAX_BATT_V = 4.1f;
 
-  // For closed loop low range (in ESC firmware), electrical RPM = 0 to 50,000
-  // For mid-range eRPM = 0 to 100,000
-  // For high-range eRPM = 0 to 200,000
-  // p = # of poles of motor (12 for EMAX motors)
-  // Speed of motor (in rad/s) = eRPM*(2/p)*(2*pi/60)
-  // Mapping should be desPWM = ESC_PERIOD_MIN + (ESC_PERIOD_MAX - ESC_PERIOD_MIN)/(eRPM_max*(2/p)*(2*pi/60))*desSpeed
-  float desPWM = 972 + 0.742f*speed;
-
-    if (desPWM < ESC_PERIOD_MIN) {
-      desPWM = ESC_PERIOD_MIN;
-    } else if (desPWM > ESC_PERIOD_MAX) {
-      desPWM = ESC_PERIOD_MAX;
-    }
-
-  	// We must scale the value sent to ioctl due to the fact that the clock frequency is scaled
-  	return invert_and_scale_pwm_value(desPWM);
-	} else {
-    float const MIN_BATT_V = 3.1f;
-    float const MAX_BATT_V = 4.1f;
-
-    if (battV < MIN_BATT_V) {
-      battV = MIN_BATT_V;
-    } else if (battV > MAX_BATT_V) {
-      battV = MAX_BATT_V;
-    }
-    float const k_1 = mapConst_k_1_0[currentQuadType]
-        + mapConst_k_1_1[currentQuadType] * battV;
-    float const k_2 = mapConst_k_2_0[currentQuadType]
-        + mapConst_k_2_1[currentQuadType] * battV;
-    float const k_3 = mapConst_k_3_0[currentQuadType]
-        + mapConst_k_3_1[currentQuadType] * battV;
-
-    int outpwm = int(k_1 + (k_2 + k_3 * speed) * speed);
-
-    int const MIN_PWM = 0;
-    int const MAX_PWM = 210;
-    if (outpwm < MIN_PWM) {
-      return MIN_PWM;
-    }
-    if (outpwm > MAX_PWM) {
-      return MAX_PWM;
-    }
-    return outpwm;
+  if (battV < MIN_BATT_V) {
+    battV = MIN_BATT_V;
+  } else if (battV > MAX_BATT_V) {
+    battV = MAX_BATT_V;
   }
-}
 
-int invert_and_scale_pwm_value(float desPWM){
-  // Because a high motor signal pulls the line low, invert the signal
-  // We need to do this because of the pullup resistor added in place of the CF motors
-  return (int)(period - desPWM)*TIME_SCALING;
+  float const k_1 = mapConst_k_1_0[currentQuadType]
+      + mapConst_k_1_1[currentQuadType] * battV;
+  float const k_2 = mapConst_k_2_0[currentQuadType]
+      + mapConst_k_2_1[currentQuadType] * battV;
+  float const k_3 = mapConst_k_3_0[currentQuadType]
+      + mapConst_k_3_1[currentQuadType] * battV;
+
+  int outpwm = int(k_1 + (k_2 + k_3 * speed) * speed);
+
+  int const MIN_PWM = 0;
+  int const MAX_PWM = 210;
+  if (outpwm < MIN_PWM) {
+    return MIN_PWM;
+  }
+  if (outpwm > MAX_PWM) {
+    return MAX_PWM;
+  }
+  return outpwm;
 }
 
 int testMotors(float desiredSpeed[4]) {
@@ -194,6 +148,7 @@ int testMotors(float desiredSpeed[4]) {
   orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
   printf("orb_sub_battery  = %d\n", orb_sub_battery);
 
+  const uint32_t updatePeriod_us = 1000000 / LOOP_FREQUENCY;
   printf("sleep  = %d\n", int(updatePeriod_us));
 
   /* open for ioctl only */
@@ -210,19 +165,8 @@ int testMotors(float desiredSpeed[4]) {
   printf("Arming = %d, %d\n", ret1, ret2);
 
   Timer t(&hwtimer);
-  const float RUN_TIME = 10.0f;
+  const float RUN_TIME = 5.0f;
   struct battery_status_s batt;
-
-  // If using ESCs, wait a couple seconds to arm
-  if(currentQuadType == QuadcopterConstants::QC_TYPE_CF_LARGEQUAD){
-    while(t.GetSeconds<float>() < 2){
-      // Send idle commands for 2 seconds
-      for (int i = 0; i < 4; i++) {
-        ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(0,0));
-      }
-    }
-    t.AdjustTimeBySeconds(-2);
-  }
 
   unsigned const printPeriod_us = 500000;
   unsigned nextPrintTime = 0;
@@ -259,7 +203,6 @@ int testMotors(float desiredSpeed[4]) {
   }
 
   //Make sure we exit with motors off:
-  //TODO: Do we need to send a signal of 1000us instead of 0?
   for (int i = 0; i < 4; i++) {
     int ret = ioctl(fd, PWM_SERVO_SET(i), 0);
 
@@ -283,6 +226,7 @@ int cf_motors_thread(int argc, char *argv[]) {
     return -1;
   }
 
+  const uint32_t updatePeriod_us = 1000000 / LOOP_FREQUENCY;
   printf("sleep  = %d\n", int(updatePeriod_us));
 
   /* open for ioctl only */
@@ -472,7 +416,6 @@ int cf_motors_main(int argc, char *argv[]) {
     } else {
       printf("\tmotors not started\n");
     }
-    printf("\tCurrent motor type = %d\n", currentQuadType);
     printf("\tVoltage = %.3fV\n", double(batt_v));
     return 0;
   }
