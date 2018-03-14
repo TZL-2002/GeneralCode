@@ -155,6 +155,10 @@ add_executable(quad_mocap_propeller_calibration src/QuadMocapPropellerCalibratio
 target_link_libraries(quad_mocap_propeller_calibration  ${catkin_LIBRARIES})
 add_dependencies(quad_mocap_propeller_calibration   ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
+add_executable(throw_and_recover src/ThrowAndRecover/main.cpp)
+target_link_libraries(throw_and_recover ${catkin_LIBRARIES})
+add_dependencies(throw_and_recover ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
 add_executable(quad_mocap_acceleration_control src/QuadMocapAccelerationControl/main.cpp)
 target_link_libraries(quad_mocap_acceleration_control ${catkin_LIBRARIES})
 add_dependencies(quad_mocap_acceleration_control ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
