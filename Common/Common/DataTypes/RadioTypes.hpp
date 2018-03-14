@@ -27,6 +27,7 @@ enum Type {
 //Reserved flag bits. Must be between 1 and 8.
 enum ReservedFlags {
   calibrateMotors = 0x01,
+  disableOnboardStateSafetyChecks = 0x02,
 };
 
 struct RadioMessageDecoded {
