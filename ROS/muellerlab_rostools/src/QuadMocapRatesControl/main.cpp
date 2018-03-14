@@ -96,7 +96,7 @@ int main(int argc, char **argv) {
   SafetyNet safetyNet;
 
   Onboard::QuadcopterConstants::QuadcopterType quadcopterType =
-        Onboard::QuadcopterConstants::QC_TYPE_CF_LARGEQUAD;
+        Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehicleId);
   Onboard::QuadcopterConstants vehConsts(quadcopterType);
   ctrl.SetParameters(vehConsts.posControl_natFreq, vehConsts.posControl_damping,
                      vehConsts.attControl_timeConst_xy, vehConsts.attControl_timeConst_z);

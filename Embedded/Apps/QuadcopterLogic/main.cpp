@@ -633,7 +633,9 @@ int quad_main(int argc, char *argv[]) {
           printf("Failed to set <QUADCOPTER_TYPE>\n");
         } else {
           printf("Param set: QUADCOPTER_TYPE to %d\n", quadTypeIn);
-          printf("Now you *MUST* run `param save` to store the params\n");
+          printf("Now you *MUST* run `param save` to store the params onboard,"
+              "and you *MUST* update GetVehicleTypeFromID() in QuadcopterConstants.hpp"
+              "to notify the offboard controller.\n");
         }
         return 0;
       } else {

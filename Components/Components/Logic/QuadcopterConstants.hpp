@@ -165,6 +165,38 @@ class QuadcopterConstants {
     }
   }
 
+  static QuadcopterType GetVehicleTypeFromID(unsigned int id) {
+    // This function maps each vehicle ID to the quadcopter type as
+    // defined by QUADCOPTER_TYPE onboard the crazyflie. You MUST
+    // update this function when you change QUADCOPTER_TYPE onboard
+    // in order to notify the offboard controller of the type of vehicle
+    // you are flying.
+
+    // When updating this function, also update the wiki page here:
+    // https://github.com/muellerlab/wiki/wiki/Vehicle-IDs
+    switch(id) {
+      case 2:
+      case 3:
+      case 4:
+      case 10:
+      case 12:
+      case 15:
+        return QC_TYPE_CF_STANDARD;
+      case 1:
+      case 5:
+      case 6:
+      case 7:
+      case 9:
+        return QC_TYPE_CF_BIGMOTORSPROPS;
+      case 13:
+      case 14:
+      case 16:
+        return QC_TYPE_CF_LARGEQUAD;
+      default:
+        return QC_TYPE_INVALID;
+    }
+  }
+
   float mass, inertia_xx, inertia_zz, armLength;
   float propellerThrustFromSpeedSqr, propellerTorqueFromThrust, maxThrustValue;
   int prop0SpinDir;
