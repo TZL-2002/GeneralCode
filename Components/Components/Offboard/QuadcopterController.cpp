@@ -7,6 +7,14 @@ QuadcopterController::QuadcopterController() {
   _maxProperAcc = 20;
 }
 
+void QuadcopterController::SetMinMaxAcceleration(
+    const double minVerticalProperAcc, const double maxProperAcc) {
+
+  _minVerticalProperAcceleration = minVerticalProperAcc;
+  _maxProperAcc = maxProperAcc;
+
+}
+
 void QuadcopterController::SetParameters(
     const double posControl_natFreq, const double posControl_damping,
     const double attControl_timeConst_xy, const double attControl_timeConst_z) {

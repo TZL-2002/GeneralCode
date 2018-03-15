@@ -19,6 +19,9 @@ class QuadcopterController {
  public:
   QuadcopterController();
 
+  void SetMinMaxAcceleration(const double minVerticalProperAcc,
+                             const double maxProperAcc);
+
   void SetParameters(const double posControl_natFreq,
                      const double posControl_damping,
                      const double attControl_timeConst_xy,

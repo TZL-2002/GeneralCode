@@ -103,8 +103,8 @@ int main(int argc, char **argv) {
   QuadcopterController ctrl;
   printf("Note that this program sets custom control params!\n");
   ctrl.SetParameters(2.0, 0.707,  //posctrl
-                     0.2, 1,  //att ctrl
-                     0.2 * 9.81, 1.75 * 9.81);  //min, max thrust
+                     0.2, 1);  //att ctrl
+  ctrl.SetMinMaxAcceleration(0.2 * 9.81, 1.75 * 9.81);  //min, max thrust
   SafetyNet safetyNet;
   safetyNet.SetSafeCorners(Vec3d(-4, -4, -0.5), Vec3d(4, 4, 7), 1);
 
