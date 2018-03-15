@@ -261,7 +261,10 @@ void QuadcopterLogic::Run() {
 
   int unsafeReason = 0;
   if (motorsAreRunning) {
-    if (estPos.z < -2.0f) {
+    const float MIN_SANE_ESTIMATOR_HEIGHT = -2.0f;
+    if ((estPos.z < MIN_SANE_ESTIMATOR_HEIGHT)
+        and !(_radioMessage.msg.flags
+            & RadioTypes::ReservedFlags::disableOnboardStateSafetyChecks)) {
       unsafeReason = PANIC_ONBOARD_ESTIMATE_CRAZY;
     }
 
@@ -272,7 +275,9 @@ void QuadcopterLogic::Run() {
       unsafeReason = PANIC_UWB_TIMEOUT;
     }
 
-    if ((estAtt * Vec3f(0, 0, 1)).z < 0) {
+    if ((estAtt * Vec3f(0, 0, 1)).z < 0
+        and !(_radioMessage.msg.flags
+            & RadioTypes::ReservedFlags::disableOnboardStateSafetyChecks)) {
       //pointing downwards
       unsafeReason = PANIC_UPSIDE_DOWN;
     }

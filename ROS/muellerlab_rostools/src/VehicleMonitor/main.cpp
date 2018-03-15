@@ -43,9 +43,6 @@ void callback_command(const muellerlab_rostools::radio_command& msg) {
 }
 
 int main(int argc, char **argv) {
-
-  ros::NodeHandle n;
-
   if (argc < 2) {
     printf("ERROR: Must specify the vehicle ID\n");
     return -1;
@@ -58,6 +55,8 @@ int main(int argc, char **argv) {
   }
 
   ros::init(argc, argv, "vehicle_monitor" + std::to_string(vehicleId));
+
+  ros::NodeHandle n;
 
   ros::Subscriber subMocap = n.subscribe("mocap_output" + std::to_string(vehicleId), 1, callback_mocap);
   ros::Subscriber subTelemetry = n.subscribe("telemetry" + std::to_string(vehicleId), 1,

@@ -350,8 +350,6 @@ int main(int argc, char **argv) {
           est->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
 
           //Publish the commands:
-          uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
-
           RadioTypes::RadioMessageDecoded::CreateIdleCommand(vehicleId, 0,
                                                              rawMsg);
 

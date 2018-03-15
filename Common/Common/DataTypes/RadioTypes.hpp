@@ -27,6 +27,7 @@ enum Type {
 //Reserved flag bits. Must be between 1 and 8.
 enum ReservedFlags {
   calibrateMotors = 0x01,
+  disableOnboardStateSafetyChecks = 0x02,
 };
 
 struct RadioMessageDecoded {
@@ -39,7 +40,7 @@ struct RadioMessageDecoded {
     RADIO_FLOAT_ENCODED_SIZE = 2,  //number of bytes we use to encode a float
     RADIO_FLOAT_ENCODED_MAX = 1 << (RADIO_FLOAT_ENCODED_SIZE * 8),
     RADIO_FLOAT_ENCODED_HALF = RADIO_FLOAT_ENCODED_MAX / 2,
-    NUM_RADIO_FLOAT_FIELDS = 4,
+    NUM_RADIO_FLOAT_FIELDS = 10,
     RAW_PACKET_SIZE = IDX_FLOATS
         + RADIO_FLOAT_ENCODED_SIZE * NUM_RADIO_FLOAT_FIELDS,
   };
@@ -48,8 +49,15 @@ struct RadioMessageDecoded {
     MAX_VAL_CMD_THRUST = 35,
     MAX_VAL_CMD_ANG_RATES = 35,
     MAX_VAL_CMD_POS = 20,
+    MAX_VAL_CMD_VEL = 10,
     MAX_VAL_CMD_ACCELERATION = 30,
     MAX_VAL_DEFAULT = 1,
+  };
+
+  enum {
+    I_POS = 0,
+    I_VEL = 3,
+    I_ACC = 6,
   };
 
   struct RawMessage {
@@ -133,13 +141,19 @@ struct RadioMessageDecoded {
   static inline void CreatePositionCommand(uint8_t const targetId,
                                            uint8_t const flags,
                                            Vec3f const desPos,
+                                           Vec3f const desVel,
+                                           Vec3f const desAcc,
                                            uint8_t rawOut[RAW_PACKET_SIZE]) {
     rawOut[IDX_TYPE] = positionCommand;
     rawOut[IDX_TARGET_ID] = targetId;
     rawOut[IDX_FLAGS] = flags;
     for (int i = 0; i < 3; i++) {
       encodeToRadioByte(desPos[i], MAX_VAL_CMD_POS,
-                        IDX_FLOATS + i * RADIO_FLOAT_ENCODED_SIZE, rawOut);
+                        IDX_FLOATS + (I_POS + i) * RADIO_FLOAT_ENCODED_SIZE, rawOut);
+      encodeToRadioByte(desVel[i], MAX_VAL_CMD_VEL,
+                        IDX_FLOATS + (I_VEL + i) * RADIO_FLOAT_ENCODED_SIZE, rawOut);
+      encodeToRadioByte(desAcc[i], MAX_VAL_CMD_ACCELERATION,
+                        IDX_FLOATS + (I_ACC + i) * RADIO_FLOAT_ENCODED_SIZE, rawOut);
     }
   }
 
@@ -183,9 +197,17 @@ struct RadioMessageDecoded {
     //scale message:
     switch (type) {
       case positionCommand:
-        for (int i = 0; i < NUM_RADIO_FLOAT_FIELDS; i++) {
+        for (int i = I_POS; i < I_POS+3; i++) {
           floats[i] = decodeFromRadioBytes(
               raw, IDX_FLOATS + i * RADIO_FLOAT_ENCODED_SIZE, MAX_VAL_CMD_POS);
+        }
+        for (int i = I_VEL; i < I_VEL+3; i++) {
+          floats[i] = decodeFromRadioBytes(
+              raw, IDX_FLOATS + i * RADIO_FLOAT_ENCODED_SIZE, MAX_VAL_CMD_VEL);
+        }
+        for (int i = I_ACC; i < I_ACC+3; i++) {
+          floats[i] = decodeFromRadioBytes(
+              raw, IDX_FLOATS + i * RADIO_FLOAT_ENCODED_SIZE, MAX_VAL_CMD_ACCELERATION);
         }
         break;
 
