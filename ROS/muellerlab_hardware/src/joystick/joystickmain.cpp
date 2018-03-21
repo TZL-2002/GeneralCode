@@ -122,8 +122,7 @@ int main(int argc, char **argv) {
         cout << "Wired joystick detected.\n";
         jsOpenedOK = true;
         break;
-      }
-      if (0 == string(name_of_joystick).find("Xbox 360 Wireless Receiver")) {
+      } else if (0 == string(name_of_joystick).find("Xbox 360 Wireless Receiver")) {
         cout << "Wireless joystick detected.\n";
         jsOpenedOK = true;
         break;
