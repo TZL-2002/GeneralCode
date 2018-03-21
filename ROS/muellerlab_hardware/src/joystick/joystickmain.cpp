@@ -119,6 +119,12 @@ int main(int argc, char **argv) {
       }
       ioctl(joy_fd, JSIOCGNAME(80), &name_of_joystick);
       if (0 == string(name_of_joystick).find("Microsoft X-Box")) {
+        cout << "Wired joystick detected.\n";
+        jsOpenedOK = true;
+        break;
+      }
+      if (0 == string(name_of_joystick).find("Xbox 360 Wireless Receiver")) {
+        cout << "Wireless joystick detected.\n";
         jsOpenedOK = true;
         break;
       }
