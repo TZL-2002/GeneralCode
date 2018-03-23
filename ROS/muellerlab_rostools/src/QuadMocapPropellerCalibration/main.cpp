@@ -24,7 +24,7 @@ double const mainLoopFrequency = 50;  //Hz
 double const systemLatencyTime = 30e-3;  // latency in measurements & commands[s]
 
 double const MAX_CALIB_POS_ERR = 1.0;  //[m]
-double const MAX_CALIB_VEL_ERR = 0.2;  //[m/s]
+double const MAX_CALIB_VEL_ERR = 0.4;  //[m/s]
 double const CALIBRATION_TIME = 10.0;  //[s]
 
 bool useJoystick = true;
@@ -306,7 +306,7 @@ int main(int argc, char **argv) {
             static unsigned counter = 0;
             counter++;
             if (counter > 50) {
-              printf("pos err = %3.3fm, vel err = %3.3fm/s\n", posErr, velErr);
+              printf("pos err = %3.3fm, vel err = %3.3fm/s (max: %3.3f, %3.3f)\n", posErr, velErr, MAX_CALIB_POS_ERR, MAX_CALIB_VEL_ERR);
               counter = 0;
             }
           }
@@ -400,7 +400,7 @@ int main(int argc, char **argv) {
           }
 
           ctrl.Run(estState.pos, estState.vel, estState.att, cmdPos,
-                   Vec3d(0, 0, 0), Vec3d(0, 0, 0), desiredYawAngle, cmdAngVel,
+                   Vec3d(0, 0, -LANDING_SPEED), Vec3d(0, 0, 0), desiredYawAngle, cmdAngVel,
                    cmdThrust);
 
           //Tell the estimator:
