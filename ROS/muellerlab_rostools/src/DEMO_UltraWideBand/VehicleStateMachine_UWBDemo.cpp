@@ -16,6 +16,7 @@ VehicleStateMachine_UWBDemo::VehicleStateMachine_UWBDemo() {
   _initPosition = Vec3d(0, 0, 0);
   _desiredPosition = Vec3d(0, 0, 0);
   _desiredYawAngle = 0;
+  _measMode = MeasMocap;
 }
 
 void VehicleStateMachine_UWBDemo::CallbackEstimator(
