@@ -196,6 +196,8 @@ void QuadcopterLogic::Run() {
     if (_uwbRangeMeas.failure) {
       //retry the same range.
       //_nextRangingTargetIdx = _nextRangingTargetIdx;
+      //Don't retry same range:
+      _nextRangingTargetIdx = (_nextRangingTargetIdx + 1) % _numRangingTargets;
     } else {
       //successful ranging
 
