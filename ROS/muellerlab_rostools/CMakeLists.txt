@@ -164,6 +164,7 @@ add_dependencies(demo_throw_and_recover ${${PROJECT_NAME}_EXPORTED_TARGETS} ${ca
 
 add_executable(demo_ultra_wideband 
     src/DEMO_UltraWideBand/main.cpp
+    src/DEMO_UltraWideBand/VehicleStateMachine_UWBDemo.cpp
 )
 target_link_libraries(demo_ultra_wideband ${catkin_LIBRARIES})
 add_dependencies(demo_ultra_wideband  ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
