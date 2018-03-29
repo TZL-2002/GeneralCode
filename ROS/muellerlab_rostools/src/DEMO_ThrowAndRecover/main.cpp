@@ -75,7 +75,7 @@ int main(int argc, char **argv) {
     return -1;
   }
 
-  ros::init(argc, argv, "quad_mocap_rates_control" + std::to_string(vehicleId));
+  ros::init(argc, argv, "demo_throw" + std::to_string(vehicleId));
 
   bool useJoystick = true;
   for (int i = 2; i < argc; i++) {
