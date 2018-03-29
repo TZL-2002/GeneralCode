@@ -311,7 +311,7 @@ int main(int argc, char **argv) {
           }
 
           ctrl.Run(estState.pos, estState.vel, estState.att, cmdPos,
-                   Vec3d(0, 0, 0), Vec3d(0, 0, 0), desiredYawAngle, cmdAngVel,
+                   Vec3d(0, 0, -LANDING_SPEED), Vec3d(0, 0, 0), desiredYawAngle, cmdAngVel,
                    cmdThrust);
 
           //Tell the estimator:
