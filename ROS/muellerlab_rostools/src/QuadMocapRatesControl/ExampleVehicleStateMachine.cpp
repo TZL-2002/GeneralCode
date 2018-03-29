@@ -1,9 +1,9 @@
-#include "ExampleVehicleController.hpp"
+#include "ExampleVehicleStateMachine.hpp"
 
 using namespace std;
 using namespace Offboard;
 
-ExampleVehicleController::ExampleVehicleController() {
+ExampleVehicleStateMachine::ExampleVehicleStateMachine() {
   _name = "INVALID";
   _id = 0;
 
@@ -19,7 +19,7 @@ ExampleVehicleController::ExampleVehicleController() {
   _desiredYawAngle = 0;
 }
 
-void ExampleVehicleController::CallbackEstimator(
+void ExampleVehicleStateMachine::CallbackEstimator(
     const muellerlab_rostools::mocap_output& msg) {
   if (_est->GetID() == msg.vehicleID) {
     _est->UpdateWithMeasurement(
@@ -28,7 +28,7 @@ void ExampleVehicleController::CallbackEstimator(
   }
 }
 
-void ExampleVehicleController::Initialize(int id, std::string name,
+void ExampleVehicleStateMachine::Initialize(int id, std::string name,
                                           ros::NodeHandle &n, BaseTimer* timer,
                                           double systemLatencyTime) {
   _id = id;
@@ -40,7 +40,7 @@ void ExampleVehicleController::Initialize(int id, std::string name,
   _subMocap.reset(
       new ros::Subscriber(
           n.subscribe("mocap_output" + std::to_string(_id), 1,
-                      &ExampleVehicleController::CallbackEstimator, this)));
+                      &ExampleVehicleStateMachine::CallbackEstimator, this)));
 
   _pubEstimate.reset(
       new ros::Publisher(
@@ -62,7 +62,7 @@ void ExampleVehicleController::Initialize(int id, std::string name,
   _stageTimer.reset(new Timer(timer));
 }
 
-void ExampleVehicleController::Run(bool shouldStop) {
+void ExampleVehicleStateMachine::Run(bool shouldStop) {
   //Publish estimator data:
   muellerlab_rostools::estimator_output estOutMsg;
   estOutMsg.header.stamp = ros::Time::now();

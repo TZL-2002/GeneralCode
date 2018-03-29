@@ -3,7 +3,7 @@
 
 #include "ros/ros.h"
 
-#include "ExampleVehicleController.hpp"
+#include "ExampleVehicleStateMachine.hpp"
 
 using namespace Offboard;
 using namespace std;
@@ -56,7 +56,7 @@ int main(int argc, char **argv) {
   //Set everything up.
   HardwareTimer timer;
 
-  ExampleVehicleController veh;
+  ExampleVehicleStateMachine veh;
   veh.Initialize(vehicleId, "rates vehicle", n, &timer, systemLatencyTime);
 
   Vec3d desiredPosition(0, 0, 2.0);

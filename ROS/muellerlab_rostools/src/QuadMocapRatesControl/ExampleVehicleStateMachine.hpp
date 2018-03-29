@@ -15,7 +15,7 @@
 
 namespace Offboard {
 
-class ExampleVehicleController {
+class ExampleVehicleStateMachine {
  public:
   enum FlightStage {
     StageWaitForStart,
@@ -31,7 +31,7 @@ class ExampleVehicleController {
     UWB,
   };
 
-  ExampleVehicleController();
+  ExampleVehicleStateMachine();
 
   bool GetIsEstInitialized(void) const {
     return _est->GetIsInitialized();
