@@ -324,6 +324,13 @@ void QuadcopterLogic::Run() {
     return;
   }
 
+  for (unsigned i = 0; i < NUM_DEBUG_VARS; i++) {
+    if (i >= _numRangingTargets) {
+      break;
+    }
+    _debug[i] = _rangingTargets[i].lastMeas;
+  }
+
   //Run the controller
   switch (_state) {
     case FS_FULLY_AUTONOMOUS:
@@ -427,10 +434,6 @@ void QuadcopterLogic::RunControllerExternalAcceleration() {
                              _radioMessage.msg.floats[2]);
   float const desYawRate = _radioMessage.msg.floats[3];
 
-  for (int i = 0; i < 3; i++) {
-    _debug[i] = desAcc[i];
-  }
-
   //Magic number!
   if (desAcc.z < -9.81f / 2) {
     for (int i = 0; i < 4; i++) {
@@ -498,10 +501,6 @@ void QuadcopterLogic::RunControllerExternalRatesControl() {
   Vec3f desAngVel = Vec3f(_radioMessage.msg.floats[1],
                           _radioMessage.msg.floats[2],
                           _radioMessage.msg.floats[3]);
-
-  _debug[0] = totalNormThrust;
-  _debug[1] = desAngVel[0];
-  _debug[2] = desAngVel[1];
 
   Vec3f const desTorque = _angVelCtrl.GetDesiredTorques(desAngVel, estAngVel);
 

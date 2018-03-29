@@ -101,7 +101,7 @@ int main(int argc, char **argv) {
   QuadcopterController ctrl;
   SafetyNet safetyNet;
 
-  Vec3d desiredPosition(0, 0, 1.0);
+  Vec3d desiredPosition(0, 0, 1.5);
   double desiredYawAngle = 0 * M_PI / 180.0;
 
   cout << "Desired position setpoint = <" << desiredPosition.x << ","
@@ -261,8 +261,7 @@ int main(int argc, char **argv) {
 
       case StageFlight:
         if (stageChange) {
-          cout << "Entering flight stage\n";
-          cout << "Hit GREEN button to switch to UWB.\n";
+          cout << "Entering flight stage: Hit GREEN button to switch to UWB.\n";
         }
 
         if (!safetyNet.GetIsSafe()) {
@@ -305,8 +304,7 @@ int main(int argc, char **argv) {
 
       case StageFlightUWB:
         if (stageChange) {
-          cout << "Entering UWB flight stage\n";
-          cout << "Hit YELLOW button to return to mocap.\n";
+          cout << "Entering UWB flight stage: Hit YELLOW button to return to mocap.\n";
         }
 
         if (!safetyNet.GetIsSafe()) {
