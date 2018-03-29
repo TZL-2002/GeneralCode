@@ -36,11 +36,14 @@ enum XBOX360 {
   sign_roll = +1,
   button_red = 1,
   button_start = 7,
+  button_yellow = 3,
+  button_green = 0,
+  button_blue = 2,
 };
 
 struct JSValues {
   float thrust, yaw, pitch, roll;
-  bool buttonStart, buttonStop;
+  bool buttonStart, buttonStop, buttonYellow, buttonBlue, buttonGreen;
 };
 
 struct {
@@ -79,6 +82,9 @@ void readJSThread(int joy_fd, js_event js, int num_of_axis,
 
     bool buttonStart = button[button_start];
     bool buttonStop = button[button_red];
+    bool buttonYellow = button[button_yellow];
+    bool buttonGreen = button[button_green];
+    bool buttonBlue = button[button_blue];
     //Copy the values:
     {
       std::lock_guard<std::mutex> guard(currentJS.jsMutex);
@@ -88,6 +94,9 @@ void readJSThread(int joy_fd, js_event js, int num_of_axis,
       currentJS.jsValues.roll = roll;
       currentJS.jsValues.buttonStart = buttonStart;
       currentJS.jsValues.buttonStop = buttonStop;
+      currentJS.jsValues.buttonBlue = buttonBlue;
+      currentJS.jsValues.buttonGreen = buttonGreen;
+      currentJS.jsValues.buttonYellow = buttonYellow;
     }
 
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -163,7 +172,7 @@ int main(int argc, char **argv) {
 
     //get the latest JS values:
     float thrust, yaw, pitch, roll;
-    bool buttonStart, buttonStop;
+    bool buttonStart, buttonStop, buttonYellow, buttonBlue, buttonGreen;
     {
       std::lock_guard<std::mutex> guard(currentJS.jsMutex);
       thrust = currentJS.jsValues.thrust;
@@ -172,6 +181,9 @@ int main(int argc, char **argv) {
       roll = currentJS.jsValues.roll;
       buttonStart = currentJS.jsValues.buttonStart;
       buttonStop = currentJS.jsValues.buttonStop;
+      buttonBlue = currentJS.jsValues.buttonBlue;
+      buttonGreen = currentJS.jsValues.buttonGreen;
+      buttonYellow = currentJS.jsValues.buttonYellow;
     }
 
     Vec3f desAcc = Vec3f(pitch * fabsf(pitch) * JS_LATERAL_ACC_SCALE,
@@ -183,9 +195,25 @@ int main(int argc, char **argv) {
     if (tPrint.GetSeconds<double>() > printPeriod) {
       tPrint.Reset();
       printf(
-          "T = %02.03f, Y=%02.03f, P=%02.03f, R=%02.03f, Start=%d, Stop=%d; acc = <%02.03f, %02.03f, %02.03f>        \r",
-          thrust, yaw, pitch, roll, buttonStart, buttonStop, desAcc.x, desAcc.y,
+          "T = %02.03f, Y=%02.03f, P=%02.03f, R=%02.03f, acc = <%02.03f, %02.03f, %02.03f>; buttons: ",
+          thrust, yaw, pitch, roll, desAcc.x, desAcc.y,
           desAcc.z);
+      if(buttonStart){
+        printf("Start ");
+      }
+      if(buttonStop){
+        printf("Stop ");
+      }
+      if(buttonYellow){
+        printf("Ylw ");
+      }
+      if(buttonBlue){
+        printf("Blu ");
+      }
+      if(buttonGreen){
+        printf("Grn");
+      }
+      printf("------\r");
 
       fflush(stdout);
     }
@@ -200,6 +228,9 @@ int main(int argc, char **argv) {
 
     jv.buttonStart = buttonStart;
     jv.buttonRed = buttonStop;
+    jv.buttonGreen = buttonGreen;
+    jv.buttonBlue = buttonBlue;
+    jv.buttonYellow = buttonYellow;
     pubJs.publish(jv);
 
     loop_rate.sleep();
