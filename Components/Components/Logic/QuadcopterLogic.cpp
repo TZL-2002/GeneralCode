@@ -188,6 +188,11 @@ void QuadcopterLogic::Run() {
   if (_uwbRangeMeas.isNew) {
     _uwbRangeMeas.isNew = false;
     _shouldStartNewUWBConversation = true;
+
+    //keep track of the diagnostics:
+    UpdateRangingDiagnostics(_uwbRangeMeas.targetId, _uwbRangeMeas.range,
+                             _uwbRangeMeas.failure);
+
     if (_uwbRangeMeas.failure) {
       //retry the same range.
       //_nextRangingTargetIdx = _nextRangingTargetIdx;
@@ -552,14 +557,32 @@ void QuadcopterLogic::RunControllerExternalRatesControl() {
 
 int QuadcopterLogic::GetRangingTargetPosition(uint8_t const id, Vec3f &posOut) {
   for (unsigned i = 0; i < _numRangingTargets; i++) {
-    if (id == _rangingTargetIds[i]) {
-      posOut = _rangingTargetPositions[i];
+    if (id == _rangingTargets[i].id) {
+      posOut = _rangingTargets[i].position;
       return 0;
     }
   }
 
   //We don't know this ID!
   return -1;
+}
+
+void QuadcopterLogic::UpdateRangingDiagnostics(unsigned id, float range,
+                                               bool failed) {
+  for (unsigned i = 0; i < _numRangingTargets; i++) {
+    if (id == _rangingTargets[i].id) {
+      if (failed) {
+        _rangingTargets[i].numBadMeas++;
+        _rangingTargets[i].lastMeas = -1.0f;
+      } else {
+        _rangingTargets[i].numGoodMeas++;
+        _rangingTargets[i].lastMeas = range;
+      }
+      return;
+    }
+  }
+  //We don't know this ID!
+  return;
 }
 
 /* Constructs a telemetry packet using currently stored data */
@@ -665,16 +688,34 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
          _imuRateGyro.count, double(_imuRateGyro.filteredMeas.x),
          double(_imuRateGyro.filteredMeas.y),
          double(_imuRateGyro.filteredMeas.z));
-  printf("\tUWB ranges:\n");
-  printf("\t\tnum meas = %d, last id = %d, range = %.3fm\n",
-         _uwbRangeMeas.count, _uwbRangeMeas.targetId,
-         double(_uwbRangeMeas.range));
-  printf("\t\tnext target = %d; all targets:\n", GetNextUWBRangingTarget());
-  for (unsigned i = 0; i < _numRangingTargets; i++) {
-    printf("\t\t\tID=%d, pos=<%.3f, %.3f, %.3f>m\n", _rangingTargetIds[i],
-           double(_rangingTargetPositions[i].x),
-           double(_rangingTargetPositions[i].y),
-           double(_rangingTargetPositions[i].z));
+  if (_uwbRangeMeas.count) {
+    printf("\tUWB ranges:\n");
+    printf("\t\tnum meas = %d, last id = %d, range = %.3fm\n",
+           _uwbRangeMeas.count, _uwbRangeMeas.targetId,
+           double(_uwbRangeMeas.range));
+    printf("\t\tnext target = %d; all targets:\n", GetNextUWBRangingTarget());
+
+    unsigned totalNumGood = 0;
+    unsigned totalNumBad = 0;
+    for (unsigned i = 0; i < _numRangingTargets; i++) {
+      totalNumGood += _rangingTargets[i].numGoodMeas;
+      totalNumBad += _rangingTargets[i].numBadMeas;
+      float successRate = float(_rangingTargets[i].numGoodMeas)
+          / float(
+              _rangingTargets[i].numGoodMeas + _rangingTargets[i].numBadMeas);
+      printf(
+          "\t\t\tID=%d, pos=<%.3f, %.3f, %.3f>m, total meas=%d (good: %d%%), last=%.3fm\n",
+          _rangingTargets[i].id, double(_rangingTargets[i].position.x),
+          double(_rangingTargets[i].position.y),
+          double(_rangingTargets[i].position.z),
+          int(_rangingTargets[i].numGoodMeas + _rangingTargets[i].numBadMeas),
+          int(successRate * 100 + 0.5f), double(_rangingTargets[i].lastMeas));
+    }
+    float successRate = float(totalNumGood) / float(totalNumGood + totalNumBad);
+    printf("\t\ttotal meas = %d (good = %d%%)\n",
+           int(totalNumBad + totalNumGood), int(successRate * 100 + 0.5f));
+  } else {
+    printf("\tNo UWB measurements.\n");
   }
   printf("\tEstimator:\n");
   float y, p, r;

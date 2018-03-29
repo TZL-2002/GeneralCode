@@ -197,10 +197,10 @@ int logicThread(int argc, char *argv[]) {
   logic.AddRangingTargetId(104, Vec3f(-1.190f,-0.630f,1.760f));
 #else
 //Lab set-up
-  logic.AddRangingTargetId(101, Vec3f(3.398f, 0, 0.157f));
-  logic.AddRangingTargetId(102, Vec3f(-2.538f, 0, 0.157f));
-  logic.AddRangingTargetId(103, Vec3f(0, -1.737f, 0.157f));
-  logic.AddRangingTargetId(104, Vec3f(-2.538f, 0.15f, 2.076f));
+  logic.AddRangingTargetId(101, Vec3f(-1.906, +2.980, 0.22));
+  logic.AddRangingTargetId(103, Vec3f(+1.354, +3.001, 0.22));
+  logic.AddRangingTargetId(104, Vec3f(+1.124, -2.710, 0.22));
+  logic.AddRangingTargetId(107, Vec3f(-1.884, -2.875, 0.22));
 #endif
 
   //We have a problem where the P2P ranging can sometimes
