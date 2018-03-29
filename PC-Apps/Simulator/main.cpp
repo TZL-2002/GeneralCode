@@ -260,6 +260,8 @@ int main(void) {
       } else if (controllerType == CTRL_ONBOARD_UWB) {
         RadioTypes::RadioMessageDecoded::CreatePositionCommand(vehicleId, 0,
                                                                desiredPosition,
+                                                               Vec3d(0,0,0), //zero velocity
+                                                               Vec3d(0,0,0), //zero acceleration
                                                                rawMsg.raw);
       }
 
