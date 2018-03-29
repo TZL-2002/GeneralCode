@@ -95,12 +95,14 @@ int main(int argc, char **argv) {
   while (ros::ok()) {
     loop_rate.sleep();
     if (jsButtonStart) {
+      //force to release button:
+      while (jsButtonStart) {
+        loop_rate.sleep();
+      }
       break;
     }
   }
-  cout << "Continuing.\n";
-
-  veh.SetStart();
+  cout << "Continuing. Hit start again to take off.\n";
 
   while (ros::ok() && !shouldQuit) {
     if (!jsButtonStop) {
@@ -112,7 +114,7 @@ int main(int argc, char **argv) {
       veh.SetExternalPanic();
     }
 
-    veh.Run(jsButtonStop);
+    veh.Run(jsButtonStart, jsButtonStop);
 
     if (veh.GetIsReadyToExit()) {
       break;

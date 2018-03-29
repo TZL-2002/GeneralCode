@@ -26,11 +26,6 @@ class ExampleVehicleStateMachine {
     StageEmergency,
   };
 
-  enum MeasMode {
-    Mocap,
-    UWB,
-  };
-
   ExampleVehicleStateMachine();
 
   bool GetIsEstInitialized(void) const {
@@ -46,7 +41,7 @@ class ExampleVehicleStateMachine {
 
   void CallbackEstimator(const muellerlab_rostools::mocap_output& msg);
 
-  void Run(bool shouldStop);
+  void Run(bool shouldStart, bool shouldStop);
 
   void SetDesiredPosition(Vec3d newPos) {
     _desiredPosition = newPos;
@@ -58,10 +53,6 @@ class ExampleVehicleStateMachine {
 
   void SetExternalPanic() {
     _safetyNet->SetUnsafe();
-  }
-
-  void SetStart() {
-    _gotStartSignal = true;
   }
 
  private:
@@ -83,7 +74,6 @@ class ExampleVehicleStateMachine {
   Vec3d _desiredPosition;
   double _desiredYawAngle;
 
-  bool _gotStartSignal;
   bool _vehicleIsReadyForProgramToExit;
 };
 

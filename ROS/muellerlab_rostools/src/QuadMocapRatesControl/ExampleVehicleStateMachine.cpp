@@ -11,7 +11,6 @@ ExampleVehicleStateMachine::ExampleVehicleStateMachine() {
   _lastFlightStage = StageComplete;
   _systemLatencyTime = 0;
 
-  _gotStartSignal = false;
   _vehicleIsReadyForProgramToExit = false;
 
   _initPosition = Vec3d(0, 0, 0);
@@ -29,12 +28,13 @@ void ExampleVehicleStateMachine::CallbackEstimator(
 }
 
 void ExampleVehicleStateMachine::Initialize(int id, std::string name,
-                                          ros::NodeHandle &n, BaseTimer* timer,
-                                          double systemLatencyTime) {
+                                            ros::NodeHandle &n,
+                                            BaseTimer* timer,
+                                            double systemLatencyTime) {
   _id = id;
   stringstream ss;
-  ss << "[" << _id << "]" << name;
-  name = ss.str();
+  ss << "[" << name << " (" << _id << ")]: ";
+  _name = ss.str();
 
   //set up networking stuff:
   _subMocap.reset(
@@ -60,9 +60,11 @@ void ExampleVehicleStateMachine::Initialize(int id, std::string name,
   _flightStage = StageWaitForStart;
   _lastFlightStage = StageComplete;
   _stageTimer.reset(new Timer(timer));
+
+  cout << _name << "Created.\n";
 }
 
-void ExampleVehicleStateMachine::Run(bool shouldStop) {
+void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
   //Publish estimator data:
   muellerlab_rostools::estimator_output estOutMsg;
   estOutMsg.header.stamp = ros::Time::now();
@@ -109,17 +111,16 @@ void ExampleVehicleStateMachine::Run(bool shouldStop) {
   switch (_flightStage) {
     case StageWaitForStart:
       if (stageChange) {
-        cout << "Waiting for start signal.\n";
+        cout << _name << "Waiting for start signal.\n";
       }
-      if (_gotStartSignal) {
-        _gotStartSignal = false;
+      if (shouldStart) {
         _flightStage = StageTakeoff;
       }
       break;
 
     case StageTakeoff:
       if (stageChange) {
-        cout << "Taking off\n";
+        cout << _name << "Taking off\n";
         _initPosition = estState.pos;
       }
 
@@ -162,7 +163,7 @@ void ExampleVehicleStateMachine::Run(bool shouldStop) {
 
     case StageFlight:
       if (stageChange) {
-        cout << "Entering flight stage.\n";
+        cout << _name << "Entering flight stage.\n";
       }
 
       if (!_safetyNet->GetIsSafe()) {
@@ -202,7 +203,7 @@ void ExampleVehicleStateMachine::Run(bool shouldStop) {
 
     case StageLanding:
       if (stageChange) {
-        cout << "Starting landing.\n";
+        cout << _name << "Starting landing.\n";
       }
 
       if (!_safetyNet->GetIsSafe()) {
@@ -244,7 +245,7 @@ void ExampleVehicleStateMachine::Run(bool shouldStop) {
 
     case StageComplete:
       if (stageChange) {
-        cout << "Landing complete. Idling.\n";
+        cout << _name << "Landing complete. Idling.\n";
       }
 
       {
@@ -256,7 +257,7 @@ void ExampleVehicleStateMachine::Run(bool shouldStop) {
         cmdMsg.debugtype = RadioTypes::idleCommand;
       }
       if (_stageTimer->GetSeconds<double>() > 1.0) {
-        cout << "Exiting.";
+        cout << _name << "Exiting.";
         _vehicleIsReadyForProgramToExit = true;
       }
       break;
@@ -264,7 +265,7 @@ void ExampleVehicleStateMachine::Run(bool shouldStop) {
     default:
     case StageEmergency:
       if (stageChange) {
-        cout << "Emergency stage! Safety net = <"
+        cout << _name << "Emergency stage! Safety net = <"
              << _safetyNet->GetStatusString() << ">.\n";
       }
 
