@@ -30,6 +30,7 @@ enum FlightStage {
   StageWaitForJoysticStart,
   StageTakeoff,
   StageFlight,
+  StageFlightUWB,
   StageLanding,
   StageComplete,
   StageEmergency,
@@ -46,9 +47,13 @@ void callback_estimator(const muellerlab_rostools::mocap_output& msg) {
 
 bool volatile jsButtonStart = false;
 bool volatile jsButtonStop = false;
+bool volatile jsButtonYellow = false;
+bool volatile jsButtonGreen = false;
 void callback_joystick(const muellerlab_rostools::joystick_values& msg) {
   jsButtonStart = msg.buttonStart > 0;
   jsButtonStop = msg.buttonRed > 0;
+  jsButtonYellow = msg.buttonYellow > 0;
+  jsButtonGreen = msg.buttonGreen > 0;
 }
 
 void rosThreadFn() {
@@ -79,11 +84,13 @@ int main(int argc, char **argv) {
   }
 
   ros::NodeHandle n;
-  ros::Subscriber subMocap = n.subscribe("mocap_output" + std::to_string(vehicleId), 1, callback_estimator);
+  ros::Subscriber subMocap = n.subscribe(
+      "mocap_output" + std::to_string(vehicleId), 1, callback_estimator);
   ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
                                             callback_joystick);
   ros::Publisher pubEstimate = n
-      .advertise<muellerlab_rostools::estimator_output>("estimator" + std::to_string(vehicleId), 1);
+      .advertise<muellerlab_rostools::estimator_output>(
+      "estimator" + std::to_string(vehicleId), 1);
   ros::Publisher pubCmd = n.advertise<muellerlab_rostools::radio_command>(
       "radio_command" + std::to_string(vehicleId), 1);
 
@@ -94,7 +101,7 @@ int main(int argc, char **argv) {
   QuadcopterController ctrl;
   SafetyNet safetyNet;
 
-  Vec3d desiredPosition(0, 0, 2.0);
+  Vec3d desiredPosition(0, 0, 1.0);
   double desiredYawAngle = 0 * M_PI / 180.0;
 
   cout << "Desired position setpoint = <" << desiredPosition.x << ","
@@ -255,6 +262,7 @@ int main(int argc, char **argv) {
       case StageFlight:
         if (stageChange) {
           cout << "Entering flight stage\n";
+          cout << "Hit GREEN button to switch to UWB.\n";
         }
 
         if (!safetyNet.GetIsSafe()) {
@@ -289,6 +297,48 @@ int main(int argc, char **argv) {
         if (jsButtonStop) {
           flightStage = StageLanding;
         }
+
+        if (jsButtonGreen) {
+          flightStage = StageFlightUWB;
+        }
+        break;
+
+      case StageFlightUWB:
+        if (stageChange) {
+          cout << "Entering UWB flight stage\n";
+          cout << "Hit YELLOW button to return to mocap.\n";
+        }
+
+        if (!safetyNet.GetIsSafe()) {
+          flightStage = StageEmergency;
+        }
+
+        {
+
+          //assume stationary for mocap est:
+          est->SetPredictedValues(Vec3d(0,0,0), Vec3d(0,0,0));
+
+          //Publish the commands:
+          uint8_t flags = 0;
+          RadioTypes::RadioMessageDecoded::CreatePositionCommand(vehicleId,
+                                           flags,
+                                           desiredPosition,
+                                           Vec3d(0,0,0),//des vel
+                                           Vec3d(0,0,0),//des acc
+                                           rawMsg);
+          cmdMsg.debugvals[0] = float(desiredPosition.x);
+          cmdMsg.debugvals[1] = float(desiredPosition.y);
+          cmdMsg.debugvals[2] = float(desiredPosition.z);
+          cmdMsg.debugtype = RadioTypes::positionCommand;
+
+        }
+
+        if (jsButtonStop) {
+          flightStage = StageLanding;
+        }
+        if (jsButtonYellow) {
+          flightStage = StageFlight;
+        }
         break;
 
       case StageLanding:
@@ -311,8 +361,8 @@ int main(int argc, char **argv) {
           }
 
           ctrl.Run(estState.pos, estState.vel, estState.att, cmdPos,
-                   Vec3d(0, 0, -LANDING_SPEED), Vec3d(0, 0, 0), desiredYawAngle, cmdAngVel,
-                   cmdThrust);
+                   Vec3d(0, 0, -LANDING_SPEED), Vec3d(0, 0, 0), desiredYawAngle,
+                   cmdAngVel, cmdThrust);
 
           //Tell the estimator:
           est->SetPredictedValues(
