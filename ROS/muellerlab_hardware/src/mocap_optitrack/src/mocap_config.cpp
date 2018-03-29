@@ -85,6 +85,17 @@ PublishedRigidBody::PublishedRigidBody(XmlRpc::XmlRpcValue &config_node)
   }
 }
 
+//this is a hack to ensure we have unique measurements:
+enum{
+  MAX_NUM_OBJECTS_TO_CHECK = 256,
+};
+struct TotalMeasurement{
+  double posx, posy, posz;
+  double q0, q1, q2, q3;
+};
+
+volatile TotalMeasurement lastMeas[MAX_NUM_OBJECTS_TO_CHECK];
+
 void PublishedRigidBody::publish(RigidBody &body)
 {
   // don't do anything if no new data was provided
@@ -101,17 +112,48 @@ void PublishedRigidBody::publish(RigidBody &body)
   // TODO Below was const, see if there a way to keep it like that.
   muellerlab_rostools::mocap_output pose = body.get_ros_pose(body.ID);
 
-  //BEGIN HACK, want to ensure we don't re-transmit old measurements.
-  static Vec3d oldPos(0,0,0);
-  static Rotationd oldAtt(1,0,0,0);
-  Vec3d newPos(pose.posx,pose.posz,pose.posz);
-  Rotationd newAtt(pose.attq0,pose.attq1,pose.attq2,pose.attq3);
-  if ((oldPos-newPos).GetNorm2() < 1e-6f && (oldAtt.Inverse()*newAtt).GetAngle() < 1e-6f){
-    return;
+  //check if new measurement, since num markers is always zero:
+  if(body.ID >= 0 and body.ID <MAX_NUM_OBJECTS_TO_CHECK){
+    Vec3d lastPos = Vec3d(lastMeas[body.ID].posx,
+                          lastMeas[body.ID].posy,
+                          lastMeas[body.ID].posz);
+    Rotationd lastAtt = Rotationd(lastMeas[body.ID].q0,
+                                  lastMeas[body.ID].q1,
+                                  lastMeas[body.ID].q2,
+                                  lastMeas[body.ID].q3);
+
+    Vec3d newPos = Vec3d(pose.posx, pose.posy, pose.posz);
+    Rotationd newAtt = Rotationd(pose.attq0,
+                             pose.attq1,
+                             pose.attq2,
+                             pose.attq3);
+
+    double deltaPos = (lastPos - newPos).GetNorm2();
+    double deltaAtt = (lastAtt.Inverse()*newAtt).ToRotationVector().GetNorm2();
+    lastMeas[body.ID].posx = pose.posx;
+    lastMeas[body.ID].posy = pose.posy;
+    lastMeas[body.ID].posz = pose.posz;
+    lastMeas[body.ID].q0 = pose.attq0;
+    lastMeas[body.ID].q1 = pose.attq1;
+    lastMeas[body.ID].q2 = pose.attq2;
+    lastMeas[body.ID].q3 = pose.attq3;
+
+    const double MIN_DELTA_POS = 1e-6;
+    const double MIN_DELTA_ATT = 1e-6;
+
+    //check NaN
+    if(deltaPos != deltaPos){
+      return;
+    }
+    if(deltaAtt != deltaAtt){
+      return;
+    }
+    if(deltaPos < MIN_DELTA_POS and deltaAtt < MIN_DELTA_ATT){
+      return;
+    }
   }
 
-  oldPos = newPos;
-  oldAtt = newAtt;
+
 
   if (publish_pose)
   {
