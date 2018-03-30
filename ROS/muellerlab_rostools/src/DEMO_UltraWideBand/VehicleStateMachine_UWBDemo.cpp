@@ -312,7 +312,7 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
         cmdMsg.debugtype = RadioTypes::idleCommand;
       }
       if (_stageTimer->GetSeconds<double>() > 1.0) {
-        cout << _name << "Exiting.";
+        cout << _name << "Exiting.\n";
         _vehicleIsReadyForProgramToExit = true;
       }
       break;
