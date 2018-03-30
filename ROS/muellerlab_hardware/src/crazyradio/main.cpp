@@ -270,7 +270,7 @@ int main(int argc, char *argv[]) {
 
   tPrintTitles.AdjustTimeBySeconds(100);//force to print immediately.
 
-  const double dtPrintTitles = 20.0f;
+  const double dtPrintTitles = 10.0f;
   const double dtPrintStats  = 1.0f;
 
 
@@ -290,7 +290,7 @@ int main(int argc, char *argv[]) {
     if(tPrintTitles.GetSeconds_d() > dtPrintTitles){
       tPrintTitles.Reset();
       tPrintStats.AdjustTimeBySeconds(100); //force print stats
-      printf("\n\n");
+      printf("\n  Counts are totals:\n");
       //       123 1234567890 1234567890 1234567890 1234567890
       printf("+---+----------+----------+----------+----------+\n");
       printf("|ID |cmd Rx ROS|cmd Tx rad|tel Rx    |decode err|\n");
