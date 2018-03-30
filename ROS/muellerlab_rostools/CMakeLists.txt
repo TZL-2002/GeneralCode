@@ -158,7 +158,10 @@ add_executable(quad_mocap_propeller_calibration src/QuadMocapPropellerCalibratio
 target_link_libraries(quad_mocap_propeller_calibration  ${catkin_LIBRARIES})
 add_dependencies(quad_mocap_propeller_calibration   ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
-add_executable(demo_throw_and_recover src/DEMO_ThrowAndRecover/main.cpp)
+add_executable(demo_throw_and_recover 
+	src/DEMO_ThrowAndRecover/main.cpp
+	src/DEMO_ThrowAndRecover/VehicleStateMachine_demoThrow.cpp
+	)
 target_link_libraries(demo_throw_and_recover ${catkin_LIBRARIES})
 add_dependencies(demo_throw_and_recover ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
