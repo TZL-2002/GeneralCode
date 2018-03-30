@@ -92,7 +92,9 @@ int main(int argc, char **argv) {
     countPrintTitle++;
     if (countPrintTitle > titlePrintPeriod) {
       countPrintTitle = 0;
-      printf("\n\n");
+      for (int i = 0; i < 20; i++) {
+        printf("\n");
+      }
       printf("  all rates in [Hz]\n");
       //      12345678901234567890123456789012345678901234567890
       //         123 12345 123 123 123

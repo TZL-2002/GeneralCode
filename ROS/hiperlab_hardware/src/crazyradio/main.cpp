@@ -268,11 +268,10 @@ int main(int argc, char *argv[]) {
   Timer tPrintTitles(&timer);
   Timer tPrintStats(&timer);
 
-  tPrintTitles.AdjustTimeBySeconds(100);//force to print immediately.
+  tPrintTitles.AdjustTimeBySeconds(100);  //force to print immediately.
 
   const double dtPrintTitles = 10.0f;
-  const double dtPrintStats  = 1.0f;
-
+  const double dtPrintStats = 1.0f;
 
   printf("----------------------------------------\n");
 
@@ -287,9 +286,12 @@ int main(int argc, char *argv[]) {
       continue;
     }
 
-    if(tPrintTitles.GetSeconds_d() > dtPrintTitles){
+    if (tPrintTitles.GetSeconds_d() > dtPrintTitles) {
       tPrintTitles.Reset();
-      tPrintStats.AdjustTimeBySeconds(100); //force print stats
+      tPrintStats.AdjustTimeBySeconds(100);  //force print stats
+      for (int i = 0; i < 20; i++) {
+        printf("\n");
+      }
       printf("\n  Counts are totals:\n");
       //       123 1234567890 1234567890 1234567890 1234567890
       printf("+---+----------+----------+----------+----------+\n");
@@ -298,14 +300,14 @@ int main(int argc, char *argv[]) {
       fflush(stdout);
     }
 
-    if(tPrintStats.GetSeconds_d() > dtPrintStats){
+    if (tPrintStats.GetSeconds_d() > dtPrintStats) {
       tPrintStats.Reset();
       printf("\r");
-      printf("|%*d",3,vehicleId);
-      printf("|%*d",10,numCmdsReceivedOverNetwork);
-      printf("|%*d",10,numCmdsTx);
-      printf("|%*d",10,numTelemetryRx);
-      printf("|%*d",10,numTelemetryDecodingErrs);
+      printf("|%*d", 3, vehicleId);
+      printf("|%*d", 10, numCmdsReceivedOverNetwork);
+      printf("|%*d", 10, numCmdsTx);
+      printf("|%*d", 10, numTelemetryRx);
+      printf("|%*d", 10, numTelemetryDecodingErrs);
       printf("|");
 
       fflush(stdout);
