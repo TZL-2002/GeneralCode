@@ -214,10 +214,10 @@ int main(int argc, char *argv[]) {
   ros::init(argc, argv, "crazyradio" + std::to_string(vehicleId));
 
   ros::NodeHandle n;
-  ros::Subscriber subRadioCmd = n.subscribe("radio_command" + std::to_string(vehicleId), 1,
-                                            callbackRadioCmd);
-  pubTelemetry = n.advertise < muellerlab_rostools::telemetry
-      > ("telemetry" + std::to_string(vehicleId), 1);
+  ros::Subscriber subRadioCmd = n.subscribe(
+      "radio_command" + std::to_string(vehicleId), 1, callbackRadioCmd);
+  pubTelemetry = n.advertise<muellerlab_rostools::telemetry>(
+      "telemetry" + std::to_string(vehicleId), 1);
 
   ////////////////////////////////////////////////////////////////
   //USB setup
@@ -231,7 +231,9 @@ int main(int argc, char *argv[]) {
   //int cfradio_open(cfradio *radio, libusb_context *ctx, cfradio_fetcher fetcher, cfradio_handler handler) {
   if (cfradio_open(&radio, ctx, fetch_message, handle_message, vehicleId)
       != 0) {
-    printf("Failed to init radio. Make sure the radio is connected. If all else fails, try running as `sudo`.\n");
+    printf("Failed to init radio. ");
+    printf("Make sure the radio is connected. ");
+    printf("If all else fails, try running as `sudo`. \n");
     return 1;
   }
 
@@ -262,6 +264,8 @@ int main(int argc, char *argv[]) {
 
   int counter = 0;
 
+  printf("----------------------------------------\n");
+
   while (ros::ok()) {
     res = poll(fds, nfds, 50);
     if (res < 0) {
@@ -277,8 +281,8 @@ int main(int argc, char *argv[]) {
     if (counter > 500) {
       counter = 0;
       printf(
-          "\rNum cmds Rx (over ROS) = %d, Tx (over radio) = %d, telemetry Rx = %d, num tel decoding errs = %d     ",
-          numCmdsReceivedOverNetwork, numCmdsTx, numTelemetryRx,
+          "\r[%d]Num cmds Rx (over ROS) = %d, Tx (over radio) = %d, telemetry Rx = %d, num tel decoding errs = %d     ",
+          vehicleId, numCmdsReceivedOverNetwork, numCmdsTx, numTelemetryRx,
           numTelemetryDecodingErrs);
       fflush(stdout);
     }
