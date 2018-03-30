@@ -14,7 +14,8 @@ shared_ptr<MocapStateEstimator> est;
 double const mainLoopFrequency = 50;  //Hz
 double const systemLatencyTime = 30e-3;  // latency in measurements & commands[s]
 
-Vec3d desiredPosition(0.0, 0, 1.5);
+Vec3d returnPosition(1.0, 0, 1.5);
+Vec3d recoverPosition(0.0, 0, 3.0);
 
 bool volatile jsButtonStart = false;
 bool volatile jsButtonStop = false;
@@ -61,10 +62,11 @@ int main(int argc, char **argv) {
 
   double desiredYawAngle = 0 * M_PI / 180.0;
 
-  cout << "Desired position setpoint = <" << desiredPosition.x << ","
-       << desiredPosition.y << "," << desiredPosition.z << ">\n";
+  cout << "Desired return position setpoint = <" << returnPosition.x << ","
+       << returnPosition.y << "," << returnPosition.z << ">\n";
 
-  veh.SetDesiredPosition(desiredPosition);
+  veh.SetRecoverPosition(recoverPosition);
+  veh.SetReturnPosition(returnPosition);
   veh.SetDesiredYaw(desiredYawAngle);
 
   ros::Rate loop_rate(mainLoopFrequency);

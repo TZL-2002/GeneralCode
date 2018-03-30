@@ -60,8 +60,12 @@ class VehicleStateMachine_demoThrow {
 
   void Run(bool shouldStart, bool shouldStop);
 
-  void SetDesiredPosition(Vec3d newPos) {
-    _desiredPosition = newPos;
+  void SetRecoverPosition(Vec3d newPos) {
+    _throwRecoverPos = newPos;
+  }
+
+  void SetReturnPosition(Vec3d newPos) {
+    _throwReturnPos = newPos;
   }
 
   void SetDesiredYaw(double newYaw) {
@@ -87,8 +91,9 @@ class VehicleStateMachine_demoThrow {
   FlightStage _flightStage, _lastFlightStage;
   std::shared_ptr<Timer> _stageTimer;  //keep track of time we've been in current stage
 
-  Vec3d _initPosition;
-  Vec3d _desiredPosition;
+  Vec3d _throwReturnPos, _throwRecoverPos;
+  Vec3d _lastCmdPosition, _stageStartCmdPos;
+  Rotationd _grabBeginningAtt;
   double _desiredYawAngle;
 
   bool _vehicleIsReadyForProgramToExit;

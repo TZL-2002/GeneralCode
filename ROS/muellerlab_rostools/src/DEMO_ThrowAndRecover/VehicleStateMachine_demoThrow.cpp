@@ -7,6 +7,7 @@ double const RECOVER_DESCENT_SPEED = 0.5;
 double const RECOVERY_TIME = 4.0;  // [s]
 double const RECOVERY_HEIGHT = 3.0;  // [m]
 double const THROWN_DETECTION_HEIGHT = 2.0;  // [m]
+double const RETURN_TIME = 3.0f;  //[s]
 
 VehicleStateMachine_demoThrow::VehicleStateMachine_demoThrow() {
   _name = "INVALID";
@@ -18,9 +19,12 @@ VehicleStateMachine_demoThrow::VehicleStateMachine_demoThrow() {
 
   _vehicleIsReadyForProgramToExit = false;
 
-  _initPosition = Vec3d(0, 0, 0);
-  _desiredPosition = Vec3d(0, 0, 0);
+  _throwReturnPos = Vec3d(0, 0, 0);
+  _throwRecoverPos = Vec3d(0, 0, 0);
   _desiredYawAngle = 0;
+  _stageStartCmdPos = Vec3d(0, 0, 0);
+  _lastCmdPosition = Vec3d(0, 0, 0);
+  _grabBeginningAtt = Rotationd::Identity();
 }
 
 void VehicleStateMachine_demoThrow::CallbackEstimator(
@@ -112,6 +116,7 @@ void VehicleStateMachine_demoThrow::Run(bool shouldStart, bool shouldStop) {
   _lastFlightStage = _flightStage;
   if (stageChange) {
     _stageTimer->Reset();
+    _stageStartCmdPos = _lastCmdPosition;
   }
 
   switch (_flightStage) {
@@ -137,6 +142,8 @@ void VehicleStateMachine_demoThrow::Run(bool shouldStart, bool shouldStop) {
         Vec3d cmdAngVel(0, 0, 0);
 
         unsigned flags = 0;
+
+        _lastCmdPosition = estState.pos;
 
         flags |= RadioTypes::ReservedFlags::disableOnboardStateSafetyChecks;  //disable the upside-down check
         //Publish the commands:
@@ -174,10 +181,9 @@ void VehicleStateMachine_demoThrow::Run(bool shouldStart, bool shouldStop) {
 
         Vec3d cmdAngVel;
         double cmdThrust;
-        Vec3d cmdPos = _desiredPosition;
-        cmdPos.z = RECOVERY_HEIGHT;
+        _lastCmdPosition = _throwRecoverPos;
         _desiredYawAngle = 0;
-        _ctrl->Run(estState.pos, estState.vel, estState.att, cmdPos,
+        _ctrl->Run(estState.pos, estState.vel, estState.att, _lastCmdPosition,
                    Vec3d(0, 0, 0), Vec3d(0, 0, 0), _desiredYawAngle, cmdAngVel,
                    cmdThrust);
 
@@ -227,23 +233,42 @@ void VehicleStateMachine_demoThrow::Run(bool shouldStart, bool shouldStop) {
       {
         Vec3d cmdAngVel;
         double cmdThrust;
-        Vec3d cmdPos = _desiredPosition;
-        cmdPos.z = RECOVERY_HEIGHT;
-        cmdPos.z -= RECOVER_DESCENT_SPEED * _stageTimer->GetSeconds<double>();  //slowly go down.
-        if (cmdPos.z < _desiredPosition.z) {
-          _flightStage = StageLanding;
+        double l = _stageTimer->GetSeconds<double>() / RETURN_TIME;
+        _lastCmdPosition = _throwRecoverPos * (1 - l) + _throwReturnPos * (l);
+        Vec3d cmdVel = (_throwReturnPos - _throwRecoverPos) / RETURN_TIME;
+
+        unsigned flags = 0;
+        if (_stageTimer->GetSeconds<double>() > 0.8 * RETURN_TIME) {
+          flags |= RadioTypes::ReservedFlags::disableOnboardStateSafetyChecks;  //disable the upside-down check
         }
+
+        if (_stageTimer->GetSeconds<double>() > 1.2 * RETURN_TIME) {
+          //some magic numbers...
+          double GRAB_DETECT_ANGLE = M_PI / 3;
+          if ((_grabBeginningAtt.Inverse() * estState.att).GetAngle()
+              > M_PI / 3) {
+            _flightStage = StageWaitForThrow;
+          }
+        } else if (_stageTimer->GetSeconds<double>() > 1 * RETURN_TIME) {
+          _grabBeginningAtt = estState.att;
+        }
+
+        if (l >= 1.0) {
+          _lastCmdPosition = _throwReturnPos;
+          cmdVel = Vec3d(0, 0, 0);
+
+        }
+
         _desiredYawAngle = 0;
-        _ctrl->Run(estState.pos, estState.vel, estState.att, cmdPos,
-                   Vec3d(0, 0, -RECOVER_DESCENT_SPEED), Vec3d(0, 0, 0),
-                   _desiredYawAngle, cmdAngVel, cmdThrust);
+        _ctrl->Run(estState.pos, estState.vel, estState.att, _lastCmdPosition,
+                   cmdVel, Vec3d(0, 0, 0), _desiredYawAngle, cmdAngVel,
+                   cmdThrust);
 
         //Tell the estimator:
         _est->SetPredictedValues(
             cmdAngVel,
             (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
 
-        unsigned flags = 0;
         //Publish the commands:
         RadioTypes::RadioMessageDecoded::CreateRatesCommand(_id, flags,
                                                             float(cmdThrust),
@@ -276,14 +301,14 @@ void VehicleStateMachine_demoThrow::Run(bool shouldStart, bool shouldStop) {
         Vec3d cmdAngVel;
         double cmdThrust;
         double const LANDING_SPEED = 0.5;  //m/s
-        Vec3d cmdPos = _desiredPosition
+        _lastCmdPosition = _stageStartCmdPos
             + _stageTimer->GetSeconds<double>() * Vec3d(0, 0, -LANDING_SPEED);
-        if (cmdPos.z < 0) {
-          _flightStage = StageWaitForThrow;
+        if (_lastCmdPosition.z < 0) {
+          _flightStage = StageComplete;
         }
 
         _desiredYawAngle = 0;
-        _ctrl->Run(estState.pos, estState.vel, estState.att, cmdPos,
+        _ctrl->Run(estState.pos, estState.vel, estState.att, _lastCmdPosition,
                    Vec3d(0, 0, -LANDING_SPEED), Vec3d(0, 0, 0),
                    _desiredYawAngle, cmdAngVel, cmdThrust);
 
@@ -321,7 +346,7 @@ void VehicleStateMachine_demoThrow::Run(bool shouldStart, bool shouldStop) {
         cmdMsg.debugtype = RadioTypes::idleCommand;
       }
       if (_stageTimer->GetSeconds<double>() > 1.0) {
-        cout << _name << "Exiting.";
+        cout << _name << "Exiting.\n";
         _vehicleIsReadyForProgramToExit = true;
       }
       break;
