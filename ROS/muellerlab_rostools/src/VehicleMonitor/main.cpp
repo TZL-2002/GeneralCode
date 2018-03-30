@@ -25,7 +25,7 @@ void callback_mocap(const muellerlab_rostools::mocap_output& msg) {
   numMocap++;
 }
 
-double lastTelBattV = 0;
+double lastTelBattV = -1;
 unsigned lastTelPanicReason = 0;
 void callback_telemetry(const muellerlab_rostools::telemetry& msg) {
   numTelemetry++;
@@ -106,6 +106,15 @@ int main(int argc, char **argv) {
             Onboard::GetPanicReasonString(
                 Onboard::PanicReason(lastTelPanicReason)));
       }
+    } else {
+      printf("(old:|Batt@%3.1fV", lastTelBattV);
+      if (lastTelPanicReason) {
+        printf(
+            " -- %s",
+            Onboard::GetPanicReasonString(
+                Onboard::PanicReason(lastTelPanicReason)));
+      }
+      printf(")");
     }
     printTimer.Reset();
     fflush(stdout);
