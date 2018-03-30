@@ -27,6 +27,8 @@ double const MAX_CALIB_POS_ERR = 1.0;  //[m]
 double const MAX_CALIB_VEL_ERR = 0.4;  //[m/s]
 double const CALIBRATION_TIME = 10.0;  //[s]
 
+double const CALIB_HEIGHT = 1.25; // [m]
+
 bool useJoystick = true;
 
 enum FlightStage {
@@ -101,7 +103,7 @@ int main(int argc, char **argv) {
   QuadcopterController ctrl;
   SafetyNet safetyNet;
 
-  Vec3d desiredPosition(0, 0, 2.0);
+  Vec3d desiredPosition(0, 0, CALIB_HEIGHT);
   double desiredYawAngle = 0 * M_PI / 180.0;
 
   ros::Rate loop_rate(mainLoopFrequency);

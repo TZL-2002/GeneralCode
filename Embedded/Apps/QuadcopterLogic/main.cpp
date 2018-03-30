@@ -67,7 +67,7 @@ void OnTimer(void* p) {
 static void usage() {
   printf("usage:\n");
   printf(
-      "Normal operation: quad {start|stop|status|test|setQuadType|setVehicleId}\n");
+      "Normal operation: quad {start|stop|status|test|setQuadType|setVehicleId|resetPropCalib}\n");
   printf("To print ranging results, use `quad start v`\n");
   printf("\tTest modes:\n");
   printf("\t`quad test thrust 0.5` -> Test thrust = 0.5 weight\n");
@@ -197,10 +197,11 @@ int logicThread(int argc, char *argv[]) {
   logic.AddRangingTargetId(104, Vec3f(-1.190f,-0.630f,1.760f));
 #else
 //Lab set-up
-  logic.AddRangingTargetId(101, Vec3f(3.398f, 0, 0.157f));
-  logic.AddRangingTargetId(102, Vec3f(-2.538f, 0, 0.157f));
-  logic.AddRangingTargetId(103, Vec3f(0, -1.737f, 0.157f));
-  logic.AddRangingTargetId(104, Vec3f(-2.538f, 0.15f, 2.076f));
+  logic.AddRangingTargetId(101, Vec3f(-1.906, +2.980, +0.220));
+  logic.AddRangingTargetId(103, Vec3f(+1.354, +3.001, +0.220));
+  logic.AddRangingTargetId(104, Vec3f(+1.124, -2.710, +0.220));
+  logic.AddRangingTargetId(107, Vec3f(-1.884, -2.875, +0.220));
+  logic.AddRangingTargetId(105, Vec3f(-0.936, -2.979, +1.728));
 #endif
 
   //We have a problem where the P2P ranging can sometimes
@@ -616,6 +617,25 @@ int quad_main(int argc, char *argv[]) {
 
     printf("e.g. quad vehIdIn 7\n");
     return -1;
+  }
+
+  if (!strcmp(argv[1], "resetPropCalib")) {
+    printf("resetting all propeller calibration factors to 1.0\n");
+    float newVal = 1.0f;
+    if (param_set(param_find("PROPCORR_0"), &newVal)) {
+      printf("Failed to set <PROPCORR_0>\n");
+    }
+    if (param_set(param_find("PROPCORR_1"), &newVal)) {
+      printf("Failed to set <PROPCORR_1>\n");
+    }
+    if (param_set(param_find("PROPCORR_2"), &newVal)) {
+      printf("Failed to set <PROPCORR_2>\n");
+    }
+    if (param_set(param_find("PROPCORR_3"), &newVal)) {
+      printf("Failed to set <PROPCORR_3>\n");
+    }
+    printf("Now you *MUST* run `param save` to store the params\n");
+    return 0;
   }
 
   if (!strcmp(argv[1], "status")) {

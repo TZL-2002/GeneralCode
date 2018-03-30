@@ -4,6 +4,9 @@
 #include <stdbool.h>
 #include <string.h>
 
+#include <time.h>
+#include <inttypes.h>
+
 #define TYPE_SETTER 0x40
 #define TYPE_GETTER 0xC0
 
@@ -56,8 +59,8 @@ int cfradio_open(cfradio *radio, libusb_context *ctx, cfradio_fetcher fetcher,
 
   struct libusb_config_descriptor config;
 
-  libusb_get_descriptor(radio->handle, LIBUSB_DT_CONFIG, 0, &config,
-                        sizeof(config));
+  libusb_get_descriptor(radio->handle, LIBUSB_DT_CONFIG, 0,
+                        (unsigned char *) &config, sizeof(config));
   //printf("Has %d interfaces\n", config.bNumInterfaces);
 
   if (libusb_claim_interface(radio->handle, 0) != 0) {
@@ -82,10 +85,10 @@ int cfradio_open(cfradio *radio, libusb_context *ctx, cfradio_fetcher fetcher,
     // Code results in the following pattern: [convention: channel(vehId)]
     // 5(1), 10(2), ..., 115(23), 120(24), 2(25), 7(26), ..., 117(48), 122(49), 4(50), 9(51), ...
     // Note: Edit code in syslink_main.cpp to ensure compatibility if changes are desired
-    const unsigned int NUM_CHANNELS = 125; // Documentation: https://wiki.bitcraze.io/doc:crazyradio:usb:index#set_radio_channel
-    unsigned int chanSpacing = 5; // Tested to work well
-    unsigned int chanOffset = 2*((vehId*chanSpacing)/NUM_CHANNELS); // Offset channels once the channel range has been filled
-    channel = (vehId*chanSpacing + chanOffset) % NUM_CHANNELS;
+    const unsigned int NUM_CHANNELS = 125;  // Documentation: https://wiki.bitcraze.io/doc:crazyradio:usb:index#set_radio_channel
+    unsigned int chanSpacing = 5;  // Tested to work well
+    unsigned int chanOffset = 2 * ((vehId * chanSpacing) / NUM_CHANNELS);  // Offset channels once the channel range has been filled
+    channel = (vehId * chanSpacing + chanOffset) % NUM_CHANNELS;
   } else {
     printf("Illegal vehicle ID!\n");
     return -1;
@@ -134,6 +137,29 @@ int cfradio_close(cfradio *radio) {
   return 0;
 }
 
+uint64_t get_posix_clock_time_us() {
+  struct timespec ts;
+  uint64_t current;
+  if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0) {
+    current = (uint64_t) (ts.tv_sec * 1000000 + ts.tv_nsec / 1000);
+    return current;
+  } else {
+    return 0;
+  }
+}
+
+//(hack) null sending waits for some amount of us, then submits a null again.
+// mu   | freq ranging  | freq tel
+//------+---------------+-----------
+// 1400 | ~ 85 Hz       | 120
+// 1450 | 113           | 20
+// 1500 | 113           | 20
+// 1700 | 120           | 0
+// 2000 | 118 Hz        | 0
+// 2800 | 120 Hz        | 0
+uint64_t CUTOFFTIME_us = (uint64_t) (1200);
+int firstTime = 1;
+static uint64_t timeSinceLastNull = 0;
 int cfradio_notify(cfradio *radio) {
 
   if (radio->state != CFRADIO_STATE_IDLE) {
@@ -145,7 +171,18 @@ int cfradio_notify(cfradio *radio) {
     //mwm: this actually sends out a msg over the radio
     submit_transfer(radio, LIBUSB_ENDPOINT_OUT);
   } else {
-    submit_null(radio);
+    uint64_t tNow;
+    tNow = get_posix_clock_time_us();
+    if (firstTime) {
+      timeSinceLastNull = tNow;
+      firstTime = 0;
+    }
+    uint64_t timeElapsed = tNow - timeSinceLastNull;
+    // throttle the null sending to decrease uwb ranging interference.
+    if (timeElapsed > CUTOFFTIME_us) {
+      timeSinceLastNull = tNow;
+      submit_null(radio);
+    }
   }
 
   // TODO: Submit null otherwise
@@ -251,7 +288,7 @@ int set_radio_channel(libusb_device_handle *handle, uint8_t channel) {
 
 int set_radio_address(libusb_device_handle *handle, uint64_t addr) {
   return libusb_control_transfer(handle, TYPE_SETTER, SET_RADIO_ADDRESS, 0, 0,
-                                 &addr, 5, 0) < 0;
+                                 (unsigned char *) &addr, 5, 0) < 0;
 }
 
 int set_data_rate(libusb_device_handle *handle, uint8_t rate) {

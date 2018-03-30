@@ -147,7 +147,10 @@ include_directories(
 ## The recommended prefix ensures that target names across packages don't collide
 # add_executable(${PROJECT_NAME}_node src/muellerlab_rostools_node.cpp)
 
-add_executable(quad_mocap_rates_control src/QuadMocapRatesControl/main.cpp)
+add_executable(quad_mocap_rates_control 
+	src/QuadMocapRatesControl/main.cpp
+	src/QuadMocapRatesControl/ExampleVehicleStateMachine.cpp
+)
 target_link_libraries(quad_mocap_rates_control ${catkin_LIBRARIES})
 add_dependencies(quad_mocap_rates_control ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
@@ -155,9 +158,19 @@ add_executable(quad_mocap_propeller_calibration src/QuadMocapPropellerCalibratio
 target_link_libraries(quad_mocap_propeller_calibration  ${catkin_LIBRARIES})
 add_dependencies(quad_mocap_propeller_calibration   ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
-add_executable(throw_and_recover src/ThrowAndRecover/main.cpp)
-target_link_libraries(throw_and_recover ${catkin_LIBRARIES})
-add_dependencies(throw_and_recover ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+add_executable(demo_throw_and_recover 
+	src/DEMO_ThrowAndRecover/main.cpp
+	src/DEMO_ThrowAndRecover/VehicleStateMachine_demoThrow.cpp
+	)
+target_link_libraries(demo_throw_and_recover ${catkin_LIBRARIES})
+add_dependencies(demo_throw_and_recover ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
+add_executable(demo_ultra_wideband 
+    src/DEMO_UltraWideBand/main.cpp
+    src/DEMO_UltraWideBand/VehicleStateMachine_UWBDemo.cpp
+)
+target_link_libraries(demo_ultra_wideband ${catkin_LIBRARIES})
+add_dependencies(demo_ultra_wideband  ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
 add_executable(quad_mocap_acceleration_control src/QuadMocapAccelerationControl/main.cpp)
 target_link_libraries(quad_mocap_acceleration_control ${catkin_LIBRARIES})

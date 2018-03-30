@@ -15,7 +15,6 @@
 #include "Common/Time/Timer.hpp"
 #include "Components/Logic/PanicReason.hpp"
 
-
 using namespace std;
 int vehicleId = 0;
 
@@ -26,7 +25,7 @@ void callback_mocap(const muellerlab_rostools::mocap_output& msg) {
   numMocap++;
 }
 
-double lastTelBattV = 0;
+double lastTelBattV = -1;
 unsigned lastTelPanicReason = 0;
 void callback_telemetry(const muellerlab_rostools::telemetry& msg) {
   numTelemetry++;
@@ -58,13 +57,14 @@ int main(int argc, char **argv) {
 
   ros::NodeHandle n;
 
-  ros::Subscriber subMocap = n.subscribe("mocap_output" + std::to_string(vehicleId), 1, callback_mocap);
-  ros::Subscriber subTelemetry = n.subscribe("telemetry" + std::to_string(vehicleId), 1,
-                                             callback_telemetry);
+  ros::Subscriber subMocap = n.subscribe(
+      "mocap_output" + std::to_string(vehicleId), 1, callback_mocap);
+  ros::Subscriber subTelemetry = n.subscribe(
+      "telemetry" + std::to_string(vehicleId), 1, callback_telemetry);
   ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
                                             callback_joystick);
-  ros::Subscriber subCommand = n.subscribe("radio_command" + std::to_string(vehicleId), 1,
-                                            callback_command);
+  ros::Subscriber subCommand = n.subscribe(
+      "radio_command" + std::to_string(vehicleId), 1, callback_command);
   //Set everything up.
   HardwareTimer hwTimer;
 
@@ -85,35 +85,44 @@ int main(int argc, char **argv) {
 
     //make sure it's a blank line:
     printf("\r");
-    for(int i=0;i<80;i++){
+    for (int i = 0; i < 80; i++) {
       printf(" ");
     }
     printf("\r");
-    if(loopCtr%2){
-      printf("-");
-    }
-    else{
-      printf("|");
-    }
+    const char spinner[] = "|/-\\";
+    printf("%c", spinner[loopCtr % 4]);
 
+    printf("[%d] ", vehicleId);
     printf("Mocap@%3.0f, Tel@%3.0f, Js@%3.0f Cmd%3.0f[Hz]",
            (numMocap / printTimer.GetSeconds<double>()),
            (numTelemetry / printTimer.GetSeconds<double>()),
            (numJs / printTimer.GetSeconds<double>()),
            (numCmd / printTimer.GetSeconds<double>()));
-    if(numTelemetry){
-      printf("|Batt@%3.1fV",lastTelBattV);
-      if(lastTelPanicReason){
-        printf(" -- %s", Onboard::GetPanicReasonString(Onboard::PanicReason(lastTelPanicReason)));
+    if (numTelemetry) {
+      printf("|Batt@%3.1fV", lastTelBattV);
+      if (lastTelPanicReason) {
+        printf(
+            " -- %s",
+            Onboard::GetPanicReasonString(
+                Onboard::PanicReason(lastTelPanicReason)));
       }
+    } else {
+      printf("(old:|Batt@%3.1fV", lastTelBattV);
+      if (lastTelPanicReason) {
+        printf(
+            " -- %s",
+            Onboard::GetPanicReasonString(
+                Onboard::PanicReason(lastTelPanicReason)));
+      }
+      printf(")");
     }
     printTimer.Reset();
     fflush(stdout);
 
-    numMocap =0;
-    numTelemetry =0;
-    numJs =0;
-    numCmd =0;
+    numMocap = 0;
+    numTelemetry = 0;
+    numJs = 0;
+    numCmd = 0;
     loop_rate.sleep();
   }
 
