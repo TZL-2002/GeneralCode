@@ -27,7 +27,7 @@ class P2PRanging {
 
   enum {  //some constants
     LEN_DATA = 19,
-    RESET_PERIOD_MS = 3,
+    RESET_PERIOD_MS = 1,  // TODO: saman: changed it from 3 ms to 1 ms (for now best result: 1ms for quad, ~2-3 ms for anchors)
     DELAY_TIME_US = 300,
   };
 
@@ -107,12 +107,12 @@ class P2PRanging {
   static volatile bool _protocolFailed;
 
   // timestamps to remember
-//	static volatile uint8_t _timestampRaw_RangingInit_tx[LEN_RX_STAMP];
-//	static volatile uint8_t _timestampRaw_RangingInit_rx[LEN_RX_STAMP];
-//	static volatile uint8_t _timestampRaw_Reply1_tx[LEN_RX_STAMP];
-//	static volatile uint8_t _timestampRaw_Reply1_rx[LEN_RX_STAMP];
-//	static volatile uint8_t _timestampRaw_Reply2_tx[LEN_RX_STAMP];
-//	static volatile uint8_t _timestampRaw_Reply2_rx[LEN_RX_STAMP];
+//  static volatile uint8_t _timestampRaw_RangingInit_tx[LEN_RX_STAMP];
+//  static volatile uint8_t _timestampRaw_RangingInit_rx[LEN_RX_STAMP];
+//  static volatile uint8_t _timestampRaw_Reply1_tx[LEN_RX_STAMP];
+//  static volatile uint8_t _timestampRaw_Reply1_rx[LEN_RX_STAMP];
+//  static volatile uint8_t _timestampRaw_Reply2_tx[LEN_RX_STAMP];
+//  static volatile uint8_t _timestampRaw_Reply2_rx[LEN_RX_STAMP];
 
   // timestamps to remember
   static DW1000Time _timeRangingInitSent;
@@ -128,10 +128,6 @@ class P2PRanging {
   static uint8_t _txData[LEN_DATA];
   // watchdog and reset period
   static volatile uint32_t _lastActivityTime_ms;
-  // ranging counter (per second)
-  static uint16_t _successRangingCount;
-  static uint32_t _rangingCountPeriod;
-  static float _samplingRate;
 
   static uint8_t _myId;
   static uint8_t _commPartnerId;  //the Id of the other party we're talking to
@@ -146,8 +142,6 @@ class P2PRanging {
   static unsigned _numMsgReceived;
   static unsigned _numMsgSent;
   static unsigned _numMsgSentInit;
-  static unsigned volatile _numIRQReceived;
-  static unsigned volatile _numIRQSent;
 
   static uint8_t _newRangingRequestId;
 

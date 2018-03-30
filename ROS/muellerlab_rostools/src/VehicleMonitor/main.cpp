@@ -80,42 +80,66 @@ int main(int argc, char **argv) {
 
   Timer printTimer(&hwTimer);
   unsigned loopCtr = 0;
+
+  unsigned countPrintTitle = 100;
+  const unsigned titlePrintPeriod = 10;
+
+  bool haveHadTel = false;
+
   while (ros::ok()) {
     loopCtr++;
 
+    countPrintTitle++;
+    if (countPrintTitle > titlePrintPeriod) {
+      countPrintTitle = 0;
+      printf("\n\n");
+      printf("  all rates in [Hz]\n");
+      //      12345678901234567890123456789012345678901234567890
+      //         123 12345 123 123 123
+      printf("  +---+-----+---+---+---+------------------------\n");
+      printf("  |ID |Mocap|Tel|Js |Cmd|Info\n");
+      printf("  +---+-----+---+---+---+------------------------\n");
+      fflush(stdout);
+    }
+
     //make sure it's a blank line:
     printf("\r");
-    for (int i = 0; i < 80; i++) {
+    for (int i = 0; i < 50; i++) {
       printf(" ");
     }
     printf("\r");
     const char spinner[] = "|/-\\";
-    printf("%c", spinner[loopCtr % 4]);
+    printf("%c ", spinner[loopCtr % 4]);
 
-    printf("[%d] ", vehicleId);
-    printf("Mocap@%3.0f, Tel@%3.0f, Js@%3.0f Cmd%3.0f[Hz]",
-           (numMocap / printTimer.GetSeconds<double>()),
-           (numTelemetry / printTimer.GetSeconds<double>()),
-           (numJs / printTimer.GetSeconds<double>()),
-           (numCmd / printTimer.GetSeconds<double>()));
+    double dt = printTimer.GetSeconds<double>();
+
+    printf("|%*d", 3, vehicleId);
+    printf("|%*d", 5, int(0.5 + numMocap / dt));
+    printf("|%*d", 3, int(0.5 + numTelemetry / dt));
+    printf("|%*d", 3, int(0.5 + numJs / dt));
+    printf("|%*d", 3, int(0.5 + numCmd / dt));
+    printf("| ");
+
     if (numTelemetry) {
-      printf("|Batt@%3.1fV", lastTelBattV);
-      if (lastTelPanicReason) {
-        printf(
-            " -- %s",
-            Onboard::GetPanicReasonString(
-                Onboard::PanicReason(lastTelPanicReason)));
-      }
-    } else {
-      printf("(old:|Batt@%3.1fV", lastTelBattV);
-      if (lastTelPanicReason) {
-        printf(
-            " -- %s",
-            Onboard::GetPanicReasonString(
-                Onboard::PanicReason(lastTelPanicReason)));
-      }
-      printf(")");
+      haveHadTel = true;
     }
+
+    if (!haveHadTel) {
+      printf("(never had tel)");
+    } else {
+      if (!numTelemetry) {
+        printf("(OLD) ");
+      }
+
+      printf("Batt@%3.1fV", lastTelBattV);
+      if (lastTelPanicReason) {
+        printf(
+            " -- %s",
+            Onboard::GetPanicReasonString(
+                Onboard::PanicReason(lastTelPanicReason)));
+      }
+    }
+
     printTimer.Reset();
     fflush(stdout);
 

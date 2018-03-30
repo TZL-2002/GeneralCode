@@ -18,6 +18,8 @@
 #include "Common/DataTypes/RadioTypes.hpp"
 #include "Common/DataTypes/TelemetryPacket.hpp"
 #include "Common/Math/Rotation.hpp"
+#include "Common/Time/HardwareTimer.hpp"
+#include "Common/Time/Timer.hpp"
 
 using namespace std;
 
@@ -262,7 +264,15 @@ int main(int argc, char *argv[]) {
   ros::AsyncSpinner spinner(0);
   spinner.start();
 
-  int counter = 0;
+  HardwareTimer timer;
+  Timer tPrintTitles(&timer);
+  Timer tPrintStats(&timer);
+
+  tPrintTitles.AdjustTimeBySeconds(100);//force to print immediately.
+
+  const double dtPrintTitles = 10.0f;
+  const double dtPrintStats  = 1.0f;
+
 
   printf("----------------------------------------\n");
 
@@ -277,16 +287,31 @@ int main(int argc, char *argv[]) {
       continue;
     }
 
-    counter++;
-    if (counter > 500) {
-      counter = 0;
-      printf(
-          "\r[%d]Num cmds Rx (over ROS) = %d, Tx (over radio) = %d, telemetry Rx = %d, num tel decoding errs = %d     ",
-          vehicleId, numCmdsReceivedOverNetwork, numCmdsTx, numTelemetryRx,
-          numTelemetryDecodingErrs);
+    if(tPrintTitles.GetSeconds_d() > dtPrintTitles){
+      tPrintTitles.Reset();
+      tPrintStats.AdjustTimeBySeconds(100); //force print stats
+      printf("\n  Counts are totals:\n");
+      //       123 1234567890 1234567890 1234567890 1234567890
+      printf("+---+----------+----------+----------+----------+\n");
+      printf("|ID |cmd Rx ROS|cmd Tx rad|tel Rx    |decode err|\n");
+      printf("+---+----------+----------+----------+----------+\n");
       fflush(stdout);
     }
 
+    if(tPrintStats.GetSeconds_d() > dtPrintStats){
+      tPrintStats.Reset();
+      printf("\r");
+      printf("|%*d",3,vehicleId);
+      printf("|%*d",10,numCmdsReceivedOverNetwork);
+      printf("|%*d",10,numCmdsTx);
+      printf("|%*d",10,numTelemetryRx);
+      printf("|%*d",10,numTelemetryDecodingErrs);
+      printf("|");
+
+      fflush(stdout);
+    }
+
+    //scope for mutex:
     {
       //Send out commands, if needed:
       std::lock_guard<std::mutex> guard(latestRadioCmdMessage.msgMutex);
@@ -319,7 +344,7 @@ int main(int argc, char *argv[]) {
       }
     }
 
-// The rest must be usb fds
+    // The rest must be usb fds
     if (res > 0) {
       libusb_handle_events_timeout_completed(ctx, &tv, NULL);
     }

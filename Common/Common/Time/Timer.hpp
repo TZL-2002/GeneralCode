@@ -37,6 +37,14 @@ class __EXPORT Timer {
     return (Real) (GetMicroSeconds() * Real(1e-6));  //from microseconds, to seconds
   }
 
+  double GetSeconds_d(void) const {
+    return GetSeconds<double>();
+  }
+
+  float GetSeconds_f(void) const {
+    return GetSeconds<float>();
+  }
+
   uint64_t GetMicroSeconds(void) const {
     return _masterTimer->GetMicroSeconds() - _lastResetTime_usec;
   }
