@@ -67,7 +67,7 @@ void OnTimer(void* p) {
 static void usage() {
   printf("usage:\n");
   printf(
-      "Normal operation: quad {start|stop|status|test|setQuadType|setVehicleId}\n");
+      "Normal operation: quad {start|stop|status|test|setQuadType|setVehicleId|resetPropCalib}\n");
   printf("To print ranging results, use `quad start v`\n");
   printf("\tTest modes:\n");
   printf("\t`quad test thrust 0.5` -> Test thrust = 0.5 weight\n");
@@ -617,6 +617,25 @@ int quad_main(int argc, char *argv[]) {
 
     printf("e.g. quad vehIdIn 7\n");
     return -1;
+  }
+
+  if (!strcmp(argv[1], "resetPropCalib")) {
+    printf("resetting all propeller calibration factors to 1.0\n");
+    float newVal = 1.0f;
+    if (param_set(param_find("PROPCORR_0"), &newVal)) {
+      printf("Failed to set <PROPCORR_0>\n");
+    }
+    if (param_set(param_find("PROPCORR_1"), &newVal)) {
+      printf("Failed to set <PROPCORR_1>\n");
+    }
+    if (param_set(param_find("PROPCORR_2"), &newVal)) {
+      printf("Failed to set <PROPCORR_2>\n");
+    }
+    if (param_set(param_find("PROPCORR_3"), &newVal)) {
+      printf("Failed to set <PROPCORR_3>\n");
+    }
+    printf("Now you *MUST* run `param save` to store the params\n");
+    return 0;
   }
 
   if (!strcmp(argv[1], "status")) {
