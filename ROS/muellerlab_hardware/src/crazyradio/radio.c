@@ -152,11 +152,12 @@ uint64_t get_posix_clock_time_us() {
 // mu   | freq ranging  | freq tel
 //------+---------------+-----------
 // 1400 | ~ 85 Hz       | 120
-// 1500 | 113           | 70
+// 1450 | 113           | 20
+// 1500 | 113           | 20
 // 1700 | 120           | 0
 // 2000 | 118 Hz        | 0
 // 2800 | 120 Hz        | 0
-uint64_t CUTOFFTIME_us = (uint64_t) (1500);
+uint64_t CUTOFFTIME_us = (uint64_t) (1200);
 int firstTime = 1;
 static uint64_t timeSinceLastNull = 0;
 int cfradio_notify(cfradio *radio) {
