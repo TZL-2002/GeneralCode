@@ -2,6 +2,7 @@
 
 #include "ros/ros.h"
 
+#include "Common/Math/Vec3.hpp"
 #include "Common/DataTypes/RadioTypes.hpp"
 #include "Common/Time/HardwareTimer.hpp"
 #include "Components/Offboard/MocapStateEstimator.hpp"
@@ -20,7 +21,8 @@ class VehicleStateMachine_UWBDemo {
   enum FlightStage {
     StageWaitForStart,
     StageTakeoff,
-    StageFlight,
+    StageFlightHover,
+    StageFlightFlyCicle,
     StageLanding,
     StageComplete,
     StageEmergency,
@@ -46,7 +48,8 @@ class VehicleStateMachine_UWBDemo {
 
   void CallbackEstimator(const hiperlab_rostools::mocap_output& msg);
 
-  void Run(bool shouldStart, bool shouldStop, bool btnGreen, bool btnYellow);
+  void Run(bool shouldStart, bool shouldStop, bool btnGreen, bool btnYellow,
+           bool btnBlue);
 
   void SetDesiredPosition(Vec3d newPos) {
     _desiredPosition = newPos;
@@ -58,6 +61,19 @@ class VehicleStateMachine_UWBDemo {
 
   void SetExternalPanic() {
     _safetyNet->SetUnsafe();
+  }
+
+  void SetSafeCorners(Vec3d minCorner, Vec3d maxCorner,
+                      double minNormalHeight) {
+    _safetyNet->SetSafeCorners(minCorner, maxCorner, minNormalHeight);
+  }
+
+  void SetCircleTrajectoryParameters(Vec3d center, double angVel, double radius,
+                                     double dt) {
+    _circleTrajectory.center = center;
+    _circleTrajectory.angVel = angVel;
+    _circleTrajectory.radius = radius;
+    _circleTrajectory.dt = dt;
   }
 
  private:
@@ -80,6 +96,12 @@ class VehicleStateMachine_UWBDemo {
   double _desiredYawAngle;
 
   bool _vehicleIsReadyForProgramToExit;
+
+  struct {
+    Vec3d center;
+    double angVel, radius, dt, phase;
+    bool lastButtonState;
+  } _circleTrajectory;
 
   MeasMode _measMode;
 };

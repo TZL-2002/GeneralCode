@@ -17,6 +17,13 @@ VehicleStateMachine_UWBDemo::VehicleStateMachine_UWBDemo() {
   _desiredPosition = Vec3d(0, 0, 0);
   _desiredYawAngle = 0;
   _measMode = MeasMocap;
+
+  _circleTrajectory.center = Vec3d(0, 0, 0);
+  _circleTrajectory.angVel = 0;
+  _circleTrajectory.center = Vec3d(0, 0, 0);
+  _circleTrajectory.phase = 0;
+  _circleTrajectory.dt = 0;
+  _circleTrajectory.lastButtonState = true;
 }
 
 void VehicleStateMachine_UWBDemo::CallbackEstimator(
@@ -67,7 +74,8 @@ void VehicleStateMachine_UWBDemo::Initialize(int id, std::string name,
 }
 
 void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
-                                      bool btnGreen, bool btnYellow) {
+                                      bool btnGreen, bool btnYellow,
+                                      bool btnBlue) {
   //Publish estimator data:
   hiperlab_rostools::estimator_output estOutMsg;
   estOutMsg.header.stamp = ros::Time::now();
@@ -119,6 +127,9 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
     _measMode = MeasMocap;
   }
 
+  bool circleTrajSwitch = btnBlue && !_circleTrajectory.lastButtonState;
+  _circleTrajectory.lastButtonState = btnBlue;
+
   switch (_flightStage) {
     case StageWaitForStart:
       if (stageChange) {
@@ -145,7 +156,7 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
         double const takeOffTime = 2.0;  //[s]
         double frac = _stageTimer->GetSeconds<double>() / takeOffTime;
         if (frac >= 1.0) {
-          _flightStage = StageFlight;
+          _flightStage = StageFlightHover;
           frac = 1.0;
         }
         Vec3d cmdPos = (1 - frac) * _initPosition + frac * _desiredPosition;
@@ -188,9 +199,9 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
       }
       break;
 
-    case StageFlight:
+    case StageFlightHover:
       if (stageChange) {
-        cout << _name << "Entering flight stage.\n";
+        cout << _name << "Entering hover flight stage.\n";
       }
 
       if (!_safetyNet->GetIsSafe()) {
@@ -237,6 +248,93 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
 
       if (shouldStop) {
         _flightStage = StageLanding;
+      }
+
+      if (circleTrajSwitch) {
+        _flightStage = StageFlightFlyCicle;
+      }
+
+      break;
+
+    case StageFlightFlyCicle:
+      if (stageChange) {
+        //compute phase & radius:
+        Vec3d distFromCenter = _desiredPosition - _circleTrajectory.center;
+        distFromCenter.z = 0;
+        if (distFromCenter.GetNorm2() < 1e-6) {
+          _circleTrajectory.phase = 0;
+        } else {
+          _circleTrajectory.phase = atan2(distFromCenter.y, distFromCenter.x);
+        }
+        cout << _name << "Entering circle trajectory flight stage. Phase = "
+             << _circleTrajectory.phase * 180 / M_PI << "deg \n";
+      }
+
+      if (!_safetyNet->GetIsSafe()) {
+        _flightStage = StageEmergency;
+      }
+
+      //scope for desvel
+      {
+        _desiredPosition = _circleTrajectory.center
+            + Vec3d(cos(_circleTrajectory.phase), +sin(_circleTrajectory.phase),
+                    0) * _circleTrajectory.radius;
+        Vec3d desVel = Vec3d(-sin(_circleTrajectory.phase),
+                             +cos(_circleTrajectory.phase), 0)
+            * _circleTrajectory.angVel * _circleTrajectory.radius;
+        Vec3d desAcc = Vec3d(-cos(_circleTrajectory.phase),
+                             -sin(_circleTrajectory.phase), 0)
+            * _circleTrajectory.angVel * _circleTrajectory.angVel
+            * _circleTrajectory.radius;
+
+        _circleTrajectory.phase += _circleTrajectory.angVel
+            * _circleTrajectory.dt;
+
+        if (_circleTrajectory.phase > 2 * M_PI) {
+          _circleTrajectory.phase -= 2 * M_PI;
+        }
+
+        if (_measMode == MeasMocap) {
+          Vec3d cmdAngVel;
+          double cmdThrust;
+          _ctrl->Run(estState.pos, estState.vel, estState.att, _desiredPosition,
+                     desVel, desAcc, _desiredYawAngle, cmdAngVel, cmdThrust);
+
+          //Tell the estimator:
+          _est->SetPredictedValues(
+              cmdAngVel,
+              (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
+
+          //Publish the commands:
+          RadioTypes::RadioMessageDecoded::CreateRatesCommand(_id, 0,
+                                                              float(cmdThrust),
+                                                              Vec3f(cmdAngVel),
+                                                              rawMsg);
+          cmdMsg.debugvals[0] = float(cmdThrust);
+          cmdMsg.debugvals[1] = float(cmdAngVel.x);
+          cmdMsg.debugvals[2] = float(cmdAngVel.y);
+          cmdMsg.debugvals[3] = float(cmdAngVel.z);
+          cmdMsg.debugtype = RadioTypes::externalRatesCmd;
+        } else {
+          //Tell the estimator:
+          _est->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
+
+          //Publish the commands:
+          RadioTypes::RadioMessageDecoded::CreatePositionCommand(
+              _id, 0, _desiredPosition, desVel, desAcc, rawMsg);
+          cmdMsg.debugvals[0] = _desiredPosition.x;
+          cmdMsg.debugvals[1] = _desiredPosition.y;
+          cmdMsg.debugvals[2] = _desiredPosition.z;
+          cmdMsg.debugtype = RadioTypes::positionCommand;
+        }
+      }
+
+      if (shouldStop) {
+        _flightStage = StageLanding;
+      }
+
+      if (circleTrajSwitch) {
+        _flightStage = StageFlightHover;
       }
 
       break;
@@ -312,7 +410,9 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
         cmdMsg.debugtype = RadioTypes::idleCommand;
       }
       if (_stageTimer->GetSeconds<double>() > 1.0) {
-        cout << _name << "Exiting.\n";
+        if (!_vehicleIsReadyForProgramToExit) {
+          cout << _name << "Exiting.\n";
+        }
         _vehicleIsReadyForProgramToExit = true;
       }
       break;

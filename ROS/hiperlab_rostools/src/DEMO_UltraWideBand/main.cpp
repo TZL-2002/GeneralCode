@@ -15,6 +15,13 @@ double const mainLoopFrequency = 50;  //Hz
 double const systemLatencyTime = 30e-3;  // latency in measurements & commands[s]
 
 double const DES_HEIGHT = 1.5;
+double const CIRCLE_RADIUS = 1.0;  //[m]
+double const CIRCLE_ANG_VEL = 0.5;  //[rad/s]
+Vec3d const CIRCLE_CENTER = Vec3d(0, 0, DES_HEIGHT);  //[rad/s]
+
+Vec3d MIN_SAFE_CORNER(-2, -2, -0.5);
+Vec3d MAX_SAFE_CORNER(+2, +2, +4.0);
+double MIN_SAFE_HEIGHT(1);
 
 bool useJoystick = true;
 
@@ -22,11 +29,13 @@ bool volatile jsButtonStart = false;
 bool volatile jsButtonStop = false;
 bool volatile jsButtonGreen = false;
 bool volatile jsButtonYellow = false;
+bool volatile jsButtonBlue = false;
 void callback_joystick(const hiperlab_rostools::joystick_values& msg) {
   jsButtonStart = msg.buttonStart > 0;
   jsButtonStop = msg.buttonRed > 0;
   jsButtonGreen = msg.buttonGreen;
   jsButtonYellow = msg.buttonYellow;
+  jsButtonBlue = msg.buttonBlue;
 }
 
 void rosThreadFn() {
@@ -77,12 +86,19 @@ int main(int argc, char **argv) {
 
   Vec3d desiredPosition(0, 0, DES_HEIGHT);
 
-  vehUWB.SetDesiredPosition(Vec3d(0, +1.0, DES_HEIGHT));
   vehUWB.SetDesiredYaw(0);
+  vehUWB.SetDesiredPosition(Vec3d(0, +1.0, DES_HEIGHT));
+  vehUWB.SetCircleTrajectoryParameters(CIRCLE_CENTER, CIRCLE_ANG_VEL,
+                                       CIRCLE_RADIUS, 1.0 / mainLoopFrequency);
+  vehUWB.SetSafeCorners(MIN_SAFE_CORNER, MAX_SAFE_CORNER, MIN_SAFE_HEIGHT);
 
   if (vehIDMocap) {
     vehMocap.SetDesiredPosition(Vec3d(0, -1.0, DES_HEIGHT));
     vehMocap.SetDesiredYaw(0);
+    vehMocap.SetSafeCorners(MIN_SAFE_CORNER, MAX_SAFE_CORNER, MIN_SAFE_HEIGHT);
+    vehMocap.SetCircleTrajectoryParameters(CIRCLE_CENTER, CIRCLE_ANG_VEL,
+                                           CIRCLE_RADIUS,
+                                           1.0 / mainLoopFrequency);
   }
 
   ros::Rate loop_rate(mainLoopFrequency);
@@ -125,6 +141,15 @@ int main(int argc, char **argv) {
   }
   cout << "Continuing.\n";
 
+  cout << "\n----------------------------------------------";
+  cout << "\nHit :";
+  cout << "\t[Yellow] to use UWB";
+  cout << "\t[Green] to use Mocap";
+  cout << "\t[Blue] to toggle flying circle";
+  cout << "\t[Red] to land (hold to panic)";
+  cout << "\n----------------------------------------------";
+  cout << "\n\n";
+
   while (ros::ok()) {
     if (!jsButtonStop) {
       emergencyTimer.Reset();
@@ -138,9 +163,10 @@ int main(int argc, char **argv) {
       }
     }
 
-    vehUWB.Run(jsButtonStart, jsButtonStop, jsButtonGreen, jsButtonYellow);
+    vehUWB.Run(jsButtonStart, jsButtonStop, jsButtonGreen, jsButtonYellow,
+               jsButtonBlue);
     if (vehIDMocap) {
-      vehMocap.Run(jsButtonStart, jsButtonStop, false, false);
+      vehMocap.Run(jsButtonStart, jsButtonStop, false, false, jsButtonBlue);
     }
 
     bool allReadyToExit = true;
