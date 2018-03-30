@@ -1,4 +1,4 @@
-#include "cfradio.h"
+#include <libusb.h>
 
 #include <stdio.h>
 #include <stdbool.h>
@@ -6,6 +6,8 @@
 
 #include <time.h>
 #include <inttypes.h>
+
+#include "cfradio.h"
 
 #define TYPE_SETTER 0x40
 #define TYPE_GETTER 0xC0
@@ -46,26 +48,73 @@ int cfradio_open(cfradio *radio, libusb_context *ctx, cfradio_fetcher fetcher,
   radio->success_count = 0;
   radio->fail_count = 0;
 
-  radio->handle = libusb_open_device_with_vid_pid(ctx, 0x1915, 0x7777);
-  if (radio->handle == NULL) {
-    printf("Failed to find radio\n");
-    return 1;
+  libusb_device **list = NULL;
+
+  //find relevant radios:
+  unsigned count = libusb_get_device_list(ctx, &list);
+  unsigned numFound = 0;
+  bool success = 0;
+  for (unsigned idx = 0; idx < count; ++idx) {
+    libusb_device *device = list[idx];
+    struct libusb_device_descriptor desc = { 0 };
+
+    int rc = libusb_get_device_descriptor(device, &desc);
+    if (rc != 0) {
+      printf("idx = %d, rc = %d\n", (int) idx, (int) rc);
+    }
+
+    if (!(desc.idVendor == 0x1915 && desc.idProduct == 0x7777)) {
+      //not a crazyradio
+      continue;
+    }
+
+    //crazyradio!
+    numFound++;
+
+    printf("Found crazyradio %d: ", (int) idx);
+
+    //try to open the radio:
+    int res = libusb_open(device, &radio->handle);
+    if (res != 0) {
+      printf(" libusb_open = %d\n", res);
+      continue;
+    }
+
+    if (radio->handle == NULL) {
+      printf("handle = 0\n");
+      continue;
+    }
+
+    int err = libusb_set_configuration(radio->handle, 1);
+    if (err != 0) {
+      printf("Failed to set usb configuration: err = %d\n", err);
+      continue;
+    }
+
+    struct libusb_config_descriptor config;
+
+    libusb_get_descriptor(radio->handle, LIBUSB_DT_CONFIG, 0,
+                          (unsigned char *) &config, sizeof(config));
+
+    err = libusb_claim_interface(radio->handle, 0);
+    if (err != 0) {
+      printf("Couldn't claim interface = %d\n", err);
+      continue;
+    }
+
+    printf("Success!\n");
+    success = 1;
+    break;
   }
 
-  if (libusb_set_configuration(radio->handle, 1) != 0) {
-    printf("Failed to set usb configuration\n");
-    return 1;
-  }
+  if (!success) {
+    if (numFound) {
+      printf("Found %d radios, but couldn't open them.\n", (int) numFound);
+      return -1;
+    }
 
-  struct libusb_config_descriptor config;
-
-  libusb_get_descriptor(radio->handle, LIBUSB_DT_CONFIG, 0,
-                        (unsigned char *) &config, sizeof(config));
-  //printf("Has %d interfaces\n", config.bNumInterfaces);
-
-  if (libusb_claim_interface(radio->handle, 0) != 0) {
-    printf("Couldn't claim interface\n");
-    return 1;
+    printf("Found no radios.");
+    return -1;
   }
 
   // Configuring radio
@@ -185,7 +234,7 @@ int cfradio_notify(cfradio *radio) {
     }
   }
 
-  // TODO: Submit null otherwise
+// TODO: Submit null otherwise
 
   /* if we can fetch a message send it, otherwise send a null packet */
 
@@ -332,7 +381,9 @@ int set_radio_ard(libusb_device_handle *handle, uint8_t length) {
 /* Number of retries (default to 3) */
 int set_radio_arc(libusb_device_handle *handle, uint8_t nretries) {
   return libusb_control_transfer(handle, TYPE_SETTER, SET_RADIO_ARC, nretries,
-                                 0, NULL, 0, 0) < 0;
+                                 0,
+                                 NULL,
+                                 0, 0) < 0;
 }
 
 /*
