@@ -139,7 +139,7 @@ class QuadcopterLogic {
     if (!_numRangingTargets) {
       return 0;
     }
-    return _rangingTargetIds[_nextRangingTargetIdx];
+    return _rangingTargets[_nextRangingTargetIdx].id;
   }
 
   uint8_t GetCurrentUWBRangingTarget(void) const {
@@ -167,6 +167,8 @@ class QuadcopterLogic {
     _mixer.SetPropellerCorrectionFactors(_propellerCalibration.activeFactors);
   }
 
+  void UpdateRangingDiagnostics(unsigned id, float range, bool failure);
+
   void PrintStatus() const;
 
   void ClearRangingTargets() {
@@ -177,8 +179,11 @@ class QuadcopterLogic {
     if (_numRangingTargets >= MAX_NUM_RANGING_TARGETS) {
       return -1;
     }
-    _rangingTargetIds[_numRangingTargets] = targetId;
-    _rangingTargetPositions[_numRangingTargets] = targetPosition;
+    _rangingTargets[_numRangingTargets].id = targetId;
+    _rangingTargets[_numRangingTargets].position = targetPosition;
+    _rangingTargets[_numRangingTargets].lastMeas = -1.0f;
+    _rangingTargets[_numRangingTargets].numBadMeas = 0;
+    _rangingTargets[_numRangingTargets].numGoodMeas = 0;
     _numRangingTargets++;
     return 0;
   }
@@ -281,8 +286,17 @@ class QuadcopterLogic {
   enum {
     MAX_NUM_RANGING_TARGETS = 32,
   };
-  uint8_t _rangingTargetIds[MAX_NUM_RANGING_TARGETS];
-  Vec3f _rangingTargetPositions[MAX_NUM_RANGING_TARGETS];  //TODO: This should become part of what the radios communicate, rather than stored by each individually
+
+  struct UWBTarget {
+    uint8_t id;
+    Vec3f position;
+    unsigned numGoodMeas;
+    unsigned numBadMeas;
+    float lastMeas;
+  };
+
+  UWBTarget _rangingTargets[MAX_NUM_RANGING_TARGETS];
+
   unsigned _numRangingTargets;
   uint8_t _nextRangingTargetIdx;
 
