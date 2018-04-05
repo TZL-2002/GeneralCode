@@ -27,6 +27,7 @@ KalmanFilter6DOF::KalmanFilter6DOF(BaseTimer* const masterTimer)
   _numMeasRejectedSequentially = 0;
   _maxNumMeasRejectedSequentially = 5;  // TODO: add a set function for this
   _numResets = 0;
+  _lastCheckNumResets = 0;
 }
 
 void KalmanFilter6DOF::Reset() {
@@ -67,6 +68,8 @@ void KalmanFilter6DOF::Reset() {
 }
 
 void KalmanFilter6DOF::Predict(Vec3f const measGyro, Vec3f const measAcc) {
+  _lastCheckNumResets = _numResets;
+
   if (!_IMUInitialized) {
     Reset();
     _IMUInitialized = true;

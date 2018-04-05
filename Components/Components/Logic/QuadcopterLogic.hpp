@@ -252,7 +252,6 @@ class QuadcopterLogic {
     float voltage;
     float current;
   } _battMeas;
-  Timer _timeSinceLastGoodBattery;
 
   struct Vec3fMeas {
     bool isNew;
@@ -304,8 +303,6 @@ class QuadcopterLogic {
   bool _testMotorsOn;
   float _testMotorsThrustFrac;
 
-  float _lowBatteryThreshold;  // the critical value below which the battery voltage shouldn't drop
-
   enum {
     NUM_DEBUG_VARS = 6,
   };
@@ -322,7 +319,64 @@ class QuadcopterLogic {
     unsigned minAccumulatorCount;  //need at least this many data points
   } _propellerCalibration;
 
-  bool _shouldWriteParameters;
+  uint8_t _telWarnings;
+
+  struct MonitorBattery {
+    MonitorBattery(BaseTimer* const timeIn)
+        : timeSinceLastNonCriticalBattery(timeIn),
+          timeSinceLastWarningBatteryLevel(timeIn),
+          criticalBatteryThreshold(1e3f),
+          warningBatteryThreshold(1e3f) {
+      //nothing here.
+    }
+    Timer timeSinceLastNonCriticalBattery, timeSinceLastWarningBatteryLevel;
+    float criticalBatteryThreshold;  // the critical value below which the battery voltage shouldn't drop
+    float warningBatteryThreshold;  //at which point we raise the telemetry flag.
+  };
+
+  MonitorBattery _monitorBattery;
+
+  struct MonitorCmdRate {
+    MonitorCmdRate(BaseTimer* const timeIn)
+        : timeSinceLastCmd(timeIn),
+          lpConst(0.01f),
+          lpDt(0.02f),  //hardcode 50Hz for now
+          expectedDt(0.02f) {
+      //nothing here.
+    }
+    //we use this to check that the commands are coming in at the right rate
+    Timer timeSinceLastCmd;
+    float lpConst;
+    float lpDt;
+    float expectedDt;
+  };
+
+  MonitorCmdRate _monitorCmdRate;
+
+  struct MonitorCycleMissed {
+    MonitorCycleMissed(BaseTimer* const timeIn)
+        : timeSinceLastCycleTimeMissed(timeIn) {
+      expectedDt = 1.0f / 500.0f;
+      //nothing.
+    }
+    Timer timeSinceLastCycleTimeMissed;  //keep track of when we're not running at the right rate
+    float expectedDt;
+  };
+
+  MonitorCycleMissed _monitorOnboardCyclesMissed;
+
+  struct MonitorUWBEstimatorResets {
+    MonitorUWBEstimatorResets (BaseTimer* const timeIn)
+        : timeSinceLast(timeIn) {
+      //nothing.
+    }
+    Timer timeSinceLast;  //keep track of when we're not running at the right rate
+  };
+
+  MonitorUWBEstimatorResets _monitorUWBEstimatorResets;
+
+
+  bool _shouldWriteParameters;  //sets to true if we have parameters to store (e.g. calibration of props)
 
   uint8_t _myId;  //each vehicle should have a unique identifier.
 
