@@ -19,6 +19,7 @@
 #include "Common/DataTypes/TelemetryPacket.hpp"
 
 #include "VehicleMonitor.hpp"
+#include "JoystickMonitor.hpp"
 
 using namespace std;
 
@@ -35,8 +36,10 @@ int main(int argc, char **argv) {
       printf("ERROR: invalid vehicle ID: %s\n", argv[vehicleId]);
       return -1;
     }
-    vMons.push_back(new VehicleMonitor(vehicleId, n));
+    vMons.push_back(new VehicleMonitor(vehicleId, n, &hwTimer));
   }
+
+  JoystickMonitor jsMon(n, &hwTimer);
 
   double const mainLoopFrequency = 1;  //Hz
 
@@ -47,11 +50,14 @@ int main(int argc, char **argv) {
 
   Timer tPrint(&hwTimer);
   while (ros::ok()) {
+    //      12345678901234567890123456789012345678901234567890
+    for (int i = 0; i < 20; i++) {
+      printf("\n");
+    }
+    jsMon.RunAndPrint();
     VehicleMonitor::PrintTitles();
-    double dt = tPrint.GetSeconds_d();
-    tPrint.Reset();
     for (auto v : vMons) {
-      v->RunAndPrint(dt);
+      v->RunAndPrint();
     }
 
     loop_rate.sleep();

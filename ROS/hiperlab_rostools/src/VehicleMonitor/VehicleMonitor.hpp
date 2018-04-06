@@ -19,6 +19,7 @@
 #include "Common/DataTypes/TelemetryPacket.hpp"
 
 class VehicleMonitor {
+ public:
   enum MsgType {
     MoCap,
     Cmd,
@@ -26,25 +27,25 @@ class VehicleMonitor {
     Telemetry,
   };
 
- public:
-  VehicleMonitor(int id, ros::NodeHandle &n);
+  VehicleMonitor(int id, ros::NodeHandle &n, BaseTimer* const t);
 
   static void PrintTitles();
 
-  void RunAndPrint(double dt);
+  void RunAndPrint();
 
+  static bool IsRateOK(float in, MsgType t);
  private:
   static void GetRateBounds(const MsgType t, float &lwr, float &upr);
-  static bool isRateOK(float in, MsgType t);
 
   void CallbackMocap(const hiperlab_rostools::mocap_output& msg);
   void CallbackTelemetry(const hiperlab_rostools::telemetry& msg);
-  void CallbackJoystick(const hiperlab_rostools::joystick_values& msg);
   void CallbackCommand(const hiperlab_rostools::radio_command& msg);
 
-  std::shared_ptr<ros::Subscriber> _subMocap, _subTel, _subJS, _subCmd;
+  std::shared_ptr<ros::Subscriber> _subMocap, _subTel, _subCmd;
 
-  unsigned volatile _numMocap, _numTelemetry, _numJs, _numCmd;
+  Timer _timeSinceLastRun;
+
+  unsigned volatile _numMocap, _numTelemetry, _numCmd;
   int _id;
   double _lastTelBattV;
   unsigned _lastTelPanicReason;

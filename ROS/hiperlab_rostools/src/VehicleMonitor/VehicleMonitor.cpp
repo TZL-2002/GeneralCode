@@ -4,10 +4,10 @@
 
 using namespace TerminalColors;
 
-VehicleMonitor::VehicleMonitor(int id, ros::NodeHandle &n) {
+VehicleMonitor::VehicleMonitor(int id, ros::NodeHandle &n, BaseTimer* const t)
+    : _timeSinceLastRun(t) {
   _numMocap = 0;
   _numTelemetry = 0;
-  _numJs = 0;
   _numCmd = 0;
   _lastTelBattV = 0;
   _lastTelPanicReason = 0;
@@ -23,10 +23,6 @@ VehicleMonitor::VehicleMonitor(int id, ros::NodeHandle &n) {
       new ros::Subscriber(
           n.subscribe("telemetry" + std::to_string(_id), 1,
                       &VehicleMonitor::CallbackTelemetry, this)));
-  _subJS.reset(
-      new ros::Subscriber(
-          n.subscribe("joystick_values" + std::to_string(_id), 1,
-                      &VehicleMonitor::CallbackJoystick, this)));
   _subCmd.reset(
       new ros::Subscriber(
           n.subscribe("radio_command" + std::to_string(_id), 1,
@@ -56,7 +52,7 @@ void VehicleMonitor::GetRateBounds(const VehicleMonitor::MsgType t, float &lwr,
   }
 }
 
-bool VehicleMonitor::isRateOK(float in, VehicleMonitor::MsgType t) {
+bool VehicleMonitor::IsRateOK(float in, VehicleMonitor::MsgType t) {
   float lwr, upr;
   GetRateBounds(t, lwr, upr);
   if (in < lwr) {
@@ -80,34 +76,30 @@ void VehicleMonitor::CallbackTelemetry(
   _lastTelWarnings |= msg.warnings;
 }
 
-void VehicleMonitor::CallbackJoystick(
-    const hiperlab_rostools::joystick_values& msg) {
-  _numJs++;
-}
-
 void VehicleMonitor::CallbackCommand(
     const hiperlab_rostools::radio_command& msg) {
   _numCmd++;
 }
 
-void VehicleMonitor::RunAndPrint(double dt) {
-  if(!_numMocap and !_numTelemetry and !_numJs and !_numCmd){
+void VehicleMonitor::RunAndPrint() {
+  double dt = _timeSinceLastRun.GetSeconds_d();
+  _timeSinceLastRun.Reset();
+
+  if (!_numMocap and !_numTelemetry and !_numCmd) {
     //vehicle not seen
     return;
   }
 
   float rateMocap = _numMocap / dt;
   float rateTel = _numTelemetry / dt;
-  float rateJS = _numJs / dt;
   float rateCmd = _numCmd / dt;
 
-  bool isOK_mocap = isRateOK(rateMocap, MoCap);
-  bool isOK_tel = isRateOK(rateTel, Telemetry);
-  bool isOK_js = isRateOK(rateJS, Joystick);
-  bool isOK_cmd = isRateOK(rateCmd, Cmd);
+  bool isOK_mocap = IsRateOK(rateMocap, MoCap);
+  bool isOK_tel = IsRateOK(rateTel, Telemetry);
+  bool isOK_cmd = IsRateOK(rateCmd, Cmd);
 
   bool allOK = false;
-  if (isOK_mocap and isOK_tel and isOK_js and isOK_cmd) {
+  if (isOK_mocap and isOK_tel and isOK_cmd) {
     allOK = true;
   }
 
@@ -122,10 +114,6 @@ void VehicleMonitor::RunAndPrint(double dt) {
   printf("|");
   SetTerminalColor(isOK_cmd ? GREEN : RED);
   printf("%*d", 3, int(0.5 + rateCmd));
-  ResetTerminalColor();
-  printf("|");
-  SetTerminalColor(isOK_js ? GREEN : RED);
-  printf("%*d", 3, int(0.5 + rateJS));
   ResetTerminalColor();
   printf("|");
   SetTerminalColor(isOK_tel ? GREEN : RED);
@@ -184,19 +172,14 @@ void VehicleMonitor::RunAndPrint(double dt) {
 
   _numMocap = 0;
   _numTelemetry = 0;
-  _numJs = 0;
   _numCmd = 0;
   printf("\n");
 }
 
 void VehicleMonitor::PrintTitles() {
-  for (int i = 0; i < 20; i++) {
-    printf("\n");
-  }
   printf("  all rates in [Hz], batt in [V]\n");
-  //      12345678901234567890123456789012345678901234567890
   //         123 12345 123 123 123
-  printf("+---+-----+---+---+---+----+---------------------\n");
-  printf("|ID |Mocap|Cmd|Js |Tel|Batt|Info\n");
-  printf("+---+-----+---+---+---+----+---------------------\n");
+  printf("+---+-----+---+---+----+---------------------\n");
+  printf("|ID |Mocap|Cmd|Tel|Batt|Info\n");
+  printf("+---+-----+---+---+----+---------------------\n");
 }

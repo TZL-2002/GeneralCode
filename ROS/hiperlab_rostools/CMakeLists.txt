@@ -191,6 +191,7 @@ add_dependencies(quad_joystick_acceleration_control ${${PROJECT_NAME}_EXPORTED_T
 add_executable(vehicle_monitor 
     src/VehicleMonitor/main.cpp
     src/VehicleMonitor/VehicleMonitor.cpp
+    src/VehicleMonitor/JoystickMonitor.cpp
 )
 target_link_libraries(vehicle_monitor ${catkin_LIBRARIES})
 add_dependencies(vehicle_monitor ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
