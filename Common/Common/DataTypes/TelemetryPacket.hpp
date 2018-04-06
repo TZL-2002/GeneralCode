@@ -17,6 +17,18 @@ enum PacketType {
   PACKET_TYPE_GENERIC_FLOAT = 100
 };
 
+//warnings that the vehicle can report. Each is a bit (8 options)
+enum TelemetryWarnings {
+  WARN_LOW_BATT = 0x01,  //battery soon will be low
+  WARN_CMD_RATE = 0x02,  //not receiving commands at the expected rate
+  WARN_UWB_RESET = 0x04,  //recent onboard estimator reset
+  WARN_ONBOARD_FREQ = 0x08,  //Cannot execute the main loop as fast as planned
+  WARN_RESERVED_5 = 0x10,  //for future use (general use)
+  WARN_RESERVED_6 = 0x20,  //for future use
+  WARN_RESERVED_CUSTOM_1 = 0x40,  //Never assigned in the main branch, feel free to use for anything
+  WARN_RESERVED_CUSTOM_2 = 0x80,  //Never assigned in the main branch, feel free to use for anything
+};
+
 struct data_packet_t {  // Used for sending the packet to the radio
   uint8_t type;
   uint8_t packetNumber;
@@ -103,6 +115,7 @@ struct TelemetryPacket {
   float attitude[3];
   float debugVals[NUM_DEBUG_FLOATS];
   uint8_t panicReason;
+  uint8_t warnings;
 };
 
 /* Encode a TelemetryPacket into a data_packet_t */
@@ -147,6 +160,7 @@ inline void EncodeTelemetryPacket(TelemetryPacket const &src,
     }
 
     memcpy(&out.data[12], &src.panicReason, 1);
+    memcpy(&out.data[13], &src.warnings, 1);
   }
   return;
 }
@@ -187,6 +201,7 @@ inline void DecodeTelemetryPacket(data_packet_t const &in,
                                  TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX);
     }
     memcpy(&out.panicReason, &in.data[12], 1);
+    memcpy(&out.warnings, &in.data[13], 1);
   }
   return;
 }

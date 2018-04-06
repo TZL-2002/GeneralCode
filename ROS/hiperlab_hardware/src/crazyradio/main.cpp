@@ -162,6 +162,7 @@ int handle_message(int status, crtp_message_t *msg) {
           latestTelemetry.telMsgOut.debugVals[i] = src.debugVals[i];
         }
         latestTelemetry.telMsgOut.panicReason = src.panicReason;
+        latestTelemetry.telMsgOut.warnings = src.warnings;
 
         latestTelemetry.telMsgOut.header.stamp = ros::Time::now();
         pubTelemetry.publish(latestTelemetry.telMsgOut);
