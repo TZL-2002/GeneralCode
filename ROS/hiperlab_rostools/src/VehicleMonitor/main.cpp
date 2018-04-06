@@ -13,12 +13,57 @@
 #include "Common/DataTypes/RadioTypes.hpp"
 #include "Common/Time/HardwareTimer.hpp"
 #include "Common/Time/Timer.hpp"
+#include "Common/Misc/TerminalColors.hpp"
+
 #include "Components/Logic/PanicReason.hpp"
+#include "Common/DataTypes/TelemetryPacket.hpp"
 
 using namespace std;
+using namespace TerminalColors;
 int vehicleId = 0;
 
 unsigned volatile numMocap(0), numTelemetry(0), numJs(0), numCmd(0);
+
+enum MsgType {
+  MoCap,
+  Cmd,
+  Joystick,
+  Telemetry,
+};
+
+void GetRateBounds(const MsgType t, float &lwr, float &upr) {
+  //all in Hz
+  switch (t) {
+    case MoCap:
+      lwr = 195;
+      upr = 205;
+      return;
+    case Cmd:
+      lwr = 45;
+      upr = 55;
+      return;
+    case Joystick:
+      lwr = 95;
+      upr = 105;
+      return;
+    case Telemetry:
+      lwr = 50;
+      upr = 170;
+      return;
+  }
+}
+
+bool isRateOK(float in, MsgType t) {
+  float lwr, upr;
+  GetRateBounds(t, lwr, upr);
+  if (in < lwr) {
+    return false;
+  }
+  if (in > upr) {
+    return false;
+  }
+  return true;
+}
 
 void callback_mocap(const hiperlab_rostools::mocap_output& msg) {
   //TODO FIXME: For now, we always assume the mocap is us. Mocap doesn't know about IDs yet.
@@ -27,10 +72,12 @@ void callback_mocap(const hiperlab_rostools::mocap_output& msg) {
 
 double lastTelBattV = -1;
 unsigned lastTelPanicReason = 0;
+volatile uint8_t lastTelWarnings = 0;
 void callback_telemetry(const hiperlab_rostools::telemetry& msg) {
   numTelemetry++;
   lastTelBattV = msg.batteryVoltage;
   lastTelPanicReason = msg.panicReason;
+  lastTelWarnings |= msg.warnings;
 }
 
 void callback_joystick(const hiperlab_rostools::joystick_values& msg) {
@@ -99,7 +146,7 @@ int main(int argc, char **argv) {
       //      12345678901234567890123456789012345678901234567890
       //         123 12345 123 123 123
       printf("  +---+-----+---+---+---+------------------------\n");
-      printf("  |ID |Mocap|Tel|Js |Cmd|Info\n");
+      printf("  |ID |Mocap|Cmd|Js |Tel|Info\n");
       printf("  +---+-----+---+---+---+------------------------\n");
       fflush(stdout);
     }
@@ -115,11 +162,41 @@ int main(int argc, char **argv) {
 
     double dt = printTimer.GetSeconds<double>();
 
-    printf("|%*d", 3, vehicleId);
-    printf("|%*d", 5, int(0.5 + numMocap / dt));
-    printf("|%*d", 3, int(0.5 + numTelemetry / dt));
-    printf("|%*d", 3, int(0.5 + numJs / dt));
-    printf("|%*d", 3, int(0.5 + numCmd / dt));
+    float rateMocap = numMocap / dt;
+    float rateTel = numTelemetry / dt;
+    float rateJS = numJs / dt;
+    float rateCmd = numCmd / dt;
+
+    bool isOK_mocap = isRateOK(rateMocap, MoCap);
+    bool isOK_tel = isRateOK(rateTel, Telemetry);
+    bool isOK_js = isRateOK(rateJS, Joystick);
+    bool isOK_cmd = isRateOK(rateCmd, Cmd);
+
+    bool allOK = false;
+    if (isOK_mocap and isOK_tel and isOK_js and isOK_cmd) {
+      allOK = true;
+    }
+
+    printf("|");
+    SetTerminalColor(allOK ? GREEN : RED);
+    printf("%*d", 3, vehicleId);
+    ResetTerminalColor();
+    printf("|");
+    SetTerminalColor(isOK_mocap ? GREEN : RED);
+    printf("%*d", 5, int(0.5 + rateMocap));
+    ResetTerminalColor();
+    printf("|");
+    SetTerminalColor(isOK_cmd ? GREEN : RED);
+    printf("%*d", 3, int(0.5 + rateCmd));
+    ResetTerminalColor();
+    printf("|");
+    SetTerminalColor(isOK_js ? GREEN : RED);
+    printf("%*d", 3, int(0.5 + rateJS));
+    ResetTerminalColor();
+    printf("|");
+    SetTerminalColor(isOK_tel ? GREEN : RED);
+    printf("%*d", 3, int(0.5 + rateTel));
+    ResetTerminalColor();
     printf("| ");
 
     if (numTelemetry) {
@@ -127,9 +204,12 @@ int main(int argc, char **argv) {
     }
 
     if (!haveHadTel) {
+      SetTerminalColor(YELLOW);
       printf("(never had tel)");
+      ResetTerminalColor();
     } else {
       if (!numTelemetry) {
+        SetTerminalColor(YELLOW);
         printf("(OLD) ");
       }
 
@@ -140,7 +220,36 @@ int main(int argc, char **argv) {
             Onboard::GetPanicReasonString(
                 Onboard::PanicReason(lastTelPanicReason)));
       }
+
+      SetTerminalColor(YELLOW);
+      if (lastTelWarnings & TelemetryPacket::WARN_LOW_BATT) {
+        printf(" WARN_LOW_BATT");
+      }
+      if (lastTelWarnings & TelemetryPacket::WARN_CMD_RATE) {
+        printf(" WARN_CMD_RATE");
+      }
+      if (lastTelWarnings & TelemetryPacket::WARN_UWB_RESET) {
+        printf(" WARN_UWB_RESET");
+      }
+      if (lastTelWarnings & TelemetryPacket::WARN_ONBOARD_CYCLE_MISSED) {
+        printf(" WARN_ONBOARD_CYCLE_MISSED");
+      }
+      if (lastTelWarnings & TelemetryPacket::WARN_RESERVED_5) {
+        printf(" WARN_RESERVED_5");
+      }
+      if (lastTelWarnings & TelemetryPacket::WARN_RESERVED_6) {
+        printf(" WARN_RESERVED_6");
+      }
+      if (lastTelWarnings & TelemetryPacket::WARN_RESERVED_CUSTOM_1) {
+        printf(" WARN_RESERVED_CUSTOM_1");
+      }
+      if (lastTelWarnings & TelemetryPacket::WARN_RESERVED_CUSTOM_2) {
+        printf(" WARN_RESERVED_CUSTOM_2");
+      }
+
+      ResetTerminalColor();
     }
+    lastTelWarnings = 0;
 
     printTimer.Reset();
     fflush(stdout);

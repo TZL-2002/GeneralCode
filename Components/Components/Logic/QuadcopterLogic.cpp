@@ -821,5 +821,13 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   printf("\tpanic reason = %d: %s \n", _firstPanicReason,
          GetPanicReasonString(PanicReason(_firstPanicReason)));
 
+  printf("\twarnings:");
+  for (int i = 0; i < 8; i++) {
+    if ((_telWarnings >> i) & 0x01) {
+      printf("%d ", 1<<i);
+    }
+  }
+  printf("\n");
+
   printf("\n\n\n");
 }
