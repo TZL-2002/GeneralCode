@@ -84,6 +84,8 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
 
   _telWarnings = 0;
 
+  _monitorOnboardCyclesMissed.expectedDt = onboardLogicPeriod;
+
   ResetGyroCalibration();
 
 }
@@ -292,7 +294,7 @@ void QuadcopterLogic::Run() {
   }
 
   //onboard estimator resets:
-  if (_kf.GetWasResetSinceLastRun()) {
+  if (_kf.GetWasResetSinceLastCheck()) {
     _monitorUWBEstimatorResets.timeSinceLast.Reset();
   }
 
@@ -824,7 +826,7 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   printf("\twarnings:");
   for (int i = 0; i < 8; i++) {
     if ((_telWarnings >> i) & 0x01) {
-      printf("%d ", 1<<i);
+      printf("%d ", 1 << i);
     }
   }
   printf("\n");

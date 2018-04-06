@@ -68,8 +68,6 @@ void KalmanFilter6DOF::Reset() {
 }
 
 void KalmanFilter6DOF::Predict(Vec3f const measGyro, Vec3f const measAcc) {
-  _lastCheckNumResets = _numResets;
-
   if (!_IMUInitialized) {
     Reset();
     _IMUInitialized = true;

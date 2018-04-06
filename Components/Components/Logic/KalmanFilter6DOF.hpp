@@ -56,8 +56,10 @@ class KalmanFilter6DOF {
     return _numResets;
   }
 
-  unsigned GetWasResetSinceLastRun() const {
-    return _lastCheckNumResets == _numResets;
+  unsigned GetWasResetSinceLastCheck() {
+    bool change = _lastCheckNumResets == _numResets;
+    _lastCheckNumResets = _numResets;
+    return change;
   }
 
   void SetPosition(Vec3f in) {
