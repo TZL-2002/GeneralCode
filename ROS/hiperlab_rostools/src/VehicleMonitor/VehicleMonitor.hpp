@@ -31,7 +31,7 @@ class VehicleMonitor {
 
   static void PrintTitles();
 
-  void RunAndPrint();
+  bool RunAndPrint();
 
   static bool IsRateOK(float in, MsgType t);
  private:

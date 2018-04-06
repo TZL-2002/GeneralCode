@@ -6,15 +6,14 @@ using namespace Onboard;
 QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
                                  float onboardLogicPeriod)
     : _timer(timer),
-      _timerControlLoop(timer),
       _cycleCounter(0),
       _onboardPeriod(onboardLogicPeriod),
       _kf(timer),
       _timeSinceLastUwb(timer),
       _timeSinceLastRadioMessage(timer),
       _monitorBattery(timer),
-      _monitorCmdRate(timer),
-      _monitorOnboardCyclesMissed(timer),
+      _monitorCmdRate(timer, 0.02f),  //hardcode 50Hz
+      _monitorMainLoopFreq(timer, onboardLogicPeriod),
       _monitorUWBEstimatorResets(timer),
       _gyrolowpassfilter(),
       _accellowpassfilter() {
@@ -84,8 +83,6 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
 
   _telWarnings = 0;
 
-  _monitorOnboardCyclesMissed.expectedDt = onboardLogicPeriod;
-
   ResetGyroCalibration();
 
 }
@@ -143,7 +140,6 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
                        maxThrustValue);
 
   _timer.Reset();
-  _timerControlLoop.Reset();
 
   if (consts.valid) {
     _state = FS_IDLE;
@@ -160,8 +156,6 @@ void QuadcopterLogic::Run() {
     return;
   }
   _cycleCounter++;
-  float tSinceLastRun = _timerControlLoop.GetSeconds_f();
-  _timerControlLoop.Reset();
   //Quadcopter main loop
 
   //////////////////////////////////////////////////////////
@@ -232,7 +226,7 @@ void QuadcopterLogic::Run() {
   //parse incoming communications
   if (_radioMessage.isNew) {
     _radioMessage.isNew = false;
-    _monitorCmdRate.timeSinceLastCmd.Reset();
+    _monitorCmdRate.ResetTimer();
 
     if (_radioMessage.msg.type == RadioTypes::emergencyKillAll) {
       //always obey this command
@@ -265,6 +259,13 @@ void QuadcopterLogic::Run() {
     }
   }
 
+  //For warnings & safety checks:
+  bool motorsAreRunning = false;
+  for (int i = 0; i < 4; i++) {
+    if (_desMotorSpeeds[i] > 0) {
+      motorsAreRunning = true;
+    }
+  }
   //////////////////////////////////////////////////////////
   //Update warnings:
   _telWarnings = 0;
@@ -276,21 +277,19 @@ void QuadcopterLogic::Run() {
   }
 
   //update cmd rate estimate:
-  _monitorCmdRate.lpDt *= (1 - _monitorCmdRate.lpConst);
-  _monitorCmdRate.lpDt += _monitorCmdRate.lpConst
-      * _monitorCmdRate.timeSinceLastCmd.GetSeconds_f();
+  _monitorCmdRate.Update();
   //warn if we're 10% off:
   if (abs(_monitorCmdRate.lpDt - _monitorCmdRate.expectedDt)
       > 0.1f * _monitorCmdRate.expectedDt) {
     _telWarnings |= TelemetryPacket::WARN_CMD_RATE;
   }
 
-  //missed loops (allow 50%, since we're likely to miss a full cycle):
-  if (tSinceLastRun > 1.5f * _monitorOnboardCyclesMissed.expectedDt) {
-    _monitorOnboardCyclesMissed.timeSinceLastCycleTimeMissed.Reset();
-  } else if (_monitorOnboardCyclesMissed.timeSinceLastCycleTimeMissed
-      .GetSeconds_f() < WARNING_WINDOW_TIME) {
-    _telWarnings |= TelemetryPacket::WARN_ONBOARD_CYCLE_MISSED;
+  //onboard timing:
+  _monitorMainLoopFreq.Update();
+  _monitorMainLoopFreq.ResetTimer();
+  //5% off:
+  if (_monitorMainLoopFreq.lpDt > 1.05f * _monitorMainLoopFreq.expectedDt) {
+    _telWarnings |= TelemetryPacket::WARN_ONBOARD_FREQ;
   }
 
   //onboard estimator resets:
@@ -312,13 +311,6 @@ void QuadcopterLogic::Run() {
 
   //Safety checks:
   //TODO: check whether we're getting radio updates
-
-  bool motorsAreRunning = false;
-  for (int i = 0; i < 4; i++) {
-    if (_desMotorSpeeds[i] > 0) {
-      motorsAreRunning = true;
-    }
-  }
 
   int unsafeReason = 0;
   if (motorsAreRunning) {
@@ -700,7 +692,8 @@ void QuadcopterLogic::GetTelemetryDataPackets(
 
 void QuadcopterLogic::PrintStatus() const  //for debugging purposes
 {
-  printf("Quad logic debugging status, over %d cycles\n", _cycleCounter);
+  printf("Quad logic debugging status, over %d cycles (avg dt = %3.5f)\n",
+         _cycleCounter, double(_monitorMainLoopFreq.lpDt));
   printf("Quad type = <%s>\n", QuadcopterConstants::GetNameString(_quadType));
   printf("Vehicle Id = <%d>\n", _myId);
   printf("\tState = ");

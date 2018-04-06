@@ -56,8 +56,14 @@ int main(int argc, char **argv) {
     }
     jsMon.RunAndPrint();
     VehicleMonitor::PrintTitles();
+    unsigned nVehicles = 0;
     for (auto v : vMons) {
-      v->RunAndPrint();
+      if (v->RunAndPrint()) {
+        nVehicles++;
+      }
+    }
+    if (!nVehicles) {
+      printf(" (no vehicles)\n");
     }
 
     loop_rate.sleep();

@@ -57,7 +57,7 @@ class KalmanFilter6DOF {
   }
 
   unsigned GetWasResetSinceLastCheck() {
-    bool change = _lastCheckNumResets == _numResets;
+    bool change = _lastCheckNumResets != _numResets;
     _lastCheckNumResets = _numResets;
     return change;
   }

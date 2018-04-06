@@ -10,8 +10,8 @@ JoystickMonitor::JoystickMonitor(ros::NodeHandle &n, BaseTimer* const t)
   //set up networking stuff:
   _subJS.reset(
       new ros::Subscriber(
-          n.subscribe("joystick_values", 1,
-                      &JoystickMonitor::CallbackJoystick, this)));
+          n.subscribe("joystick_values", 1, &JoystickMonitor::CallbackJoystick,
+                      this)));
 }
 
 void JoystickMonitor::CallbackJoystick(
@@ -19,10 +19,16 @@ void JoystickMonitor::CallbackJoystick(
   _numJs++;
 }
 
-
 void JoystickMonitor::RunAndPrint() {
   double dt = _timeSinceLastRun.GetSeconds_d();
   _timeSinceLastRun.Reset();
+
+  if (!_numJs) {
+    SetTerminalColor(RED);
+    printf("  No joystick!\n");
+    ResetTerminalColor();
+    return;
+  }
 
   float rateJS = _numJs / dt;
 

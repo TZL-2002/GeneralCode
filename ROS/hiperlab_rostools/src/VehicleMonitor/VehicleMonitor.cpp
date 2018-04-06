@@ -81,13 +81,13 @@ void VehicleMonitor::CallbackCommand(
   _numCmd++;
 }
 
-void VehicleMonitor::RunAndPrint() {
+bool VehicleMonitor::RunAndPrint() {
   double dt = _timeSinceLastRun.GetSeconds_d();
   _timeSinceLastRun.Reset();
 
   if (!_numMocap and !_numTelemetry and !_numCmd) {
     //vehicle not seen
-    return;
+    return false;
   }
 
   float rateMocap = _numMocap / dt;
@@ -129,7 +129,7 @@ void VehicleMonitor::RunAndPrint() {
     ResetTerminalColor();
     printf("|");
   } else {
-    printf("%3.1f|", _lastTelBattV);
+    printf("%4.1f|", _lastTelBattV);
 
     if (_lastTelPanicReason) {
       SetTerminalColor(RED);
@@ -150,8 +150,8 @@ void VehicleMonitor::RunAndPrint() {
     if (_lastTelWarnings & TelemetryPacket::WARN_UWB_RESET) {
       printf(" WARN_UWB_RESET");
     }
-    if (_lastTelWarnings & TelemetryPacket::WARN_ONBOARD_CYCLE_MISSED) {
-      printf(" WARN_ONBOARD_CYCLE_MISSED");
+    if (_lastTelWarnings & TelemetryPacket::WARN_ONBOARD_FREQ) {
+      printf(" WARN_ONBOARD_FREQ");
     }
     if (_lastTelWarnings & TelemetryPacket::WARN_RESERVED_5) {
       printf(" WARN_RESERVED_5");
@@ -174,6 +174,7 @@ void VehicleMonitor::RunAndPrint() {
   _numTelemetry = 0;
   _numCmd = 0;
   printf("\n");
+  return true;
 }
 
 void VehicleMonitor::PrintTitles() {

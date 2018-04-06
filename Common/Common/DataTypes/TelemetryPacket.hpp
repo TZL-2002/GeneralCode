@@ -22,7 +22,7 @@ enum TelemetryWarnings {
   WARN_LOW_BATT = 0x01,  //battery soon will be low
   WARN_CMD_RATE = 0x02,  //not receiving commands at the expected rate
   WARN_UWB_RESET = 0x04,  //recent onboard estimator reset
-  WARN_ONBOARD_CYCLE_MISSED = 0x08,  //Cannot execute the main loop as fast as planned
+  WARN_ONBOARD_FREQ = 0x08,  //Cannot execute the main loop as fast as planned
   WARN_RESERVED_5 = 0x10,  //for future use (general use)
   WARN_RESERVED_6 = 0x20,  //for future use
   WARN_RESERVED_CUSTOM_1 = 0x40,  //Never assigned in the main branch, feel free to use for anything
