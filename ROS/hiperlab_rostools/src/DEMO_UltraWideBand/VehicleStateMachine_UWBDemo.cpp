@@ -1,7 +1,10 @@
 #include "VehicleStateMachine_UWBDemo.hpp"
 
+#include "Common/Misc/TerminalColors.hpp"
+
 using namespace std;
 using namespace Offboard;
+using namespace TerminalColors;
 
 VehicleStateMachine_UWBDemo::VehicleStateMachine_UWBDemo() {
   _name = "INVALID";
@@ -26,6 +29,15 @@ VehicleStateMachine_UWBDemo::VehicleStateMachine_UWBDemo() {
   _circleTrajectory.phase = 0;
   _circleTrajectory.dt = 0;
   _circleTrajectory.lastButtonState = true;
+
+  _uwbEst.pos = Vec3d(0, 0, 0);
+  _uwbEst.vel = Vec3d(0, 0, 0);
+  _uwbEst.att = Rotationd::Identity();
+
+  _uwbEstError.pos = Vec3d(0, 0, 0);
+  _uwbEstError.vel = Vec3d(0, 0, 0);
+  _uwbEstError.att = Rotationd::Identity();
+  _uwbEstError.lpTimeConst = 1;  //s
 }
 
 void VehicleStateMachine_UWBDemo::CallbackEstimator(
@@ -39,7 +51,17 @@ void VehicleStateMachine_UWBDemo::CallbackEstimator(
 
 void VehicleStateMachine_UWBDemo::CallbackTelemetry(
     const hiperlab_rostools::telemetry& msg) {
-  _lastTelWarnings |= msg.warnings;
+  _lastTelWarnings = msg.warnings;
+
+  for (int i = 0; i < 3; i++) {
+    _uwbEst.pos[i] = msg.position[i];
+  }
+
+  Rotationd a = Rotationd::FromVectorPartOfQuaternion(
+      Vec3d(msg.attitude[0], msg.attitude[1], msg.attitude[2]));
+  for (int i = 0; i < 4; i++) {
+    _uwbEst.att[i] = a[i];
+  }
 }
 
 void VehicleStateMachine_UWBDemo::Initialize(int id, std::string name,
@@ -80,14 +102,43 @@ void VehicleStateMachine_UWBDemo::Initialize(int id, std::string name,
   _flightStage = StageWaitForStart;
   _lastFlightStage = StageComplete;
   _stageTimer.reset(new Timer(timer));
+  _timerRun.reset(new Timer(timer));
   _measMode = MeasMocap;
 
   cout << _name << "Created.\n";
 }
 
+void VehicleStateMachine_UWBDemo::PrintEstimationError() {
+  double const ACCEPTABLE_ERR_POS = 1.0;
+  double const ACCEPTABLE_ERR_ATT = 20 * M_PI / 180;
+
+  bool posOK = _uwbEstError.pos.GetNorm2() < ACCEPTABLE_ERR_POS;
+  bool attOK = _uwbEstError.att.GetAngle() < ACCEPTABLE_ERR_ATT;
+
+  printf("%s est err: ", _name.c_str());
+  SetTerminalColor((posOK and attOK) ? GREEN : RED);
+  printf("[%dmm, %ddeg] ", int(_uwbEstError.pos.GetNorm2() * 1e3 + 0.5),
+         int(_uwbEstError.att.GetAngle() * 180 / M_PI + 0.5));
+  SetTerminalColor(posOK ? GREEN : RED);
+  printf("e_pos = <%3.3f,%3.3f,%3.3f>m ", _uwbEstError.pos.x,
+         _uwbEstError.pos.y, _uwbEstError.pos.z);
+  SetTerminalColor(attOK ? GREEN : RED);
+  double y, p, r;
+  _uwbEstError.att.ToEulerYPR(y, p, r);
+  y *= 180 / M_PI;
+  p *= 180 / M_PI;
+  r *= 180 / M_PI;
+  printf("\te_att = YPR<%3.1f,%3.1f,%3.1f>deg", y, p, r);
+  ResetTerminalColor();
+  printf("\n");
+}
+
 void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
                                       bool btnGreen, bool btnYellow,
                                       bool btnBlue) {
+  double dt = _timerRun->GetSeconds_f();
+  _timerRun->Reset();
+
   //Publish estimator data:
   hiperlab_rostools::estimator_output estOutMsg;
   estOutMsg.header.stamp = ros::Time::now();
@@ -121,6 +172,22 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
 
   _pubEstimate->publish(estOutMsg);
 
+  //update the estimator's error:
+  //annoying volatile stuff:
+  Vec3d uwbEstPos = Vec3d(_uwbEst.pos.x, _uwbEst.pos.y, _uwbEst.pos.z);
+  Vec3d uwbEstVel = Vec3d(_uwbEst.vel.x, _uwbEst.vel.y, _uwbEst.vel.z);
+  Rotationd uwbEstAtt = Rotationd(_uwbEst.att[0], _uwbEst.att[1],
+                                  _uwbEst.att[2], _uwbEst.att[3]);
+  Vec3d errPos = estState.pos - uwbEstPos;
+  Vec3d errVel = estState.vel - uwbEstVel;
+  Rotationd errAtt = estState.att.Inverse() * uwbEstAtt;
+  //filter errors:
+  double c = exp(-dt / _uwbEstError.lpTimeConst);
+  _uwbEstError.pos = c * _uwbEstError.pos + (1 - c) * errPos;
+  _uwbEstError.vel = c * _uwbEstError.vel + (1 - c) * errVel;
+  _uwbEstError.att = Rotationd::FromRotationVector(
+      c * (_uwbEstError.att.Inverse() * errAtt).ToRotationVector()) * errAtt;
+
   hiperlab_rostools::radio_command cmdMsg;
   uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
 
@@ -131,10 +198,10 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
     _stageTimer->Reset();
   }
 
-  if (btnGreen and (_measMode == MeasMocap)) {
+  if (btnYellow and (_measMode == MeasMocap)) {
     cout << _name << "Switching to UWB mode.\n";
     _measMode = MeasUWB;
-  } else if (btnYellow and (_measMode == MeasUWB)) {
+  } else if (btnGreen and (_measMode == MeasUWB)) {
     cout << _name << "Switching to Mocap mode.\n";
     _measMode = MeasMocap;
   }
@@ -162,7 +229,7 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
         _flightStage = StageEmergency;
       }
 
-      if(HaveLowBattery()){
+      if (HaveLowBattery()) {
         printf("LOW BATTERY!\n");
         _flightStage = StageLanding;
       }
@@ -225,7 +292,7 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
         _flightStage = StageEmergency;
       }
 
-      if(HaveLowBattery()){
+      if (HaveLowBattery()) {
         printf("LOW BATTERY!\n");
         _flightStage = StageLanding;
       }
@@ -296,7 +363,7 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
         _flightStage = StageEmergency;
       }
 
-      if(HaveLowBattery()){
+      if (HaveLowBattery()) {
         printf("LOW BATTERY!\n");
         _flightStage = StageLanding;
       }

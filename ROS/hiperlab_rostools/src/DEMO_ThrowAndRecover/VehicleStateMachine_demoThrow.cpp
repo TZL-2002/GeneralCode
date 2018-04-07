@@ -39,7 +39,7 @@ void VehicleStateMachine_demoThrow::CallbackEstimator(
 
 void VehicleStateMachine_demoThrow::CallbackTelemetry(
     const hiperlab_rostools::telemetry& msg) {
-  _lastTelWarnings |= msg.warnings;
+  _lastTelWarnings = msg.warnings;
 }
 
 void VehicleStateMachine_demoThrow::Initialize(int id, std::string name,

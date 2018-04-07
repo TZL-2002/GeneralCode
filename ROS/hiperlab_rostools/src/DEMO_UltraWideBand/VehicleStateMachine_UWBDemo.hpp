@@ -79,6 +79,8 @@ class VehicleStateMachine_UWBDemo {
     _circleTrajectory.dt = dt;
   }
 
+  void PrintEstimationError();
+
  private:
   bool HaveLowBattery() {
     return _lastTelWarnings & TelemetryPacket::WARN_LOW_BATT;
@@ -96,10 +98,22 @@ class VehicleStateMachine_UWBDemo {
 //state info:
   FlightStage _flightStage, _lastFlightStage;
   std::shared_ptr<Timer> _stageTimer;  //keep track of time we've been in current stage
+  std::shared_ptr<Timer> _timerRun;
 
   Vec3d _initPosition;
   Vec3d _desiredPosition;
   double _desiredYawAngle;
+
+  struct {
+    Vec3<volatile double> pos, vel;
+    Rotation<volatile double> att;
+  } _uwbEst;
+
+  struct UWBEstError {
+    Vec3d pos, vel;
+    Rotationd att;
+    double lpTimeConst;  //[s]
+  } _uwbEstError;
 
   bool _vehicleIsReadyForProgramToExit;
   volatile uint8_t _lastTelWarnings;
