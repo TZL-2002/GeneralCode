@@ -18,6 +18,8 @@ VehicleStateMachine_UWBDemo::VehicleStateMachine_UWBDemo() {
   _desiredYawAngle = 0;
   _measMode = MeasMocap;
 
+  _lastTelWarnings = 0;
+
   _circleTrajectory.center = Vec3d(0, 0, 0);
   _circleTrajectory.angVel = 0;
   _circleTrajectory.center = Vec3d(0, 0, 0);
@@ -35,6 +37,11 @@ void VehicleStateMachine_UWBDemo::CallbackEstimator(
   }
 }
 
+void VehicleStateMachine_UWBDemo::CallbackTelemetry(
+    const hiperlab_rostools::telemetry& msg) {
+  _lastTelWarnings |= msg.warnings;
+}
+
 void VehicleStateMachine_UWBDemo::Initialize(int id, std::string name,
                                              ros::NodeHandle &n,
                                              BaseTimer* timer,
@@ -49,6 +56,11 @@ void VehicleStateMachine_UWBDemo::Initialize(int id, std::string name,
       new ros::Subscriber(
           n.subscribe("mocap_output" + std::to_string(_id), 1,
                       &VehicleStateMachine_UWBDemo::CallbackEstimator, this)));
+
+  _subTelemetry.reset(
+      new ros::Subscriber(
+          n.subscribe("telemetry" + std::to_string(_id), 1,
+                      &VehicleStateMachine_UWBDemo::CallbackTelemetry, this)));
 
   _pubEstimate.reset(
       new ros::Publisher(
@@ -150,6 +162,11 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
         _flightStage = StageEmergency;
       }
 
+      if(HaveLowBattery()){
+        printf("LOW BATTERY!\n");
+        _flightStage = StageLanding;
+      }
+
       {
         Vec3d cmdAngVel;
         double cmdThrust;
@@ -206,6 +223,11 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
 
       if (!_safetyNet->GetIsSafe()) {
         _flightStage = StageEmergency;
+      }
+
+      if(HaveLowBattery()){
+        printf("LOW BATTERY!\n");
+        _flightStage = StageLanding;
       }
 
       if (_measMode == MeasMocap) {
@@ -272,6 +294,11 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
 
       if (!_safetyNet->GetIsSafe()) {
         _flightStage = StageEmergency;
+      }
+
+      if(HaveLowBattery()){
+        printf("LOW BATTERY!\n");
+        _flightStage = StageLanding;
       }
 
       //scope for desvel

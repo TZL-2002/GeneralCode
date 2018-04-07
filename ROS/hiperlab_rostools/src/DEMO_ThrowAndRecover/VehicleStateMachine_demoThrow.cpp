@@ -25,6 +25,7 @@ VehicleStateMachine_demoThrow::VehicleStateMachine_demoThrow() {
   _stageStartCmdPos = Vec3d(0, 0, 0);
   _lastCmdPosition = Vec3d(0, 0, 0);
   _grabBeginningAtt = Rotationd::Identity();
+  _lastTelWarnings = 0;
 }
 
 void VehicleStateMachine_demoThrow::CallbackEstimator(
@@ -34,6 +35,11 @@ void VehicleStateMachine_demoThrow::CallbackEstimator(
         Vec3d(msg.posx, msg.posy, msg.posz),
         Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
   }
+}
+
+void VehicleStateMachine_demoThrow::CallbackTelemetry(
+    const hiperlab_rostools::telemetry& msg) {
+  _lastTelWarnings |= msg.warnings;
 }
 
 void VehicleStateMachine_demoThrow::Initialize(int id, std::string name,
@@ -50,6 +56,12 @@ void VehicleStateMachine_demoThrow::Initialize(int id, std::string name,
       new ros::Subscriber(
           n.subscribe("mocap_output" + std::to_string(_id), 1,
                       &VehicleStateMachine_demoThrow::CallbackEstimator,
+                      this)));
+
+  _subTelemetry.reset(
+      new ros::Subscriber(
+          n.subscribe("telemetry" + std::to_string(_id), 1,
+                      &VehicleStateMachine_demoThrow::CallbackTelemetry,
                       this)));
 
   _pubEstimate.reset(
@@ -135,6 +147,11 @@ void VehicleStateMachine_demoThrow::Run(bool shouldStart, bool shouldStop) {
         cout << "Hit red button to stop program & exit.\n";
       }
 
+      if(HaveLowBattery()){
+        printf("LOW BATTERY!\n");
+        _flightStage = StageComplete;
+      }
+
       {
 
         //this maneuver should cause us to end upside down
@@ -175,6 +192,11 @@ void VehicleStateMachine_demoThrow::Run(bool shouldStart, bool shouldStop) {
 
       if (!_safetyNet->GetIsSafe()) {
         _flightStage = StageEmergency;
+      }
+
+      if(HaveLowBattery()){
+        printf("LOW BATTERY!\n");
+        _flightStage = StageLanding;
       }
 
       {
@@ -228,6 +250,11 @@ void VehicleStateMachine_demoThrow::Run(bool shouldStart, bool shouldStop) {
 
       if (!_safetyNet->GetIsSafe()) {
         _flightStage = StageEmergency;
+      }
+
+      if(HaveLowBattery()){
+        printf("LOW BATTERY!\n");
+        _flightStage = StageLanding;
       }
 
       {
