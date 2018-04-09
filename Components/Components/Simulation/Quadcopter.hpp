@@ -17,7 +17,6 @@
 #include "Components/Logic/QuadcopterLogic.hpp"
 
 namespace Simulation {
-template <class logicType>
 class Quadcopter : public SimulationObject6DOF {
  public:
   enum {
@@ -35,6 +34,7 @@ class Quadcopter : public SimulationObject6DOF {
              double motorInertia, Vec3d linDragCoeffB,
              uint8_t id,
              Onboard::QuadcopterConstants::QuadcopterType quadcopterType,
+             std::shared_ptr<Onboard::QuadcopterLogic> logic,
              double onboardLogicPeriod);
 
   virtual ~Quadcopter() {
@@ -58,23 +58,23 @@ class Quadcopter : public SimulationObject6DOF {
 
   void GetEstimate(Vec3f &pos, Vec3f &vel, Rotationf &att,
                    Vec3f &angVel) const {
-    _logic.GetEstimate(pos, vel, att, angVel);
+    _logic->GetEstimate(pos, vel, att, angVel);
   }
 
   virtual void AddUWBRadioTarget(uint8_t id, Vec3f pos) {
-    _logic.AddRangingTargetId(id, pos);
+    _logic->AddRangingTargetId(id, pos);
   }
 
   virtual void SetCommandRadioMsg(
       RadioTypes::RadioMessageDecoded::RawMessage const raw) {
     RadioTypes::RadioMessageDecoded msg = RadioTypes::RadioMessageDecoded(
         raw.raw);
-    _logic.SetRadioMessage(msg);
+    _logic->SetRadioMessage(msg);
   }
 
   virtual void GetTelemetryDataPackets(TelemetryPacket::data_packet_t &dataPacket1,
                                TelemetryPacket::data_packet_t &dataPacket2) {
-    _logic.GetTelemetryDataPackets(dataPacket1, dataPacket2);
+    _logic->GetTelemetryDataPackets(dataPacket1, dataPacket2);
     return;
   }
 
@@ -91,7 +91,7 @@ class Quadcopter : public SimulationObject6DOF {
     _motorSpeedCommands.push_back(0);
   }
 
-  logicType _logic;
+  std::shared_ptr<Onboard::QuadcopterLogic> _logic;
   std::vector<float> _motorSpeedCommands;
 
  private:

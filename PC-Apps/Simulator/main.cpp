@@ -86,14 +86,16 @@ int main(void) {
                               vehConsts.linDragCoeffBy,
                               vehConsts.linDragCoeffBz);
 
-  std::shared_ptr<Simulation::Quadcopter<Onboard::QuadcopterLogic>> quad;
+  std::shared_ptr<Onboard::QuadcopterLogic> logic = std::make_shared<Onboard::QuadcopterLogic>(&simTimer, float(periodOnboardLogic));
+
+  std::shared_ptr<Simulation::Quadcopter> quad;
   quad.reset(
-      new Simulation::Quadcopter<Onboard::QuadcopterLogic>(&simTimer, mass, inertiaMatrix, armLength,
+      new Simulation::Quadcopter(&simTimer, mass, inertiaMatrix, armLength,
                                  centreOfMassError, motorMinSpeed,
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
                                  motorInertia, linDragCoeffB, vehicleId,
-                                 quadcopterType, periodOnboardLogic));
+                                 quadcopterType, logic, periodOnboardLogic));
 
   //Create other UWB objects:
   double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.
