@@ -125,6 +125,7 @@ int main(int argc, char **argv) {
   const double frequencySimulation = 500.0;  //run the simulation at this rate
   const double frequencyMocapOutput = 200;  //[s] Ideally, 1/mocapOuptputFreq is a constant multiple of 1/frequencySimulation.
   const double frequencyTelemetry = 100;  //[s] Ideally, 1/mocapOuptputFreq is a constant multiple of 1/frequencySimulation.
+  const double periodOnboardLogic = 1.0 / frequencySimulation; //[s] Run the onboard logic at this rate
 
   const double endTime = 10.0f;  //[s]
   HardwareTimer simTimer;
@@ -168,14 +169,19 @@ int main(int argc, char **argv) {
                                 vehConsts.linDragCoeffBy,
                                 vehConsts.linDragCoeffBz);
 
+
+
+    std::shared_ptr<Onboard::QuadcopterLogic> logic =
+       std::make_shared<Onboard::QuadcopterLogic>(&simTimer, float(periodOnboardLogic));
+
     v->vehicle.reset(
-        new Simulation::Quadcopter<Onboard::QuadcopterLogic>(&simTimer,
+        new Simulation::Quadcopter(&simTimer,
                                    mass, inertiaMatrix, armLength,
                                    centreOfMassError, motorMinSpeed,
                                    motorMaxSpeed, propThrustFromSpeedSqr,
                                    propTorqueFromSpeedSqr, motorTimeConst,
-                                   motorInertia, linDragCoeffB, v->id,
-                                   quadcopterType, 1.0 / frequencySimulation));
+                                   motorInertia, linDragCoeffB, v->id, quadcopterType,
+                                   logic, periodOnboardLogic));
 
     v->tmp = new int(5);
 
