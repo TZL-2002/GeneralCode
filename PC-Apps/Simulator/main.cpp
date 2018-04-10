@@ -86,8 +86,7 @@ int main(void) {
                               vehConsts.linDragCoeffBy,
                               vehConsts.linDragCoeffBz);
 
-  std::shared_ptr<Onboard::QuadcopterLogic> logic =
-      std::make_shared<Onboard::QuadcopterLogic>(&simTimer, float(periodOnboardLogic));
+  std::shared_ptr<Onboard::QuadcopterLogic> logic = std::make_shared<Onboard::QuadcopterLogic>(&simTimer, float(periodOnboardLogic));
 
   std::shared_ptr<Simulation::Quadcopter> quad;
   quad.reset(
