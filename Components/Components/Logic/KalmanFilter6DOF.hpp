@@ -52,8 +52,14 @@ class KalmanFilter6DOF {
     return _numMeasRejected;
   }
 
-  unsigned GetResetCount() const{
+  unsigned GetResetCount() const {
     return _numResets;
+  }
+
+  unsigned GetWasResetSinceLastCheck() {
+    bool change = _lastCheckNumResets != _numResets;
+    _lastCheckNumResets = _numResets;
+    return change;
   }
 
   void SetPosition(Vec3f in) {
@@ -118,7 +124,7 @@ class KalmanFilter6DOF {
   unsigned _numMeasRejected;
   unsigned _maxNumMeasRejectedSequentially, _numMeasRejectedSequentially;
   unsigned _numResets;
-
+  unsigned _lastCheckNumResets;
 };
 
 }  //namespace Onboard

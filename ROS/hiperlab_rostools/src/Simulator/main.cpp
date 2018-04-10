@@ -382,6 +382,7 @@ int main(int argc, char **argv) {
 
         }
         telMsgOut.panicReason = dataPacket2.panicReason;
+        telMsgOut.warnings = dataPacket2.warnings;
 
         telMsgOut.header.stamp = ros::Time::now();
 

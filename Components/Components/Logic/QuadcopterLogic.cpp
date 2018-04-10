@@ -6,13 +6,15 @@ using namespace Onboard;
 QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
                                  float onboardLogicPeriod)
     : _timer(timer),
-      _timerControlLoop(timer),
       _cycleCounter(0),
       _onboardPeriod(onboardLogicPeriod),
       _kf(timer),
-      _timeSinceLastGoodBattery(timer),
       _timeSinceLastUwb(timer),
       _timeSinceLastRadioMessage(timer),
+      _monitorBattery(timer),
+      _monitorCmdRate(timer, 0.02f),  //hardcode 50Hz
+      _monitorMainLoopFreq(timer, onboardLogicPeriod),
+      _monitorUWBEstimatorResets(timer),
       _gyrolowpassfilter(),
       _accellowpassfilter() {
 
@@ -52,7 +54,7 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
   _testMotorsOn = false;
   _testMotorsThrustFrac = 0;
 
-  _lowBatteryThreshold = 0;
+  _monitorBattery.criticalBatteryThreshold = 0;
 
   _shouldWriteParameters = false;
 
@@ -79,6 +81,8 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
 
   _telPacketCounter = 0;
 
+  _telWarnings = 0;
+
   ResetGyroCalibration();
 
 }
@@ -97,7 +101,9 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   QuadcopterConstants consts(_quadType);
 
   _mass = consts.mass;
-  _lowBatteryThreshold = consts.lowBatteryThreshold;
+  _monitorBattery.criticalBatteryThreshold = consts.lowBatteryThreshold;
+  _monitorBattery.warningBatteryThreshold = 1.05f
+      * _monitorBattery.criticalBatteryThreshold;  //within 5%, hardcoded for now.
 
   float quadArmLength = consts.armLength;
   float propellerThrustFromSpeedSqr = consts.propellerThrustFromSpeedSqr;
@@ -133,7 +139,6 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
                        maxThrustValue);
 
   _timer.Reset();
-  _timerControlLoop.Reset();
 
   if (consts.valid) {
     _state = FS_IDLE;
@@ -150,14 +155,17 @@ void QuadcopterLogic::Run() {
     return;
   }
   _cycleCounter++;
-  _timerControlLoop.Reset();
   //Quadcopter main loop
 
   //////////////////////////////////////////////////////////
   //use the battery measurement data, if relevant
   _battMeas.isNew = false;
-  if (_battMeas.voltage > _lowBatteryThreshold) {
-    _timeSinceLastGoodBattery.Reset();
+  if (_battMeas.voltage > _monitorBattery.criticalBatteryThreshold) {
+    _monitorBattery.timeSinceLastNonCriticalBattery.Reset();
+  }
+
+  if (_battMeas.voltage <= _monitorBattery.warningBatteryThreshold) {
+    _monitorBattery.timeSinceLastWarningBatteryLevel.Reset();
   }
 
   //////////////////////////////////////////////////////////
@@ -217,6 +225,7 @@ void QuadcopterLogic::Run() {
   //parse incoming communications
   if (_radioMessage.isNew) {
     _radioMessage.isNew = false;
+    _monitorCmdRate.ResetTimer();
 
     if (_radioMessage.msg.type == RadioTypes::emergencyKillAll) {
       //always obey this command
@@ -249,6 +258,49 @@ void QuadcopterLogic::Run() {
     }
   }
 
+  //For warnings & safety checks:
+  bool motorsAreRunning = false;
+  for (int i = 0; i < 4; i++) {
+    if (_desMotorSpeeds[i] > 0) {
+      motorsAreRunning = true;
+    }
+  }
+  //////////////////////////////////////////////////////////
+  //Update warnings:
+  _telWarnings = 0;
+  const float WARNING_WINDOW_TIME = 5.0f;
+  if (_monitorBattery.timeSinceLastWarningBatteryLevel.GetMicroSeconds()
+      < WARNING_WINDOW_TIME) {
+    //Battery low
+    _telWarnings |= TelemetryPacket::WARN_LOW_BATT;
+  }
+
+  //update cmd rate estimate:
+  _monitorCmdRate.Update();
+  //warn if we're 10% off:
+  if (abs(_monitorCmdRate.lpDt - _monitorCmdRate.expectedDt)
+      > 0.1f * _monitorCmdRate.expectedDt) {
+    _telWarnings |= TelemetryPacket::WARN_CMD_RATE;
+  }
+
+  //onboard timing:
+  _monitorMainLoopFreq.Update();
+  _monitorMainLoopFreq.ResetTimer();
+  //5% off:
+  if (_monitorMainLoopFreq.lpDt > 1.05f * _monitorMainLoopFreq.expectedDt) {
+    _telWarnings |= TelemetryPacket::WARN_ONBOARD_FREQ;
+  }
+
+  //onboard estimator resets:
+  if (_kf.GetWasResetSinceLastCheck()) {
+    _monitorUWBEstimatorResets.timeSinceLast.Reset();
+  }
+
+  if (_monitorUWBEstimatorResets.timeSinceLast.GetSeconds_f()
+      < WARNING_WINDOW_TIME) {
+    _telWarnings |= TelemetryPacket::WARN_UWB_RESET;
+  }
+
   //////////////////////////////////////////////////////////
   //Run the control
   //temp variables for easier access:
@@ -258,13 +310,6 @@ void QuadcopterLogic::Run() {
 
   //Safety checks:
   //TODO: check whether we're getting radio updates
-
-  bool motorsAreRunning = false;
-  for (int i = 0; i < 4; i++) {
-    if (_desMotorSpeeds[i] > 0) {
-      motorsAreRunning = true;
-    }
-  }
 
   int unsafeReason = 0;
   if (motorsAreRunning) {
@@ -296,7 +341,8 @@ void QuadcopterLogic::Run() {
     }
 
     unsigned const LOW_BATT_TIMEOUT = 200 * 1000;
-    if (_timeSinceLastGoodBattery.GetMicroSeconds() > LOW_BATT_TIMEOUT) {
+    if (_monitorBattery.timeSinceLastNonCriticalBattery.GetMicroSeconds()
+        > LOW_BATT_TIMEOUT) {
       //Battery too low
       unsafeReason = PANIC_LOW_BATTERY;
     }
@@ -634,6 +680,8 @@ void QuadcopterLogic::GetTelemetryDataPackets(
   }
 
   telemetryPacket.panicReason = _firstPanicReason;
+  //encode the warnings:
+  telemetryPacket.warnings = _telWarnings;
 
   EncodeTelemetryPacket(telemetryPacket, dataPacket2);
 
@@ -643,7 +691,8 @@ void QuadcopterLogic::GetTelemetryDataPackets(
 
 void QuadcopterLogic::PrintStatus() const  //for debugging purposes
 {
-  printf("Quad logic debugging status, over %d cycles\n", _cycleCounter);
+  printf("Quad logic debugging status, over %d cycles (avg dt = %3.5f)\n",
+         _cycleCounter, double(_monitorMainLoopFreq.lpDt));
   printf("Quad type = <%s>\n", QuadcopterConstants::GetNameString(_quadType));
   printf("Vehicle Id = <%d>\n", _myId);
   printf("\tState = ");
@@ -765,6 +814,14 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
 
   printf("\tpanic reason = %d: %s \n", _firstPanicReason,
          GetPanicReasonString(PanicReason(_firstPanicReason)));
+
+  printf("\twarnings:");
+  for (int i = 0; i < 8; i++) {
+    if ((_telWarnings >> i) & 0x01) {
+      printf("%d ", 1 << i);
+    }
+  }
+  printf("\n");
 
   printf("\n\n\n");
 }

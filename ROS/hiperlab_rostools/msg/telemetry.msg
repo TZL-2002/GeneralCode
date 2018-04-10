@@ -13,3 +13,4 @@ float64[4] motorForces
 float64[6] debugVals
 float64 batteryVoltage
 uint8 panicReason
+uint8 warnings
