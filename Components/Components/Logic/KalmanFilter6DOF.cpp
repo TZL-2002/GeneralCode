@@ -20,13 +20,14 @@ KalmanFilter6DOF::KalmanFilter6DOF(BaseTimer* const masterTimer)
 
   _measNoiseStdDevAccelerometer = 5;  //[m/s**2]
   _measNoiseStdDevRateGyro = 0.1f;  //[rad/s]
-  _measNoiseStdDevRangeMeasurements = 0.5f;  //[m]
+  _measNoiseStdDevRangeMeasurements = 0.1f;  //[m]
 
   _outlierDetectionStatisticalDist = 3.0f;
   _numMeasRejected = 0;
   _numMeasRejectedSequentially = 0;
   _maxNumMeasRejectedSequentially = 5;  // TODO: add a set function for this
   _numResets = 0;
+  _lastCheckNumResets = 0;
 }
 
 void KalmanFilter6DOF::Reset() {

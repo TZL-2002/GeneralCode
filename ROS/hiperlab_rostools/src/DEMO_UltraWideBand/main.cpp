@@ -4,6 +4,7 @@
 #include "ros/ros.h"
 
 #include "VehicleStateMachine_UWBDemo.hpp"
+#include "Common/Misc/TerminalColors.hpp"
 
 using namespace Offboard;
 using namespace std;
@@ -47,8 +48,11 @@ int main(int argc, char **argv) {
 
   int vehIDUWB, vehIDMocap;
   if (argc < 3) {
-    cout
-        << "ERROR: Did not specify vehicle IDs, must specify two.\nFirst is UWB, second is mocap only. Can set mocap to zero to disable.\n";
+    cout << "ERROR: Did not specify vehicle IDs, must specify two.\n";
+    cout << "First is UWB, second is mocap only.";
+    cout << "Can set mocap to zero to disable.\n";
+    cout << "Add `--no-js` to disable the joystick automatically start.\n";
+    cout << "Add `--uwb` to immediately start with UWB.\n";
     return -1;
   }
 
@@ -57,13 +61,34 @@ int main(int argc, char **argv) {
     printf("ERROR: invalid vehicle ID for UWB quad\n");
     return -1;
   }
+
   vehIDMocap = atol(argv[2]);
   if (vehIDMocap < 0 || vehIDMocap > 255) {
     printf("ERROR: invalid vehicle ID for mocap quad\n");
     return -1;
   }
+
   if (vehIDMocap == 0) {
     cout << "-> Disabled mocap quad.\n";
+  }
+
+  bool disableJs = false;
+  bool forceUseUWB = false;
+  if (argc > 3) {
+    for (int i = 3; i < argc; i++) {
+      if (!strcmp(argv[i], "--no-js")) {
+        cout << "Disabling joystick!\n";
+        disableJs = true;
+        continue;
+      }
+
+      if (!strcmp(argv[i], "--uwb")) {
+        cout << "Forcing use of UWB!\n";
+        forceUseUWB = true;
+        continue;
+      }
+      cout << "Unknown option at " << int(i) << "<" << argv[i] << ">\n";
+    }
   }
 
   ros::init(
@@ -128,27 +153,39 @@ int main(int argc, char **argv) {
   }
   cout << "Est initialized.\n";
 
-  cout << "Waiting for joystick start button...\n";
-  while (ros::ok()) {
-    loop_rate.sleep();
-    if (jsButtonStart) {
-      //force to release button:
-      while (jsButtonStart) {
-        loop_rate.sleep();
+  if (disableJs) {
+    jsButtonStart = true;
+  } else {
+    cout << "Waiting for joystick start button...\n";
+    while (ros::ok()) {
+      loop_rate.sleep();
+      if (jsButtonStart) {
+        //force to release button:
+        while (jsButtonStart) {
+          loop_rate.sleep();
+        }
+        break;
       }
-      break;
     }
+    cout << "Continuing.\n";
   }
-  cout << "Continuing.\n";
 
   cout << "\n----------------------------------------------";
   cout << "\nHit :";
-  cout << "\t[Yellow] to use UWB";
-  cout << "\t[Green] to use Mocap";
-  cout << "\t[Blue] to toggle flying circle";
-  cout << "\t[Red] to land (hold to panic)";
+  TerminalColors::SetTerminalColor(TerminalColors::YELLOW);
+  cout << "\t[Yellow] to use UWB\n";
+  TerminalColors::SetTerminalColor(TerminalColors::GREEN);
+  cout << "\t[Green] to use Mocap\n";
+  TerminalColors::SetTerminalColor(TerminalColors::BLUE);
+  cout << "\t[Blue] to toggle flying circle\n";
+  TerminalColors::SetTerminalColor(TerminalColors::RED);
+  cout << "\t[Red] to land (hold to panic)\n";
+  TerminalColors::ResetTerminalColor();
   cout << "\n----------------------------------------------";
   cout << "\n\n";
+
+  double periodPrintUWBPerf = 1.0;
+  Timer tPrint(&timer);
 
   while (ros::ok()) {
     if (!jsButtonStop) {
@@ -176,6 +213,11 @@ int main(int argc, char **argv) {
     }
     if (allReadyToExit) {
       break;
+    }
+
+    if (tPrint.GetSeconds_d() > periodPrintUWBPerf) {
+      vehUWB.PrintEstimationError();
+      tPrint.Reset();
     }
 
     loop_rate.sleep();

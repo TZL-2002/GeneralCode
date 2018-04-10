@@ -27,6 +27,7 @@ for i in range(3):
     #position
     axPos[i].plot(est['t'], est['pos'+'xyz'[i]], 'k', label='mocap')
     axPos[i].plot(tel['t'], tel['position'][:,i], 'b', label='uwb')
+    axPos[i].plot(radioCmd['t'][radioCmd['debugtype']==3], radioCmd['debugvals'][radioCmd['debugtype']==3,i],'r--', label='cmd')
     axPos[i].set_ylabel('Pos '+'xyz'[i])
 
     #velocity

@@ -16,6 +16,7 @@ ExampleVehicleStateMachine::ExampleVehicleStateMachine() {
   _initPosition = Vec3d(0, 0, 0);
   _desiredPosition = Vec3d(0, 0, 0);
   _desiredYawAngle = 0;
+  _lastTelWarnings = 0;
 }
 
 void ExampleVehicleStateMachine::CallbackEstimator(
@@ -25,6 +26,11 @@ void ExampleVehicleStateMachine::CallbackEstimator(
         Vec3d(msg.posx, msg.posy, msg.posz),
         Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
   }
+}
+
+void ExampleVehicleStateMachine::CallbackTelemetry(
+    const hiperlab_rostools::telemetry& msg) {
+  _lastTelWarnings = msg.warnings;
 }
 
 void ExampleVehicleStateMachine::Initialize(int id, std::string name,
@@ -41,6 +47,11 @@ void ExampleVehicleStateMachine::Initialize(int id, std::string name,
       new ros::Subscriber(
           n.subscribe("mocap_output" + std::to_string(_id), 1,
                       &ExampleVehicleStateMachine::CallbackEstimator, this)));
+
+  _subTelemetry.reset(
+      new ros::Subscriber(
+          n.subscribe("telemetry" + std::to_string(_id), 1,
+                      &ExampleVehicleStateMachine::CallbackTelemetry, this)));
 
   _pubEstimate.reset(
       new ros::Publisher(
@@ -159,6 +170,11 @@ void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
         cmdMsg.debugtype = RadioTypes::externalRatesCmd;
 
       }
+
+      if(HaveLowBattery()){
+        printf("LOW BATTERY!\n");
+        _flightStage = StageLanding;
+      }
       break;
 
     case StageFlight:
@@ -168,6 +184,11 @@ void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
 
       if (!_safetyNet->GetIsSafe()) {
         _flightStage = StageEmergency;
+      }
+
+      if(HaveLowBattery()){
+        printf("LOW BATTERY!\n");
+        _flightStage = StageLanding;
       }
 
       {

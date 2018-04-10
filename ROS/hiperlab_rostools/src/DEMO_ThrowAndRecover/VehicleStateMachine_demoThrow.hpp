@@ -3,6 +3,7 @@
 #include "ros/ros.h"
 
 #include "Common/DataTypes/RadioTypes.hpp"
+#include "Common/DataTypes/TelemetryPacket.hpp"
 #include "Common/Time/HardwareTimer.hpp"
 #include "Components/Offboard/MocapStateEstimator.hpp"
 #include "Components/Offboard/QuadcopterController.hpp"
@@ -12,6 +13,7 @@
 #include "hiperlab_rostools/estimator_output.h"
 #include "hiperlab_rostools/radio_command.h"
 #include "hiperlab_rostools/joystick_values.h"
+#include "hiperlab_rostools/telemetry.h"
 
 namespace Offboard {
 
@@ -57,6 +59,7 @@ class VehicleStateMachine_demoThrow {
   }
 
   void CallbackEstimator(const hiperlab_rostools::mocap_output& msg);
+  void CallbackTelemetry(const hiperlab_rostools::telemetry& msg);
 
   void Run(bool shouldStart, bool shouldStop);
 
@@ -77,6 +80,9 @@ class VehicleStateMachine_demoThrow {
   }
 
  private:
+  bool HaveLowBattery() const {
+    return _lastTelWarnings & TelemetryPacket::WARN_LOW_BATT;
+  }
   int _id;
   std::shared_ptr<MocapStateEstimator> _est;
   double _systemLatencyTime;  //[s] as used by estimator
@@ -84,7 +90,7 @@ class VehicleStateMachine_demoThrow {
   std::shared_ptr<SafetyNet> _safetyNet;
   std::string _name;
 
-  std::shared_ptr<ros::Subscriber> _subMocap;
+  std::shared_ptr<ros::Subscriber> _subMocap, _subTelemetry;
   std::shared_ptr<ros::Publisher> _pubEstimate, _pubCmd;
 
 //state info:
@@ -95,6 +101,8 @@ class VehicleStateMachine_demoThrow {
   Vec3d _lastCmdPosition, _stageStartCmdPos;
   Rotationd _grabBeginningAtt;
   double _desiredYawAngle;
+
+  volatile uint8_t _lastTelWarnings;
 
   bool _vehicleIsReadyForProgramToExit;
 };
