@@ -18,7 +18,7 @@
 
 namespace Simulation {
 template <class logicType>
-class Quadcopter : public SimulationObject6DOF {
+class Quadcopter_T : public SimulationObject6DOF {
  public:
   enum {
     MOTOR_FR = 0,  //front
@@ -27,7 +27,7 @@ class Quadcopter : public SimulationObject6DOF {
     MOTOR_RI = 3,  //right
   };
 
-  Quadcopter(BaseTimer* const masterTimer, double mass,
+  Quadcopter_T(BaseTimer* const masterTimer, double mass,
              Eigen::Matrix<double, 3, 3> inertiaMatrix, double armLength,
              Vec3d centreOfMassError, double motorMinSpeed,
              double motorMaxSpeed, double propThrustFromSpeedSqr,
@@ -37,7 +37,7 @@ class Quadcopter : public SimulationObject6DOF {
              Onboard::QuadcopterConstants::QuadcopterType quadcopterType,
              double onboardLogicPeriod);
 
-  virtual ~Quadcopter() {
+  virtual ~Quadcopter_T() {
   }
 
   virtual void Run();
@@ -120,5 +120,7 @@ class Quadcopter : public SimulationObject6DOF {
   Timer _timerOnboardLogic;
   double _onboardLogicPeriod;
 };
+
+typedef Quadcopter_T<Onboard::QuadcopterLogic> Quadcopter;
 
 }  //namespace Simulation

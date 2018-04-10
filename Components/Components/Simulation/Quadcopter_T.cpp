@@ -1,4 +1,4 @@
-#include "Components/Simulation/Quadcopter.hpp"
+#include "Components/Simulation/Quadcopter_T.hpp"
 
 using namespace Simulation;
 
@@ -6,7 +6,7 @@ double const ACCELEROMETER_NOISE_STD_DEV = 0.2;
 double const RATE_GYRO_NOISE_STD_DEV = 0.1;
 
 template <class logicType>
-Quadcopter<logicType>::Quadcopter(
+Quadcopter_T<logicType>::Quadcopter_T(
     BaseTimer* const masterTimer, double mass,
     Eigen::Matrix<double, 3, 3> inertiaMatrix, double armLength,
     Vec3d centreOfMassError, double motorMinSpeed, double motorMaxSpeed,
@@ -82,7 +82,7 @@ Quadcopter<logicType>::Quadcopter(
 }
 
 template <class logicType>
-void Quadcopter<logicType>::Run() {
+void Quadcopter_T<logicType>::Run() {
   const double dt = _integrationTimer.GetSeconds<double>();
   if (dt < 1e-6) {
     return;
@@ -195,4 +195,4 @@ void Quadcopter<logicType>::Run() {
   return;
 }
 
-template class Quadcopter<Onboard::QuadcopterLogic>;
+template class Quadcopter_T<Onboard::QuadcopterLogic>;

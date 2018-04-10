@@ -6,7 +6,7 @@
 #include <Eigen/Dense>
 
 #include "Common/Time/ManualTimer.hpp"
-#include "Components/Simulation/Quadcopter.hpp"
+#include "Components/Simulation/Quadcopter_T.hpp"
 #include "Components/Simulation/UWBNetwork.hpp"
 #include "Components/Simulation/CommunicationsDelay.hpp"
 
@@ -86,9 +86,9 @@ int main(void) {
                               vehConsts.linDragCoeffBy,
                               vehConsts.linDragCoeffBz);
 
-  std::shared_ptr<Simulation::Quadcopter<Onboard::QuadcopterLogic>> quad;
+  std::shared_ptr<Simulation::Quadcopter> quad;
   quad.reset(
-      new Simulation::Quadcopter<Onboard::QuadcopterLogic>(&simTimer, mass, inertiaMatrix, armLength,
+      new Simulation::Quadcopter(&simTimer, mass, inertiaMatrix, armLength,
                                  centreOfMassError, motorMinSpeed,
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,

@@ -10,7 +10,7 @@
 
 #include "Common/Time/ManualTimer.hpp"
 #include "Common/Time/HardwareTimer.hpp"
-#include "Components/Simulation/Quadcopter.hpp"
+#include "Components/Simulation/Quadcopter_T.hpp"
 #include "Components/Simulation/UWBNetwork.hpp"
 #include "Components/Simulation/CommunicationsDelay.hpp"
 
@@ -169,7 +169,7 @@ int main(int argc, char **argv) {
                                 vehConsts.linDragCoeffBz);
 
     v->vehicle.reset(
-        new Simulation::Quadcopter<Onboard::QuadcopterLogic>(&simTimer,
+        new Simulation::Quadcopter(&simTimer,
                                    mass, inertiaMatrix, armLength,
                                    centreOfMassError, motorMinSpeed,
                                    motorMaxSpeed, propThrustFromSpeedSqr,
