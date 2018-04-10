@@ -5,16 +5,17 @@ using namespace Simulation;
 double const ACCELEROMETER_NOISE_STD_DEV = 0.2;
 double const RATE_GYRO_NOISE_STD_DEV = 0.1;
 
-Quadcopter::Quadcopter(
+template <class logicType>
+Quadcopter<logicType>::Quadcopter(
     BaseTimer* const masterTimer, double mass,
     Eigen::Matrix<double, 3, 3> inertiaMatrix, double armLength,
     Vec3d centreOfMassError, double motorMinSpeed, double motorMaxSpeed,
     double propThrustFromSpeedSqr, double propTorqueFromSpeedSqr,
     double motorTimeConst, double motorInertia, Vec3d linDragCoeffB, uint8_t id,
     Onboard::QuadcopterConstants::QuadcopterType quadcopterType,
-    std::shared_ptr<Onboard::QuadcopterLogic> logic,
     double onboardLogicPeriod)
     : SimulationObject6DOF(masterTimer),
+      _logic(masterTimer, float(onboardLogicPeriod)),
       _inertiaMatrix(inertiaMatrix),
       _inertiaMatrixInv(inertiaMatrix.inverse()),
       _mass(mass),
@@ -77,11 +78,11 @@ Quadcopter::Quadcopter(
   _battVoltage = consts.lowBatteryThreshold + 0.5;
   _battCurrent = -1.0;
 
-  _logic = logic;
-  _logic->Initialise(quadcopterType, id);
+  _logic.Initialise(quadcopterType, id);
 }
 
-void Quadcopter::Run() {
+template <class logicType>
+void Quadcopter<logicType>::Run() {
   const double dt = _integrationTimer.GetSeconds<double>();
   if (dt < 1e-6) {
     return;
@@ -157,14 +158,14 @@ void Quadcopter::Run() {
     _timerOnboardLogic.AdjustTimeBySeconds(-_onboardLogicPeriod);
 
     //TODO: worry about timing for these sensors (should they really be updating every loop?)
-    _logic->SetBatteryMeasurement(_battVoltage, _battCurrent);
+    _logic.SetBatteryMeasurement(_battVoltage, _battCurrent);
 
     Vec3f rateGyroMeas(_angVel);  // TODO + noise, scaling error, biases
     rateGyroMeas += Vec3f(float(_normalDistribution(_generator)),
                           float(_normalDistribution(_generator)),
                           float(_normalDistribution(_generator)))
         * float(_stdDevRateGyroNoise);
-    _logic->SetIMUMeasurementRateGyro(rateGyroMeas.x, rateGyroMeas.y,
+    _logic.SetIMUMeasurementRateGyro(rateGyroMeas.x, rateGyroMeas.y,
                                      rateGyroMeas.z);
 
     Vec3f accMeas = Vec3f(_att.Inverse() * (acc + Vec3d(0, 0, 9.81)));  // TODO + noise, scaling error, biases
@@ -172,24 +173,26 @@ void Quadcopter::Run() {
                      float(_normalDistribution(_generator)),
                      float(_normalDistribution(_generator)))
         * float(_stdDevAccNoise);
-    _logic->SetIMUMeasurementAccelerometer(accMeas.x, accMeas.y, accMeas.z);
+    _logic.SetIMUMeasurementAccelerometer(accMeas.x, accMeas.y, accMeas.z);
 
-    _logic->Run();
+    _logic.Run();
     //output the motor forces:
     for (unsigned int i = 0; i < 4; i++) {
-      _motorSpeedCommands[i] = _logic->GetMotorSpeedCmd(i);
+      _motorSpeedCommands[i] = _logic.GetMotorSpeedCmd(i);
     }
 
     if (_radio) {
       //Talk to the UWB radio:
       _radio->SetPosition(_pos);
-      _radio->SetNextRangingTarget(_logic->GetNextUWBRangingTarget());
+      _radio->SetNextRangingTarget(_logic.GetNextUWBRangingTarget());
       if (_radio->GetHaveNewMeasurement()) {
         UWBRadio::RangingMeasurement meas = _radio->GetMeasurement();
-        _logic->SetUWBMeasurement(meas.range, meas.responderId, meas.failure);
+        _logic.SetUWBMeasurement(meas.range, meas.responderId, meas.failure);
       }
     }
   }
 
   return;
 }
+
+template class Quadcopter<Onboard::QuadcopterLogic>;
