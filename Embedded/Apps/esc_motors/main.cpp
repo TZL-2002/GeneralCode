@@ -120,11 +120,12 @@ int testESCMotors(float desiredSpeed[4]) {
   const float RUN_TIME = 10.0f;
 
   // Wait a couple seconds to arm ESCs
-  while(t.GetSeconds<float>() < 2){
+  while(t.GetSeconds<float>() < 2.5f){
     // Send idle commands for 2 seconds
     for (int i = 0; i < 4; i++) {
       ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(0));
     }
+    usleep(updatePeriod_us);
   }
   t.AdjustTimeBySeconds(-2);
 
