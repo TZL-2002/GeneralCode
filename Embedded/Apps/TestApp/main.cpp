@@ -3,9 +3,7 @@
 #include <Common/Time/HardwareTimer.hpp>
 #include <math.h>
 #include <stdio.h>
-#include "Common/Math/OnboardMatrix.hpp"
-
-using namespace Onboard;
+#include "Common/Math/Matrix.hpp"
 
 void TestTiming(void);
 template<typename Real>
@@ -56,11 +54,11 @@ void TestRotations(void) {
   return;
 }
 
-template<int M, int N>
-void PrintMatrix(Matrix<M, N> m);
+template<typename Real, int M, int N>
+void PrintMatrix(Matrix<Real, M, N> m);
 
-template<int M, int N>
-void PrintMatrix(Matrix<M, N> m) {
+template<typename Real, int M, int N>
+void PrintMatrix(Matrix<Real, M, N> m) {
   printf("=====================\n");
   for (int i = 0; i < M; i++) {
     for (int j = 0; j < N; j++) {
@@ -72,8 +70,8 @@ void PrintMatrix(Matrix<M, N> m) {
 
 void TestMatrix(void);
 void TestMatrix(void) {
-  Matrix<4, 3> m43;
-  Matrix<3, 2> m32;
+  Matrix<float, 4, 3> m43;
+  Matrix<float, 3, 2> m32;
 
   for (int i = 0; i < 4; i++) {
     for (int j = 0; j < 3; j++) {
@@ -93,16 +91,16 @@ void TestMatrix(void) {
     }
   }
 
-  Matrix<4, 2> out = m43 * m32;
+  Matrix<float, 4, 2> out = m43 * m32;
 
   printf("Product of \n");
-  PrintMatrix<4, 3>(m43);
+  PrintMatrix<float, 4, 3>(m43);
   printf("and\n");
-  PrintMatrix<3, 2>(m32);
+  PrintMatrix<float, 3, 2>(m32);
   printf("Equals\n");
-  PrintMatrix<4, 2>(out);
+  PrintMatrix<float, 4, 2>(out);
 
-  SquareMatrix<3> m33;
+  SquareMatrix<float, 3> m33;
   m33(0, 0) = 1;
   m33(0, 1) = 1;
   m33(0, 2) = 1;
@@ -112,12 +110,12 @@ void TestMatrix(void) {
   m33(2, 0) = 0;
   m33(2, 1) = 6;
   m33(2, 2) = 8;
-  SquareMatrix<3> m33Inv = m33.I();
+  SquareMatrix<float, 3> m33Inv = m33.I();
 
   printf("m33 = \n");
-  PrintMatrix<3, 3>(m33);
+  PrintMatrix<float, 3, 3>(m33);
   printf("inv(m33) = \n");
-  PrintMatrix<3, 3>(m33Inv);
+  PrintMatrix<float, 3, 3>(m33Inv);
 }
 
 extern "C" __EXPORT int TestApp_main(int argc, char *argv[]);

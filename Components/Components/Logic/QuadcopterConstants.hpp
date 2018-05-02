@@ -5,7 +5,7 @@
  * Effectively, centralized hard-coding.
  */
 
-#include "Common/Math/OnboardMatrix.hpp"
+#include "Common/Math/Matrix.hpp"
 
 namespace Onboard {
 
@@ -214,7 +214,7 @@ class QuadcopterConstants {
 
   bool valid;
 
-  Matrix<3, 3> inertiaMatrix = Onboard::ZeroMatrix<3,3>();
+  Matrix<float, 3, 3> inertiaMatrix = ZeroMatrix<float, 3,3>();
 
 };
 

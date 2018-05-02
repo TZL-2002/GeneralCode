@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Common/Math/Vec3.hpp"
-#include "Common/Math/OnboardMatrix.hpp"
+#include "Common/Math/Matrix.hpp"
 
 namespace Onboard {
 
@@ -15,7 +15,7 @@ class QuadcopterAngularVelocityController {
   }
 
   void SetParameters(float timeConst_xy, float timeConst_z,
-                     Matrix<3, 3> inertiaMatrix) {
+                     Matrix<float, 3, 3> inertiaMatrix) {
     _timeConst_xy = timeConst_xy;
     _timeConst_z = timeConst_z;
     _inertiaMatrix = inertiaMatrix;
@@ -40,7 +40,7 @@ class QuadcopterAngularVelocityController {
   float _timeConst_xy;  //time constant for roll & pitch rate [s]
   float _timeConst_z;	 //time constant for yaw rate [s]
 
-  Matrix<3, 3> _inertiaMatrix;
+  Matrix<float, 3, 3> _inertiaMatrix;
 
 };
 
