@@ -160,7 +160,7 @@ void KalmanFilter6DOF::Predict(Vec3f const measGyro, Vec3f const measAcc) {
 
   float rotMat[9];
   att.Inverse().GetRotationMatrix(rotMat);
-  SquareMatrix<NUM_STATES> f = ZeroMatrix<NUM_STATES, NUM_STATES>();
+  SquareMatrix<float, NUM_STATES> f = ZeroMatrix<float, NUM_STATES, NUM_STATES>();
 
   //del(d(pos))/del(pos) = I
   f(I_POS + 0, I_POS + 0) = 1;
@@ -256,7 +256,7 @@ void KalmanFilter6DOF::UpdateWithRangeMeasurement(Vec3f const targetPosition,
   float const expectedRange = (_pos - targetPosition).GetNorm2();
   Vec3f const targetDirection = (_pos - targetPosition) / expectedRange;
   //Measurement matrix:
-  Matrix<1, NUM_STATES> H;
+  Matrix<float, 1, NUM_STATES> H;
   for (int i = 0; i < 3; i++) {
     H(0, I_POS + i) = targetDirection[i];
     H(0, I_VEL + i) = 0;
@@ -266,7 +266,7 @@ void KalmanFilter6DOF::UpdateWithRangeMeasurement(Vec3f const targetPosition,
   //filter gain:
   float const innovationCov = (H * (_cov * H.transpose()))(0, 0)
       + _measNoiseStdDevRangeMeasurements * _measNoiseStdDevRangeMeasurements;  //scalar measurement, so easy
-  Matrix<NUM_STATES, 1> L = _cov * H.transpose() * (1 / innovationCov);
+  Matrix<float, NUM_STATES, 1> L = _cov * H.transpose() * (1 / innovationCov);
 
   //can now do a Mahalanobis outlier detection:
   float const measDistSqr = (range - expectedRange) * (range - expectedRange)
@@ -285,7 +285,7 @@ void KalmanFilter6DOF::UpdateWithRangeMeasurement(Vec3f const targetPosition,
   _numMeasRejectedSequentially = 0;
 
   //state update:
-  Matrix<NUM_STATES, 1> dx = L * (range - expectedRange);
+  Matrix<float, NUM_STATES, 1> dx = L * (range - expectedRange);
   _pos = _pos + Vec3f(dx(I_POS + 0, 0), dx(I_POS + 1, 0), dx(I_POS + 2, 0));
   _vel = _vel + Vec3f(dx(I_VEL + 0, 0), dx(I_VEL + 1, 0), dx(I_VEL + 2, 0));
   _lastMeasUpdateAttCorrection = Vec3f(dx(I_ATT + 0, 0), dx(I_ATT + 1, 0),
@@ -293,7 +293,7 @@ void KalmanFilter6DOF::UpdateWithRangeMeasurement(Vec3f const targetPosition,
   _att = _att * Rotationf::FromRotationVector(_lastMeasUpdateAttCorrection);
 
   //covariance update:
-  _cov = (IdentityMatrix<NUM_STATES>() - L * H) * _cov;
+  _cov = (IdentityMatrix<float, NUM_STATES>() - L * H) * _cov;
 
   MakeCovarianceSymmetric();
 
