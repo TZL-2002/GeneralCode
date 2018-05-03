@@ -17,7 +17,7 @@ class QuadcopterConstants {
     QC_TYPE_CF_STANDARD = 1,
     QC_TYPE_CF_BIGMOTORSPROPS = 2,
     QC_TYPE_CF_LARGEQUAD = 3,
-    QC_TYPE_CF_FEEDTHROUGH,
+    QC_TYPE_CF_FEEDTHROUGH = 255,
     QC_TYPE_COUNT,  //number of different types
   };
 
