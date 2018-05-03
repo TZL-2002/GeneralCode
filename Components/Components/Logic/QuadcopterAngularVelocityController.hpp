@@ -10,7 +10,8 @@ class QuadcopterAngularVelocityController {
  public:
   QuadcopterAngularVelocityController()
       : _timeConst_xy(0),
-        _timeConst_z(0) {
+        _timeConst_z(0),
+        _inertiaMatrix(ZeroMatrix<float, 3, 3>()) {
     //Note: initializing time constants to 0 forces the user to call SetParameters before calling GetDesiredTorques
   }
 
