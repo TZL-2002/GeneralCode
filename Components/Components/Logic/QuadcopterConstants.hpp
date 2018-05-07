@@ -16,8 +16,8 @@ class QuadcopterConstants {
     QC_TYPE_INVALID = 0,
     QC_TYPE_CF_STANDARD = 1,
     QC_TYPE_CF_BIGMOTORSPROPS = 2,
-    QC_TYPE_CF_LARGEQUAD = 3,
-    QC_TYPE_CF_FEEDTHROUGH = 255,
+    QC_TYPE_CF_FEEDTHROUGH = 3,
+    QC_TYPE_CF_LARGEQUAD = 4,
     QC_TYPE_COUNT,  //number of different types
   };
 
@@ -78,6 +78,25 @@ class QuadcopterConstants {
 
         valid = true;
         break;
+      case QC_TYPE_CF_FEEDTHROUGH:
+        // Use arbitrary constants since the vehicle will not be allowed to fly using this type
+        valid = false;
+        mass = 1;
+        inertia_xx = 1;
+        inertia_zz = 1;
+        armLength = 1;
+        propellerThrustFromSpeedSqr = 0;
+        propellerTorqueFromThrust = 0;
+        maxThrustValue = 0;
+        prop0SpinDir = 0;
+
+        lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo (?)
+
+        linDragCoeffBx = 0.0f; // [N/(m/s)]
+        linDragCoeffBy = 0.0f; // [N/(m/s)]
+        linDragCoeffBz = 0.0f; // [N/(m/s)]
+
+        break;
       case QC_TYPE_CF_LARGEQUAD:
         mass = 0.695; // [kg]
         inertia_xx = 0.004406f; // Measured from CAD, [kg*m^2]
@@ -109,25 +128,6 @@ class QuadcopterConstants {
         linDragCoeffBz = 0.1286181f; // [N/(m/s)]
 
         valid = true;
-        break;
-      case QC_TYPE_CF_FEEDTHROUGH:
-        // Use arbitrary constants since the vehicle will not be allowed to fly using this type
-        valid = false;
-        mass = 1;
-        inertia_xx = 1;
-        inertia_zz = 1;
-        armLength = 1;
-        propellerThrustFromSpeedSqr = 0;
-        propellerTorqueFromThrust = 0;
-        maxThrustValue = 0;
-        prop0SpinDir = 0;
-
-        lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo (?)
-
-        linDragCoeffBx = 0.0f; // [N/(m/s)]
-        linDragCoeffBy = 0.0f; // [N/(m/s)]
-        linDragCoeffBz = 0.0f; // [N/(m/s)]
-
         break;
       default:
         valid = false;
