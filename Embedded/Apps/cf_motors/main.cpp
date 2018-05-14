@@ -110,9 +110,6 @@ static void usage() {
       "\tTest operation (replace <Ni> with desired speed for the four motors [rad/s]: cf_motors test N1 N2 N3 N4\n");
   printf(
       "\t\tif you provide only one, all motors spin at same speed: cf_motors test N\n");
-  printf("\n");
-  printf(
-      "Set the motor/quad type by calling `quad setQuadType X`, with X an integer:\n");
   return;
 }
 
@@ -419,7 +416,6 @@ int cf_motors_main(int argc, char *argv[]) {
     } else {
       printf("\tmotors not started\n");
     }
-    printf("\tCurrent motor type = %d\n", currentQuadType);
     printf("\tVoltage = %.3fV\n", double(batt_v));
     return 0;
   }

@@ -10,7 +10,7 @@
 
 #include "Common/Time/ManualTimer.hpp"
 #include "Common/Time/HardwareTimer.hpp"
-#include "Components/Simulation/Quadcopter.hpp"
+#include "Components/Simulation/Quadcopter_T.hpp"
 #include "Components/Simulation/UWBNetwork.hpp"
 #include "Components/Simulation/CommunicationsDelay.hpp"
 
@@ -129,49 +129,48 @@ int main(int argc, char **argv) {
   const double endTime = 10.0f;  //[s]
   HardwareTimer simTimer;
 
-//Create the quadcopter:
-  Onboard::QuadcopterConstants::QuadcopterType quadcopterType =
-      Onboard::QuadcopterConstants::QC_TYPE_CF_STANDARD;
+//The communication transport delay:
+  double const timeDelayOffboardControlLoop = 20e-3;  //[s] TODO: we should measure this!
 
-  Onboard::QuadcopterConstants vehConsts(quadcopterType);
-//Create the quadcopter:
-  double const mass = vehConsts.mass;  //[kg]
-  double const inertia_xx = vehConsts.inertia_xx;  //[kg.m**2]
-  double const inertia_yy = inertia_xx;  //[kg.m**2]
-  double const inertia_zz = vehConsts.inertia_zz;  //[kg.m**2]
-  double armLength = vehConsts.armLength;  //[m]
-  double propThrustFromSpeedSqr = vehConsts.propellerThrustFromSpeedSqr;  //[N/(rad/s)**2]
-  double propTorqueFromSpeedSqr = vehConsts.propellerTorqueFromThrust
-      * vehConsts.propellerThrustFromSpeedSqr;
-
-  double motorTimeConst = 0.004;  //totally made up. [s]
-  double motorInertia = 0;  //Motor & Propeller. Set to zero for now. [kg.m**2]
-  double motorMinSpeed = 0;  //[rad/s]
-  double motorMaxSpeed = 2700;  //[rad/s]
-
-  Vec3d centreOfMassError = Vec3d(0, 0, 0);
-
-//noise in the UWB system:
+  //noise in the UWB system:
   double uwbNoiseStdDev = 50e-3;  //[m]
   double uwbOutlierProb = 0.01;
   double uwbOutlierStdDev = 10;  //[m]
 
-  Eigen::Matrix<double, 3, 3> inertiaMatrix;
-  inertiaMatrix << inertia_xx, 0, 0, 0, inertia_yy, 0, 0, 0, inertia_zz;
-
-//drag coefficients
-  Vec3d linDragCoeffB = Vec3d(vehConsts.linDragCoeffBx,
-                              vehConsts.linDragCoeffBy,
-                              vehConsts.linDragCoeffBz);
-
-//The communication transport delay:
-  double const timeDelayOffboardControlLoop = 20e-3;  //[s] TODO: we should measure this!
-
   for (auto v : vehicles) {
     //create the vehicles
+    Onboard::QuadcopterConstants::QuadcopterType quadcopterType =
+        Onboard::QuadcopterConstants::GetVehicleTypeFromID(v->id);
+
+    Onboard::QuadcopterConstants vehConsts(quadcopterType);
+    //Create the quadcopter:
+    double const mass = vehConsts.mass;  //[kg]
+    double const inertia_xx = vehConsts.inertia_xx;  //[kg.m**2]
+    double const inertia_yy = inertia_xx;  //[kg.m**2]
+    double const inertia_zz = vehConsts.inertia_zz;  //[kg.m**2]
+    double armLength = vehConsts.armLength;  //[m]
+    double propThrustFromSpeedSqr = vehConsts.propellerThrustFromSpeedSqr;  //[N/(rad/s)**2]
+    double propTorqueFromSpeedSqr = vehConsts.propellerTorqueFromThrust
+        * vehConsts.propellerThrustFromSpeedSqr;
+
+    double motorTimeConst = 0.004;  //totally made up. [s]
+    double motorInertia = 0;  //Motor & Propeller. Set to zero for now. [kg.m**2]
+    double motorMinSpeed = 0;  //[rad/s]
+    double motorMaxSpeed = 2700;  //[rad/s]
+
+    Vec3d centreOfMassError = Vec3d(0, 0, 0);
+
+    Eigen::Matrix<double, 3, 3> inertiaMatrix;
+    inertiaMatrix << inertia_xx, 0, 0, 0, inertia_yy, 0, 0, 0, inertia_zz;
+
+    //drag coefficients
+    Vec3d linDragCoeffB = Vec3d(vehConsts.linDragCoeffBx,
+                                vehConsts.linDragCoeffBy,
+                                vehConsts.linDragCoeffBz);
 
     v->vehicle.reset(
-        new Simulation::Quadcopter(&simTimer, mass, inertiaMatrix, armLength,
+        new Simulation::Quadcopter(&simTimer,
+                                   mass, inertiaMatrix, armLength,
                                    centreOfMassError, motorMinSpeed,
                                    motorMaxSpeed, propThrustFromSpeedSqr,
                                    propTorqueFromSpeedSqr, motorTimeConst,

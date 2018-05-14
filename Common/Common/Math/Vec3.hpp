@@ -7,6 +7,7 @@
 #include <math.h>
 #include <limits>
 #include <cerrno>
+#include "Matrix.hpp"
 
 template<typename Real>
 class Vec3;
@@ -192,3 +193,16 @@ template<typename Real>
 Vec3<Real> operator*(const int lhs, const Vec3<Real> rhs) {
   return Vec3<Real>(lhs * rhs.x, lhs * rhs.y, lhs * rhs.z);
 }
+
+//Multiply with Matrix
+template<typename Real>
+Vec3<Real> operator*(const Matrix<Real, 3,3> lhs, const Vec3<Real> rhs) {
+  Vec3<Real> outVec(0,0,0);
+  for (int i = 0; i < 3; i++) {
+    for (int j = 0; j < 3; j++) {
+      outVec[i] += lhs(i, j) * rhs[j];
+    }
+  }
+  return outVec;
+}
+

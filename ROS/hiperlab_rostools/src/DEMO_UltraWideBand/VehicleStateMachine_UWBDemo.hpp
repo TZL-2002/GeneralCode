@@ -9,6 +9,7 @@
 #include "Components/Offboard/MocapStateEstimator.hpp"
 #include "Components/Offboard/QuadcopterController.hpp"
 #include "Components/Offboard/SafetyNet.hpp"
+#include "Components/Logic/QuadcopterConstants.hpp"
 
 #include "hiperlab_rostools/mocap_output.h"
 #include "hiperlab_rostools/estimator_output.h"

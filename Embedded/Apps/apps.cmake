@@ -6,6 +6,7 @@ set(config_module_list
     Apps/QuadcopterLogic
     Apps/TestApp
     Apps/cf_motors
+    Apps/esc_motors
     Apps/CalibrateIMU
     Apps/raw_radio
     Apps/send_floats

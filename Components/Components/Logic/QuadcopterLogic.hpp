@@ -201,6 +201,13 @@ class QuadcopterLogic {
     return _firstPanicReason;
   }
 
+ protected:
+
+  // Override these functions in the child logic class to implement different controllers
+  virtual void RunControllerExternalAcceleration();
+  virtual void RunControllerExternalRatesControl();
+  virtual void RunControllerFullyAutonomous();
+
  private:
 
   int GetRangingTargetPosition(const uint8_t id, Vec3f &posOut);
@@ -216,10 +223,6 @@ class QuadcopterLogic {
         return true;
     }
   }
-
-  void RunControllerFullyAutonomous();
-  void RunControllerExternalAcceleration();
-  void RunControllerExternalRatesControl();
 
   FlightState _state;
 

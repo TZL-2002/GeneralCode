@@ -13,6 +13,7 @@
 #include "Components/Offboard/MocapStateEstimator.hpp"
 #include "Components/Offboard/QuadcopterController.hpp"
 #include "Components/Offboard/SafetyNet.hpp"
+#include "Components/Logic/QuadcopterConstants.hpp"
 
 using namespace Offboard;
 using namespace std;
@@ -102,6 +103,12 @@ int main(int argc, char **argv) {
   est.reset(new MocapStateEstimator(&timer, vehicleId, systemLatencyTime));
   QuadcopterController ctrl;
   SafetyNet safetyNet;
+
+  Onboard::QuadcopterConstants::QuadcopterType quadcopterType =
+        Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehicleId);
+  Onboard::QuadcopterConstants vehConsts(quadcopterType);
+  ctrl.SetParameters(vehConsts.posControl_natFreq, vehConsts.posControl_damping,
+                     vehConsts.attControl_timeConst_xy, vehConsts.attControl_timeConst_z);
 
   Vec3d desiredPosition(0, 0, CALIB_HEIGHT);
   double desiredYawAngle = 0 * M_PI / 180.0;

@@ -5,6 +5,8 @@
  * Effectively, centralized hard-coding.
  */
 
+#include "Common/Math/Matrix.hpp"
+
 namespace Onboard {
 
 class QuadcopterConstants {
@@ -15,6 +17,7 @@ class QuadcopterConstants {
     QC_TYPE_CF_STANDARD = 1,
     QC_TYPE_CF_BIGMOTORSPROPS = 2,
     QC_TYPE_CF_FEEDTHROUGH = 3,
+    QC_TYPE_CF_LARGEQUAD = 4,
     QC_TYPE_COUNT,  //number of different types
   };
 
@@ -54,7 +57,7 @@ class QuadcopterConstants {
         linDragCoeffBz = 0.0f; // [N/(m/s)] todo
 
         valid = true;
-        return;
+        break;
       case QC_TYPE_CF_BIGMOTORSPROPS:
         mass = 39e-3;
         inertia_xx = 30e-6f;
@@ -74,7 +77,7 @@ class QuadcopterConstants {
         linDragCoeffBz = 0.0f; // [N/(m/s)] todo
 
         valid = true;
-        return;
+        break;
       case QC_TYPE_CF_FEEDTHROUGH:
         // Use arbitrary constants since the vehicle will not be allowed to fly using this type
         valid = false;
@@ -93,7 +96,39 @@ class QuadcopterConstants {
         linDragCoeffBy = 0.0f; // [N/(m/s)]
         linDragCoeffBz = 0.0f; // [N/(m/s)]
 
-        return;
+        break;
+      case QC_TYPE_CF_LARGEQUAD:
+        mass = 0.695; // [kg]
+        inertia_xx = 0.004406f; // Measured from CAD, [kg*m^2]
+        inertia_zz = 0.008611f;
+        armLength = 0.166f;
+
+        // Measured using test stand. Speeds measured with optical tachometer.
+        // Data is here under "Propeller 2": https://docs.google.com/spreadsheets/d/1G8jk59uORHqtUQ7bAEJloMTFE8x1uWwJqDx5DdCS6mc/edit?usp=sharing
+        propellerThrustFromSpeedSqr = 7.64e-6f;  //[N/(rad/s)**2]
+        propellerTorqueFromThrust = 0.0140f;  // [N.m/N]
+        prop0SpinDir = 1;  //prop zero spins upwards
+
+        // Maximum constant thrust. Peak thrust may be higher.
+        // Measured using test stand.
+        maxThrustValue = 6.86f*4; // [N]
+
+        lowBatteryThreshold = 3*perCellLowVoltage; //3 cell lipo
+
+        // LQR attitude control gains computed by Nathan
+        // These values should probably be tuned
+        angVelControl_timeConst_xy = 0.0457f;
+        attControl_timeConst_xy = 0.0914f;
+        angVelControl_timeConst_z = 0.2545f;
+        attControl_timeConst_z = 0.5089f;
+
+        // Measured by Andrea
+        linDragCoeffBx = 0.1286181f; // [N/(m/s)]
+        linDragCoeffBy = 0.1286181f; // [N/(m/s)]
+        linDragCoeffBz = 0.1286181f; // [N/(m/s)]
+
+        valid = true;
+        break;
       default:
         valid = false;
         mass = 1;
@@ -105,8 +140,14 @@ class QuadcopterConstants {
         maxThrustValue = 0;
         prop0SpinDir = 0;
 
-        return;
+        break;
     }
+
+    inertiaMatrix(0,0) = inertia_xx;
+    inertiaMatrix(1,1) = inertia_xx;
+    inertiaMatrix(2,2) = inertia_zz;
+
+    return;
   }
 
   static char const* GetNameString(QuadcopterType t) {
@@ -115,10 +156,44 @@ class QuadcopterConstants {
         return "QC_TYPE_CF_STANDARD";
       case QC_TYPE_CF_BIGMOTORSPROPS:
         return "QC_TYPE_CF_BIGMOTORSPROPS";
+      case QC_TYPE_CF_LARGEQUAD:
+        return "QC_TYPE_CF_LARGEQUAD";
       case QC_TYPE_CF_FEEDTHROUGH:
         return "QC_TYPE_CF_FEEDTHROUGH";
       default:
         return "INVALID_TYPE!";
+    }
+  }
+
+  static QuadcopterType GetVehicleTypeFromID(unsigned int id) {
+    // This function maps each vehicle ID to the quadcopter type as
+    // defined by QUADCOPTER_TYPE onboard the crazyflie. You MUST
+    // update this function when you change QUADCOPTER_TYPE onboard
+    // in order to notify the offboard controller of the type of vehicle
+    // you are flying.
+
+    // When updating this function, also update the wiki page here:
+    // https://github.com/muellerlab/wiki/wiki/Vehicle-IDs
+    switch(id) {
+      case 2:
+      case 3:
+      case 4:
+      case 10:
+      case 12:
+      case 15:
+        return QC_TYPE_CF_STANDARD;
+      case 1:
+      case 5:
+      case 6:
+      case 7:
+      case 9:
+        return QC_TYPE_CF_BIGMOTORSPROPS;
+      case 13:
+      case 14:
+      case 16:
+        return QC_TYPE_CF_LARGEQUAD;
+      default:
+        return QC_TYPE_INVALID;
     }
   }
 
@@ -138,6 +213,8 @@ class QuadcopterConstants {
   float lowBatteryThreshold;
 
   bool valid;
+
+  Matrix<float, 3, 3> inertiaMatrix = ZeroMatrix<float, 3,3>();
 
 };
 

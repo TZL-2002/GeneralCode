@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Common/Math/OnboardMatrix.hpp"
+#include "Common/Math/Matrix.hpp"
 #include "Common/Math/Vec3.hpp"
 #include "Common/Math/Rotation.hpp"
 
@@ -109,7 +109,7 @@ class KalmanFilter6DOF {
   Rotationf _att;  //<vector in world frame> = _att*<vector in body frame>
   Vec3f _lastMeasUpdateAttCorrection;
   //covariance:
-  Matrix<NUM_STATES, NUM_STATES> _cov;
+  Matrix<float, NUM_STATES, NUM_STATES> _cov;
 
   //Constants:
 

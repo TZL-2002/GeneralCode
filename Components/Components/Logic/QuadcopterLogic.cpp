@@ -132,8 +132,7 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   _attCtr.SetParameters(consts.attControl_timeConst_xy,
                         consts.attControl_timeConst_z);
   _angVelCtrl.SetParameters(consts.angVelControl_timeConst_xy,
-                            consts.angVelControl_timeConst_z, consts.inertia_xx,
-                            consts.inertia_zz);
+                            consts.angVelControl_timeConst_z, consts.inertiaMatrix);
   _mixer.SetParameters(quadArmLength, propellerThrustFromSpeedSqr,
                        propellerTorqueFromThrust, prop0SpinDir, motorID_FrRi,
                        motorID_ReRi, motorID_ReLe, motorID_FrLe,

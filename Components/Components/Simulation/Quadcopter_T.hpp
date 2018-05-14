@@ -17,8 +17,8 @@
 #include "Components/Logic/QuadcopterLogic.hpp"
 
 namespace Simulation {
-
-class Quadcopter : public SimulationObject6DOF {
+template <class logicType>
+class Quadcopter_T : public SimulationObject6DOF {
  public:
   enum {
     MOTOR_FR = 0,  //front
@@ -27,7 +27,7 @@ class Quadcopter : public SimulationObject6DOF {
     MOTOR_RI = 3,  //right
   };
 
-  Quadcopter(BaseTimer* const masterTimer, double mass,
+  Quadcopter_T(BaseTimer* const masterTimer, double mass,
              Eigen::Matrix<double, 3, 3> inertiaMatrix, double armLength,
              Vec3d centreOfMassError, double motorMinSpeed,
              double motorMaxSpeed, double propThrustFromSpeedSqr,
@@ -37,7 +37,7 @@ class Quadcopter : public SimulationObject6DOF {
              Onboard::QuadcopterConstants::QuadcopterType quadcopterType,
              double onboardLogicPeriod);
 
-  virtual ~Quadcopter() {
+  virtual ~Quadcopter_T() {
   }
 
   virtual void Run();
@@ -50,6 +50,10 @@ class Quadcopter : public SimulationObject6DOF {
   //! Set an external force, that remains active until replaced. Expressed in world frame
   void SetExternalForce(Vec3d in) {
     _externalForce = in;
+  }
+
+  void SetExternalTorque(Vec3d in) {
+    _externalTorque = in;
   }
 
   void GetEstimate(Vec3f &pos, Vec3f &vel, Rotationf &att,
@@ -74,8 +78,7 @@ class Quadcopter : public SimulationObject6DOF {
     return;
   }
 
- private:
-
+ protected:
   //NOTE! You must add them in the order of the enum, above (FR>LE>RE>RI)
   void AddMotor(Vec3d position, Vec3d spinDirection,
                 Motor::PropellerHandedness handedness, double minSpeed,
@@ -85,21 +88,25 @@ class Quadcopter : public SimulationObject6DOF {
         Motor(_integrationTimer.GetMasterTimer(), position, spinDirection,
               handedness, minSpeed, maxSpeed, thrustFromSpeedSqr,
               torqueFromSpeedSqr, timeConst, inertia));
+    _motorSpeedCommands.push_back(0);
   }
+
+  logicType _logic;
+  std::vector<float> _motorSpeedCommands;
+
+ private:
 
   Eigen::Matrix<double, 3, 3> _inertiaMatrix;
   Eigen::Matrix<double, 3, 3> _inertiaMatrixInv;
   double _mass;
 
   Vec3d _externalForce;  //external force acting on vehicle, in [N], and expressed in world frame
+  Vec3d _externalTorque; //external torque acting on vehicle, in [Nm], and expressed in world frame
 
   // Drag coefficients
   Vec3d _linDragCoeffB; // [N*s/m] For x, y and z components of body frame
 
   std::vector<Motor> _motors;
-  float _motorSpeedCommands[4];
-
-  Onboard::QuadcopterLogic _logic;
 
   float _battVoltage;
   float _battCurrent;
@@ -109,6 +116,11 @@ class Quadcopter : public SimulationObject6DOF {
 
   std::default_random_engine _generator;
   std::normal_distribution<double> _normalDistribution;
+
+  Timer _timerOnboardLogic;
+  double _onboardLogicPeriod;
 };
+
+typedef Quadcopter_T<Onboard::QuadcopterLogic> Quadcopter;
 
 }  //namespace Simulation

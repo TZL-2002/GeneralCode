@@ -72,6 +72,13 @@ void ExampleVehicleStateMachine::Initialize(int id, std::string name,
   _lastFlightStage = StageComplete;
   _stageTimer.reset(new Timer(timer));
 
+  // Initialize control parameters
+  Onboard::QuadcopterConstants::QuadcopterType quadcopterType =
+        Onboard::QuadcopterConstants::GetVehicleTypeFromID(_id);
+  Onboard::QuadcopterConstants vehConsts(quadcopterType);
+  _ctrl->SetParameters(vehConsts.posControl_natFreq, vehConsts.posControl_damping,
+                     vehConsts.attControl_timeConst_xy, vehConsts.attControl_timeConst_z);
+
   cout << _name << "Created.\n";
 }
 

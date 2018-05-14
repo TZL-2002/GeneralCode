@@ -1,11 +1,12 @@
-#include "Components/Simulation/Quadcopter.hpp"
+#include "Components/Simulation/Quadcopter_T.hpp"
 
 using namespace Simulation;
 
 double const ACCELEROMETER_NOISE_STD_DEV = 0.2;
 double const RATE_GYRO_NOISE_STD_DEV = 0.1;
 
-Quadcopter::Quadcopter(
+template <class logicType>
+Quadcopter_T<logicType>::Quadcopter_T(
     BaseTimer* const masterTimer, double mass,
     Eigen::Matrix<double, 3, 3> inertiaMatrix, double armLength,
     Vec3d centreOfMassError, double motorMinSpeed, double motorMaxSpeed,
@@ -14,20 +15,19 @@ Quadcopter::Quadcopter(
     Onboard::QuadcopterConstants::QuadcopterType quadcopterType,
     double onboardLogicPeriod)
     : SimulationObject6DOF(masterTimer),
+      _logic(masterTimer, float(onboardLogicPeriod)),
       _inertiaMatrix(inertiaMatrix),
       _inertiaMatrixInv(inertiaMatrix.inverse()),
       _mass(mass),
       _externalForce(0, 0, 0),
+      _externalTorque(0, 0, 0),
       _linDragCoeffB(linDragCoeffB),
-      _logic(masterTimer, float(onboardLogicPeriod)),
       _stdDevAccNoise(ACCELEROMETER_NOISE_STD_DEV),  //No idea if this is accurate or not...
       _stdDevRateGyroNoise(RATE_GYRO_NOISE_STD_DEV),  //guesstimated from some flight data. Probably not very accurate
       _generator(),
-      _normalDistribution(0, 1) {
-  _motorSpeedCommands[0] = 0;
-  _motorSpeedCommands[1] = 0;
-  _motorSpeedCommands[2] = 0;
-  _motorSpeedCommands[3] = 0;
+      _normalDistribution(0, 1),
+      _timerOnboardLogic(masterTimer),
+      _onboardLogicPeriod(onboardLogicPeriod) {
 
   // Create the motors
   //NOTE: the order you add must match the IDs used by the motors app, i.e. the first motor
@@ -81,7 +81,8 @@ Quadcopter::Quadcopter(
   _logic.Initialise(quadcopterType, id);
 }
 
-void Quadcopter::Run() {
+template <class logicType>
+void Quadcopter_T<logicType>::Run() {
   const double dt = _integrationTimer.GetSeconds<double>();
   if (dt < 1e-6) {
     return;
@@ -101,31 +102,20 @@ void Quadcopter::Run() {
     totalTorque_b += m->GetTorque();
   }
 
+  totalTorque_b += _att.Inverse()*_externalTorque;
+
   //add noise
   //TODO FIXME
   //totalForce_b +=
   //totalTorque_b +=
 
-  //todo cleaner solution
-  Vec3d angMomentum(0, 0, 0);  //_inertiaMatrix*omega;
-  for (int i = 0; i < 3; i++) {
-    for (int j = 0; j < 3; j++) {
-      angMomentum[i] += _inertiaMatrix(i, j) * _angVel[j];
-    }
-  }
+  Vec3d angMomentum = _inertiaMatrix*_angVel;
 
   for (auto m = _motors.begin(); m != _motors.end(); m++) {
     angMomentum += m->GetAngularMomentum();
   }
 
-  //todo cleaner solution
-  Vec3d angAcceleration(0, 0, 0);
-  for (int i = 0; i < 3; i++) {
-    for (int j = 0; j < 3; j++) {
-      angAcceleration[i] += _inertiaMatrixInv(i, j)
-          * (totalTorque_b - _angVel.Cross(angMomentum))[j];
-    }
-  }
+  Vec3d angAcceleration = _inertiaMatrixInv*(totalTorque_b - _angVel.Cross(angMomentum));
 
   // drag force
   Rotationd R_wb = _att;
@@ -164,42 +154,45 @@ void Quadcopter::Run() {
   _angVel = newangVel;
 
   //Run the onboard logic:
+  if(_timerOnboardLogic.GetSeconds<double>() > _onboardLogicPeriod) {
+    _timerOnboardLogic.AdjustTimeBySeconds(-_onboardLogicPeriod);
 
-  //TODO: worry about timing for these sensors (should they really be updating every loop?)
-  _logic.SetBatteryMeasurement(_battVoltage, _battCurrent);
+    //TODO: worry about timing for these sensors (should they really be updating every loop?)
+    _logic.SetBatteryMeasurement(_battVoltage, _battCurrent);
 
-  Vec3f rateGyroMeas(_angVel);  // TODO + noise, scaling error, biases
-  rateGyroMeas += Vec3f(float(_normalDistribution(_generator)),
-                        float(_normalDistribution(_generator)),
-                        float(_normalDistribution(_generator)))
-      * float(_stdDevRateGyroNoise);
-  _logic.SetIMUMeasurementRateGyro(rateGyroMeas.x, rateGyroMeas.y,
-                                   rateGyroMeas.z);
+    Vec3f rateGyroMeas(_angVel);  // TODO + noise, scaling error, biases
+    rateGyroMeas += Vec3f(float(_normalDistribution(_generator)),
+                          float(_normalDistribution(_generator)),
+                          float(_normalDistribution(_generator)))
+        * float(_stdDevRateGyroNoise);
+    _logic.SetIMUMeasurementRateGyro(rateGyroMeas.x, rateGyroMeas.y,
+                                     rateGyroMeas.z);
 
-  Vec3f accMeas = Vec3f(_att.Inverse() * (acc + Vec3d(0, 0, 9.81)));  // TODO + noise, scaling error, biases
-  accMeas += Vec3f(float(_normalDistribution(_generator)),
-                   float(_normalDistribution(_generator)),
-                   float(_normalDistribution(_generator)))
-      * float(_stdDevAccNoise);
-  _logic.SetIMUMeasurementAccelerometer(accMeas.x, accMeas.y, accMeas.z);
+    Vec3f accMeas = Vec3f(_att.Inverse() * (acc + Vec3d(0, 0, 9.81)));  // TODO + noise, scaling error, biases
+    accMeas += Vec3f(float(_normalDistribution(_generator)),
+                     float(_normalDistribution(_generator)),
+                     float(_normalDistribution(_generator)))
+        * float(_stdDevAccNoise);
+    _logic.SetIMUMeasurementAccelerometer(accMeas.x, accMeas.y, accMeas.z);
 
-  //Run the logic TODO: This assumes that the simulation & logic run at the same frequency...
-  _logic.Run();
-  //output the motor forces:
-  for (int i = 0; i < 4; i++) {
-    _motorSpeedCommands[i] = _logic.GetMotorSpeedCmd(i);
-  }
+    _logic.Run();
+    //output the motor forces:
+    for (unsigned int i = 0; i < 4; i++) {
+      _motorSpeedCommands[i] = _logic.GetMotorSpeedCmd(i);
+    }
 
-  if (_radio) {
-    //Talk to the UWB radio:
-    _radio->SetPosition(_pos);
-    _radio->SetNextRangingTarget(_logic.GetNextUWBRangingTarget());
-    if (_radio->GetHaveNewMeasurement()) {
-      UWBRadio::RangingMeasurement meas = _radio->GetMeasurement();
-      _logic.SetUWBMeasurement(meas.range, meas.responderId, meas.failure);
+    if (_radio) {
+      //Talk to the UWB radio:
+      _radio->SetPosition(_pos);
+      _radio->SetNextRangingTarget(_logic.GetNextUWBRangingTarget());
+      if (_radio->GetHaveNewMeasurement()) {
+        UWBRadio::RangingMeasurement meas = _radio->GetMeasurement();
+        _logic.SetUWBMeasurement(meas.range, meas.responderId, meas.failure);
+      }
     }
   }
 
   return;
 }
 
+template class Quadcopter_T<Onboard::QuadcopterLogic>;

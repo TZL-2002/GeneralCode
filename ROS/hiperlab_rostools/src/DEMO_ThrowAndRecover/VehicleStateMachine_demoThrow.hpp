@@ -8,6 +8,7 @@
 #include "Components/Offboard/MocapStateEstimator.hpp"
 #include "Components/Offboard/QuadcopterController.hpp"
 #include "Components/Offboard/SafetyNet.hpp"
+#include "Components/Logic/QuadcopterConstants.hpp"
 
 #include "hiperlab_rostools/mocap_output.h"
 #include "hiperlab_rostools/estimator_output.h"
@@ -49,8 +50,8 @@ class VehicleStateMachine_demoThrow {
                         const double minVerticalProperAcceleration,
                         const double maxProperAcc) {
     _ctrl->SetParameters(posControl_natFreq, posControl_damping,
-                         attControl_timeConst_xy, attControl_timeConst_z,
-                         minVerticalProperAcceleration, maxProperAcc);
+                         attControl_timeConst_xy, attControl_timeConst_z);
+    _ctrl->SetMinMaxAcceleration(minVerticalProperAcceleration, maxProperAcc);
   }
 
   void SetSafeCorners(Vec3d minCorner, Vec3d maxCorner,

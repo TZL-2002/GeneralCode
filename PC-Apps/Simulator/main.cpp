@@ -6,13 +6,15 @@
 #include <Eigen/Dense>
 
 #include "Common/Time/ManualTimer.hpp"
-#include "Components/Simulation/Quadcopter.hpp"
+#include "Components/Simulation/Quadcopter_T.hpp"
 #include "Components/Simulation/UWBNetwork.hpp"
 #include "Components/Simulation/CommunicationsDelay.hpp"
 
 #include "Components/Offboard/MocapStateEstimator.hpp"
 #include "Components/Offboard/QuadcopterController.hpp"
 #include "Components/Offboard/SafetyNet.hpp"
+
+#include "Components/Logic/QuadcopterLogic.hpp"
 
 #include <fstream>
 
@@ -66,6 +68,7 @@ int main(void) {
   //Mocap system:
   double const periodMocapSystem = 1.0 / 200.0;  //[s] time between mocap measurments
   double const periodOffboardMainLoop = 1.0 / 50.0;  //[s] time between offboard main loop runs
+  double const periodOnboardLogic = 1.0 / 500.0; //[s] time between onboard logic runs
 
   double const timeDelayOffboardControlLoopTrue = 0.03;  //[s] TODO: we should measure this!
   double const timeDelayOffboardControlLoopEstimate = 0.03;  //[s]
@@ -90,7 +93,7 @@ int main(void) {
                                  motorMaxSpeed, propThrustFromSpeedSqr,
                                  propTorqueFromSpeedSqr, motorTimeConst,
                                  motorInertia, linDragCoeffB, vehicleId,
-                                 quadcopterType, dt));
+                                 quadcopterType, periodOnboardLogic));
 
   //Create other UWB objects:
   double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.
@@ -135,6 +138,8 @@ int main(void) {
   const float posControl_natFreq = 1.0f;
   const float posControl_damping = 0.7f;
   ctrlPos.SetParameters(posControl_natFreq, posControl_damping);
+  ctrl.SetParameters(vehConsts.posControl_natFreq, vehConsts.posControl_damping,
+                     vehConsts.attControl_timeConst_xy, vehConsts.attControl_timeConst_z);
 
   controllerType = CTRL_OFFBOARD_RATES;
 //  controllerType = CTRL_OFFBOARD_ACCELERATION;
