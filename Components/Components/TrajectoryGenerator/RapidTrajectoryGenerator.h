@@ -19,7 +19,7 @@
 
 #pragma once
 #include "SingleAxisTrajectory.h"
-#include "/home/xiangyu/Documents/Repos/LabCode/GeneralCode/Common/Common/Math/Vec3.hpp"
+#include "Common/Math/Vec3.hpp"
 
 namespace RapidQuadrocopterTrajectoryGenerator
 {
