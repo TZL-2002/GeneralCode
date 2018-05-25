@@ -8,4 +8,4 @@ include_directories(
 
 add_subdirectory(TestApp)
 add_subdirectory(Simulator)
-add_subdirectory(TrajectoryGeneratorDemo)
+add_subdirectory(TrajectoryGeneratorExample)

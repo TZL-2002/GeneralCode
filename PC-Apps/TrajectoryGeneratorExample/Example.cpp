@@ -18,10 +18,9 @@
  */
 
 #include <iostream>
-using namespace std;
-//
-//#include "../../Components/Components/TrajectoryGenerator/RapidTrajectoryGenerator.hpp"
 #include "Components/TrajectoryGenerator/TrajectoryGenerator.hpp"
+
+using namespace std;
 using namespace RapidQuadrocopterTrajectoryGenerator;
 
 //Two simple helper function to make testing easier
@@ -65,12 +64,12 @@ int main(void)
   Vec3d accf = Vec3d(0, 9.81, 0); //acceleration
 
   //define the duration:
-  double Tf = 1;
+  float Tf = 1;
 
-  double fmin = 5;//[m/s**2]
-  double fmax = 25;//[m/s**2]
-  double wmax = 20;//[rad/s]
-  double minTimeSec = 0.02;//[s]
+  float fmin = 5;//[m/s**2]
+  float fmax = 25;//[m/s**2]
+  float wmax = 20;//[rad/s]
+  float minTimeSec = 0.02;//[s]
 
   //Define how gravity lies in our coordinate system
   Vec3d gravity = Vec3d(0,0,-9.81);//[m/s**2]
@@ -79,7 +78,7 @@ int main(void)
   Vec3d floorPos = Vec3d(0,0,0);//any point on the boundary
   Vec3d floorNormal = Vec3d(0,0,1);//we want to be in this direction of the boundary
 
-  RapidTrajectoryGenerator<double> traj(pos0, vel0, acc0, gravity);
+  RapidTrajectoryGenerator<float> traj(pos0, vel0, acc0, gravity);
   traj.SetGoalPosition(posf);
   traj.SetGoalVelocity(velf);
   traj.SetGoalAcceleration(accf);
@@ -101,8 +100,8 @@ int main(void)
     cout << "\n";
   }
   cout << "Total cost = " << traj.GetCost() << "\n";
-  cout << "Input feasible? " << GetInputFeasibilityResultName<double>(traj.CheckInputFeasibility(fmin,fmax,wmax,minTimeSec)) << "\n";
-  cout << "Position feasible? " << GetStateFeasibilityResultName<double>(traj.CheckPositionFeasibility(floorPos, floorNormal)) << "\n";
+  cout << "Input feasible? " << GetInputFeasibilityResultName<float>(traj.CheckInputFeasibility(fmin,fmax,wmax,minTimeSec)) << "\n";
+  cout << "Position feasible? " << GetStateFeasibilityResultName<float>(traj.CheckPositionFeasibility(floorPos, floorNormal)) << "\n";
   return 0;
 }
 

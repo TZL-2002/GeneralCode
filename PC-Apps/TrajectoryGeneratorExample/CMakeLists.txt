@@ -1,6 +1,6 @@
 project(TrajectoryGeneratorDemo CXX)
 
-set(APPLICATION_NAME TrajectoryGeneratorDemo )
+set(APPLICATION_NAME TrajectoryGeneratorExample )
 
 file(GLOB_RECURSE PROJECT_SOURCE 
 	"*.cpp")
