@@ -19,8 +19,9 @@
 
 #include <iostream>
 using namespace std;
-
-#include "Components/TrajectoryGenerator/RapidTrajectoryGenerator.h"
+//
+//#include "../../Components/Components/TrajectoryGenerator/RapidTrajectoryGenerator.hpp"
+#include "Components/TrajectoryGenerator/TrajectoryGenerator.hpp"
 using namespace RapidQuadrocopterTrajectoryGenerator;
 
 //Two simple helper function to make testing easier
@@ -61,10 +62,10 @@ int main(void)
   //define the goal state:
   Vec3d posf = Vec3d(1, 0, 1); //position
   Vec3d velf = Vec3d(0, 0, 1); //velocity
-  Vec3d accf = Vec3d(0, 0, 0); //acceleration
+  Vec3d accf = Vec3d(0, 9.81, 0); //acceleration
 
   //define the duration:
-  double Tf = 1.3;
+  double Tf = 1;
 
   double fmin = 5;//[m/s**2]
   double fmax = 25;//[m/s**2]

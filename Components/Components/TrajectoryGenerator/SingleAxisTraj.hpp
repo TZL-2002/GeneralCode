@@ -18,6 +18,10 @@
  */
 
 #pragma once
+#include <math.h>
+#include <algorithm>//For min/max
+#include <limits>//for max double
+
 
 namespace RapidQuadrocopterTrajectoryGenerator
 {
@@ -33,7 +37,11 @@ class SingleAxisTrajectory
 {
 public:
   //! Constructor, calls Reset() function.
-  SingleAxisTrajectory(void);
+  SingleAxisTrajectory(void)
+    :_a(0),_b(0),_g(0),_cost(std::numeric_limits<Real>::max())
+  {
+    Reset();
+  }
 
   //! Define the trajectory's initial state (position, velocity, acceleration), at time zero
   void SetInitialState(const Real pos0, const Real vel0, const Real acc0){_p0=pos0; _v0=vel0; _a0=acc0; Reset();};
@@ -48,10 +56,79 @@ public:
   void SetGoalAcceleration(const Real accf){_accGoalDefined = true; _af = accf;};
 
   //! Generate the trajectory, from the defined initial state to the defined components of the final state.
-  void GenerateTrajectory(const Real timeToGo);
+  void GenerateTrajectory(const Real Tf)
+  {
+    //define starting position:
+    Real delta_a = _af - _a0;
+    Real delta_v = _vf - _v0 - _a0*Tf;
+    Real delta_p = _pf - _p0 - _v0*Tf - 0.5*_a0*Tf*Tf;
+
+    //powers of the end time:
+    const Real T2 = Tf*Tf;
+    const Real T3 = T2*Tf;
+    const Real T4 = T3*Tf;
+    const Real T5 = T4*Tf;
+
+    //solve the trajectories, depending on what's constrained:
+    if(_posGoalDefined && _velGoalDefined && _accGoalDefined)
+    {
+      _a = ( 60*T2*delta_a - 360*Tf*delta_v + 720* 1*delta_p)/T5;
+      _b = (-24*T3*delta_a + 168*T2*delta_v - 360*Tf*delta_p)/T5;
+      _g = (  3*T4*delta_a -  24*T3*delta_v +  60*T2*delta_p)/T5;
+    }
+    else if(_posGoalDefined && _velGoalDefined)
+    {
+      _a = (-120*Tf*delta_v + 320*   delta_p)/T5;
+      _b = (  72*T2*delta_v - 200*Tf*delta_p)/T5;
+      _g = ( -12*T3*delta_v +  40*T2*delta_p)/T5;
+    }
+    else if(_posGoalDefined && _accGoalDefined)
+    {
+      _a = (-15*T2*delta_a + 90*   delta_p)/(2*T5);
+      _b = ( 15*T3*delta_a - 90*Tf*delta_p)/(2*T5);
+      _g = (- 3*T4*delta_a + 30*T2*delta_p)/(2*T5);
+    }
+    else if(_velGoalDefined && _accGoalDefined)
+    {
+      _a = 0;
+      _b = ( 6*Tf*delta_a - 12*   delta_v)/T3;
+      _g = (-2*T2*delta_a +  6*Tf*delta_v)/T3;
+    }
+    else if(_posGoalDefined)
+    {
+      _a =  20*delta_p/T5;
+      _b = -20*delta_p/T4;
+      _g =  10*delta_p/T3;
+    }
+    else if(_velGoalDefined)
+    {
+      _a = 0;
+      _b =-3*delta_v/T3;
+      _g = 3*delta_v/T2;
+    }
+    else if(_accGoalDefined)
+    {
+      _a = 0;
+      _b = 0;
+      _g = delta_a/Tf;
+    }
+    else
+    {//Nothing to do!
+      _a = _b = _g = 0;
+    }
+
+    //Calculate the cost:
+    _cost =  _g*_g + _b*_g*Tf + _b*_b*T2/3.0 + _a*_g*T2/3.0 + _a*_b*T3/4.0 + _a*_a*T4/20.0;
+  }
 
   //! Resets the cost, coefficients, and goal state constraints. Does *not* reset the initial state
-  void Reset(void);
+  void Reset(void)
+  {
+    _posGoalDefined = _velGoalDefined = _accGoalDefined = false;
+    _cost = std::numeric_limits<Real>::max();
+    _accPeakTimes.initialised = false;
+  }
+
 
   //! Returns the jerk at time t
   Real GetJerk(Real t)         const{return _g  + _b*t  + (1/2.0)*_a*t*t;};
@@ -66,10 +143,67 @@ public:
   Real GetPosition(Real t)     const{return _p0 + _v0*t + (1/2.0)*_a0*t*t + (1/6.0)*_g*t*t*t + (1/24.0)*_b*t*t*t*t + (1/120.0)*_a*t*t*t*t*t;};
 
   //! Calculate the extrema of the acceleration trajectory over a section
-  void GetMinMaxAcc(Real &aMinOut, Real &aMaxOut, Real t1, Real t2);
+  void GetMinMaxAcc(Real &aMinOut, Real &aMaxOut, Real t1, Real t2)
+  {
+    if(!_accPeakTimes.initialised)
+    {
+      //calculate the roots of the polynomial
+      if(_a)
+      {//solve a quadratic for t
+        Real det = _b*_b - 2*_g*_a;
+        if(det<0)
+        {//no real roots
+          _accPeakTimes.t[0] = 0;
+          _accPeakTimes.t[1] = 0;
+        }
+        else
+        {
+          _accPeakTimes.t[0] = (-_b + sqrt(det))/_a;
+          _accPeakTimes.t[1] = (-_b - sqrt(det))/_a;
+        }
+      }
+      else
+      {//solve linear equation: _g + _b*t == 0:
+        if(_b) _accPeakTimes.t[0] = -_g/_b;
+        else _accPeakTimes.t[0] = 0;
+        _accPeakTimes.t[1] = 0;
+      }
+
+      _accPeakTimes.initialised = 1;
+    }
+
+    //Evaluate the acceleration at the boundaries of the period:
+    aMinOut = std::min(GetAcceleration(t1), GetAcceleration(t2));
+    aMaxOut = std::max(GetAcceleration(t1), GetAcceleration(t2));
+
+    //Evaluate at the maximum/minimum times:
+    for(int i=0; i<2; i++)
+    {
+      if(_accPeakTimes.t[i] <= t1) continue;
+      if(_accPeakTimes.t[i] >= t2) continue;
+
+      aMinOut = std::min(aMinOut, GetAcceleration(_accPeakTimes.t[i]));
+      aMaxOut = std::max(aMaxOut, GetAcceleration(_accPeakTimes.t[i]));
+    }
+  }
 
   //! Calculate the extrema of the jerk squared over a section
-  Real GetMaxJerkSquared(Real t1, Real t2);
+  Real GetMaxJerkSquared(Real t1, Real t2)
+  {
+    Real jMaxSqr = std::max(pow(GetJerk(t1),2),pow(GetJerk(t2),2));
+
+    if(_a)
+    {
+      Real tMax = -1;
+      tMax = -_b/_a;
+      if(tMax>t1 && tMax<t2)
+      {
+        jMaxSqr = std::max<Real>(pow(GetJerk(tMax),2),jMaxSqr);
+      }
+    }
+
+    return jMaxSqr;
+  }
 
   //! Get the parameters defining the trajectory
   Real GetParamAlpha(void) const {return _a;};

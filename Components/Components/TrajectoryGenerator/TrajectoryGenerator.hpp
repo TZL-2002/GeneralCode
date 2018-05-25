@@ -18,8 +18,11 @@
  */
 
 #pragma once
-#include "SingleAxisTrajectory.h"
 #include "Common/Math/Vec3.hpp"
+#include "RootFinder/quartic.hpp"
+#include <algorithm>
+#include <limits>
+#include "SingleAxisTrajectory.hpp"
 
 namespace RapidQuadrocopterTrajectoryGenerator
 {
@@ -72,15 +75,30 @@ public:
   };
 
   //! Constructor, user must define initial state, and the direction of gravity.
-  RapidTrajectoryGenerator(const Vec3<Real> x0, const Vec3<Real> v0, const Vec3<Real> a0, const Vec3<Real> gravity);
+  RapidTrajectoryGenerator(const Vec3<Real> x0, const Vec3<Real> v0, const Vec3<Real> a0, const Vec3<Real> gravity)
+  {
+    //initialise each axis:
+    Reset();
+    for(int i=0; i<3; i++) _axis[i].SetInitialState(x0[i],v0[i],a0[i]);
+    _grav = gravity;
+  }
 
   //set the final state for all axes:
   //! Fix the full position at the end time (see also the per-axis functions).
-  void SetGoalPosition(const Vec3<Real> in);
+  void SetGoalPosition(const Vec3<Real> in)
+  {
+    for(unsigned i=0;i<3;i++) SetGoalPositionInAxis(i, in[i]);
+  }
   //! Fix the full velocity at the end time (see also the per-axis functions).
-  void SetGoalVelocity(const Vec3<Real> in);
+  void SetGoalVelocity(const Vec3<Real> in)
+  {
+    for(int i=0;i<3;i++) SetGoalVelocityInAxis(i, in[i]);
+  }
   //! Fix the full acceleration at the end time (see also the per-axis functions).
-  void SetGoalAcceleration(const Vec3<Real> in);
+  void SetGoalAcceleration(const Vec3<Real> in)
+  {
+    for(int i=0;i<3;i++) SetGoalAccelerationInAxis(i, in[i]);
+  }
 
   //set final state per axis:
   //! Fix the position at the end time in one axis. If not set, it is left free.
@@ -91,14 +109,28 @@ public:
   void SetGoalAccelerationInAxis(const unsigned axNum, const Real in){_axis[axNum].SetGoalAcceleration(in);};
 
   //! Reset the trajectory, clearing any end state constraints.
-  void Reset(void);
+  void Reset(void)
+  {
+    for(int i=0; i<3; i++)
+    {
+      _axis[i].Reset();
+    }
+    _tf = 0;
+  }
 
   /*! Calculate the optimal trajectory of duration `timeToGo`.
    *
    * Calculate the full trajectory, for all the parameters defined so far.
    * @param timeToGo The trajectory duration, in [s].
    */
-  void Generate(const Real timeToGo);
+  void Generate(const Real timeToGo)
+  {
+    _tf = timeToGo;
+    for(int i=0;i<3;i++)
+    {
+      _axis[i].GenerateTrajectory(_tf);
+    }
+  }
 
   /*! Test the trajectory for input feasibility.
    *
@@ -122,7 +154,14 @@ public:
    * @param minTimeSection Minimum time section to test during the recursion [s].
    * @return an instance of InputFeasibilityResult.
    */
-  InputFeasibilityResult CheckInputFeasibility(Real fminAllowed, Real fmaxAllowed, Real wmaxAllowed, Real minTimeSection);
+  InputFeasibilityResult CheckInputFeasibility(Real fminAllowed, Real fmaxAllowed, Real wmaxAllowed, Real minTimeSection)
+  {
+    //required thrust limits along trajectory
+    Real t1 = 0;
+    Real t2 = _tf;
+
+    return CheckInputFeasibilitySection(fminAllowed, fmaxAllowed, wmaxAllowed, t1, t2, minTimeSection);
+  }
 
   /*! Test the trajectory for position feasibility.
    *
@@ -136,7 +175,61 @@ public:
    * @param boundaryNormal A Vector pointing in the allowable direction, away from the boundary.
    * @return An instance of StateFeasibilityResult.
    */
-  StateFeasibilityResult CheckPositionFeasibility(Vec3<Real> boundaryPoint, Vec3<Real> boundaryNormal);
+
+  StateFeasibilityResult CheckPositionFeasibility(Vec3<Real> boundaryPoint, Vec3<Real> boundaryNormal)
+  {
+    //Ensure that the normal is a unit vector:
+    boundaryNormal = boundaryNormal.GetUnitVector();
+
+    //first, we will build the polynomial describing the velocity of the a
+    //quadrocopter in the direction of the normal. Then we will solve for
+    //the zeros of this, which give us the times when the position is at a
+    //critical point. Then we evaluate the position at these points, and at
+    //the trajectory beginning and end, to see whether we are feasible.
+
+    //need to check that the trajectory stays inside the safe box throughout the flight:
+
+    //the coefficients of the quartic equation: x(t) = c[0]t**4 + c[1]*t**3 + c[2]*t**2 + c[3]*t + c[4]
+    Real c[5] = { 0, 0, 0, 0, 0 };
+
+    for(int dim=0; dim<3; dim++)
+    {
+      c[0] += boundaryNormal[dim]*_axis[dim].GetParamAlpha() / 24.0; //t**4
+      c[1] += boundaryNormal[dim]*_axis[dim].GetParamBeta()  / 6.0; //t**3
+      c[2] += boundaryNormal[dim]*_axis[dim].GetParamGamma() / 2.0; //t**2
+      c[3] += boundaryNormal[dim]*_axis[dim].GetInitialAcceleration(); //t
+      c[4] += boundaryNormal[dim]*_axis[dim].GetInitialVelocity(); //1
+    }
+
+    //Solve the roots (we prepend the times 0 and tf):
+    Real roots[6];
+    roots[0] = 0;
+    roots[1] = _tf;
+
+    size_t rootCount;
+    if(fabs(c[0]) > 1e-6)
+    {
+      rootCount = magnet::math::quarticSolve(c[1] / c[0], c[2] / c[0], c[3] / c[0], c[4] / c[0], roots[2], roots[3], roots[4], roots[5]);
+    }
+    else
+    {
+      rootCount = magnet::math::cubicSolve(c[2] / c[1], c[3] / c[1], c[4] / c[1], roots[2], roots[3], roots[4]);
+    }
+
+    for(unsigned i=0; i<(rootCount+2); i++)
+    {
+      //don't evaluate points outside the domain
+      if(roots[i] < 0) continue;
+      if(roots[i] > _tf) continue;
+
+      if((GetPosition(roots[i]) - boundaryPoint).Dot(boundaryNormal) <= 0)
+      {
+        //touching, or on the wrong side of, the boundary!
+        return StateInfeasible;
+      }
+    }
+    return StateFeasible;
+  }
 
   //! Return the jerk along the trajectory at time t
   Vec3<Real> GetJerk(Real t) const         {return Vec3<Real>(_axis[0].GetJerk(t), _axis[1].GetJerk(t), _axis[2].GetJerk(t));};
@@ -166,7 +259,20 @@ public:
    * @param timeStep The timestep size for the finite differencing [s].
    * @return The body rates, expressed in the inertial frame [rad/s]
    */
-  Vec3<Real>   GetOmega(Real t, Real timeStep) const;
+
+  Vec3<Real>   GetOmega(Real t, Real timeStep) const
+  {
+    //Calculates the body rates necessary at time t, to rotate the normal vector.
+    //The result is coordinated in the world frame, i.e. would have to be rotated into a
+    //body frame.
+    const Vec3<Real> n0 = GetNormalVector(t);
+    const Vec3<Real> n1 = GetNormalVector(t + timeStep);
+
+    const Vec3<Real> crossProd = n0.Cross(n1); //direction of omega, in inertial axes
+
+    if (crossProd.GetNorm2()) return  (acos(n0.Dot(n1))/timeStep)*crossProd.GetUnitVector();
+    else return Vec3<Real>(0, 0, 0);
+  }
 
   //! Return the total cost of the trajectory.
   Real GetCost(void) const { return _axis[0].GetCost() + _axis[1].GetCost() + _axis[2].GetCost();};
@@ -180,7 +286,78 @@ public:
 
 private:
 	//! Test a section of the trajectory for input feasibility (recursion).
-  InputFeasibilityResult CheckInputFeasibilitySection(Real fminAllowed, Real fmaxAllowed, Real wmaxAllowed, Real t1, Real t2, Real minTimeSection);
+  InputFeasibilityResult CheckInputFeasibilitySection(Real fminAllowed, Real fmaxAllowed, Real wmaxAllowed, Real t1, Real t2, Real minTimeSection)
+  {
+    if (t2 - t1 < minTimeSection) return InputIndeterminable;
+    //test the acceleration at the two limits:
+    if (std::max(GetThrust(t1), GetThrust(t2)) > fmaxAllowed) return InputInfeasibleThrustHigh;
+    if (std::min(GetThrust(t1), GetThrust(t2)) < fminAllowed) return InputInfeasibleThrustLow;
+
+    Real fminSqr = 0;
+    Real fmaxSqr = 0;
+    Real jmaxSqr = 0;
+
+    //Test the limits of the box we're putting around the trajectory:
+    for (int i = 0; i < 3; i++)
+    {
+      Real amin, amax;
+      _axis[i].GetMinMaxAcc(amin, amax, t1, t2);
+
+      //distance from zero thrust point in this axis
+      Real v1 = amin - _grav[i]; //left
+      Real v2 = amax - _grav[i]; //right
+
+      //definitely infeasible:
+      if (std::max(pow(v1, 2), pow(v2, 2)) > pow(fmaxAllowed, 2)) return InputInfeasibleThrustHigh;
+
+      if (v1 * v2 < 0)
+      {
+        //sign of acceleration changes, so we've gone through zero
+        fminSqr += 0;
+      }
+      else
+      {
+        fminSqr += pow(std::min(fabs(v1), fabs(v2)), 2);
+      }
+
+      fmaxSqr += pow(std::max(fabs(v1), fabs(v2)), 2);
+
+      jmaxSqr += _axis[i].GetMaxJerkSquared(t1, t2);
+    }
+
+    Real fmin = sqrt(fminSqr);
+    Real fmax = sqrt(fmaxSqr);
+    Real wBound;
+    if (fminSqr > 1e-6)
+      wBound = sqrt(jmaxSqr / fminSqr); //the 1e-6 is a divide-by-zero protection
+    else
+      wBound = std::numeric_limits<Real>::max();
+
+    //definitely infeasible:
+    if (fmax < fminAllowed)
+      return InputInfeasibleThrustLow;
+    if (fmin > fmaxAllowed)
+      return InputInfeasibleThrustHigh;
+
+    //possibly infeasible:
+    if (fmin < fminAllowed || fmax > fmaxAllowed || wBound > wmaxAllowed) { //indeterminate: must check more closely:
+      Real tHalf = (t1 + t2) / 2;
+      InputFeasibilityResult r1 = CheckInputFeasibilitySection(fminAllowed,
+          fmaxAllowed, wmaxAllowed, t1, tHalf, minTimeSection);
+
+      if (r1 == InputFeasible) {
+        //continue with second half
+        return CheckInputFeasibilitySection(fminAllowed, fmaxAllowed,
+            wmaxAllowed, tHalf, t2, minTimeSection);
+      }
+
+      //first section is already infeasible, or indeterminate:
+      return r1;
+    }
+
+    //definitely feasible:
+    return InputFeasible;
+  }
 
   SingleAxisTrajectory<Real> _axis[3];//!<The axes along the single trajectories
   Vec3<Real> _grav;//!<gravity in the frame of the trajectory
