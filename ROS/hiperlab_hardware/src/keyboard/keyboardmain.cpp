@@ -29,7 +29,7 @@
 
 using namespace std;
 
-double const mainLoopFrequency = 100;  //Hz
+double const mainLoopFrequency = 20;  //Hz
 volatile bool shouldExit = false;
 int kfd = 0;
 struct termios cooked, raw;
