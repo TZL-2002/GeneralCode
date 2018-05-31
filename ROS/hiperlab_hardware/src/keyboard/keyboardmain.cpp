@@ -10,9 +10,10 @@
  */
 
 #include <ros/ros.h>
+#include <ros/master.h>
 #include <termios.h>
 #include <stdio.h>
-
+#include <regex>
 #include <mutex>
 #include <thread>
 
@@ -45,15 +46,16 @@ volatile JSValues keyvals;
 void readKeyThread(){
   char c;
   while(!shouldExit){
-    // Wait for keypress
+    // Wait for keypress (NOTE: read() blocks thread execution until a key is pressed)
     if(read(kfd, &c, 1) < 0) {
       perror("read():");
       exit(-1);
     }
 
     // Find witch key was pressed
-    printf("value: 0x%02X\n", c); // Uncomment to find key values
+//    printf("value: 0x%02X\n", c); // Uncomment to find key values
     {
+      // Make sure we don't write values while the other thread is reading them
       std::lock_guard<std::mutex> guard(keyboardMutex);
       switch(c) {
         case S_KEY:
@@ -82,9 +84,11 @@ int main(int argc, char **argv) {
   ros::NodeHandle n;
   ros::Publisher pubJs = n.advertise<hiperlab_rostools::joystick_values>(
       "joystick_values", 1);
+  ros::master::V_TopicInfo master_topics;
 
-  cout << "Using keyboard to emulate joystick.\n";
-  cout << "ONLY FOR USE IN SIMULATION. NOT FOR USE IN FLIGHT.\n";
+  printf("Using keyboard to emulate joystick. NOT FOR USE IN FLIGHT\n");
+  printf("Start = 's', Green = 'a', Stop = 'b', Blue = 'x', Yellow = 'y'\n");
+  printf("This node will NOT publish joystick commands unless a simulator node is running.\n\n");
 
   // get the console in raw mode
   tcgetattr(kfd, &cooked);
@@ -100,36 +104,83 @@ int main(int argc, char **argv) {
   ros::Rate loop_rate(mainLoopFrequency);
   while (ros::ok()) {
 
+    // Check that a simulation is running (i.e. prevent this node from being used in flight)
+    bool simulator_running = false;
+    ros::master::getTopics(master_topics);
+    for (ros::master::V_TopicInfo::iterator it = master_topics.begin() ; it != master_topics.end(); it++) {
+      const ros::master::TopicInfo& info = *it;
+      if(regex_match(info.name, regex(".*simulator.*"))){
+        // At least one simulator is running
+        simulator_running = true;
+      }
+    }
+
+    // Read button input values
     bool buttonStart, buttonStop, buttonYellow, buttonBlue, buttonGreen;
     {
       std::lock_guard<std::mutex> guard(keyboardMutex);
       if(keyvals.buttonStart) {
-        buttonStart = true;
-        keyvals.buttonStart = false;
+        if(simulator_running) {
+          buttonStart = true;
+          keyvals.buttonStart = false;
+          printf("Start\n");
+        } else {
+          buttonStart = false;
+          keyvals.buttonStart = false;
+          printf("No simulator node found, ignoring input.\n");
+        }
       } else {
         buttonStart = false;
       }
       if(keyvals.buttonGreen) {
-        buttonGreen = true;
-        keyvals.buttonGreen = false;
+        if(simulator_running) {
+          buttonGreen = true;
+          keyvals.buttonGreen = false;
+          printf("Green\n");
+        } else {
+          buttonGreen = false;
+          keyvals.buttonGreen = false;
+          printf("No simulator node found, ignoring input.\n");
+        }
       } else {
         buttonGreen = false;
       }
       if(keyvals.buttonStop) {
-        buttonStop = true;
-        keyvals.buttonStop = false;
+        if(simulator_running) {
+          buttonStop = true;
+          keyvals.buttonStop = false;
+          printf("Stop\n");
+        } else {
+          buttonStop = false;
+          keyvals.buttonStop = false;
+          printf("No simulator node found, ignoring input.\n");
+        }
       } else {
         buttonStop = false;
       }
       if(keyvals.buttonBlue) {
-        buttonBlue = true;
-        keyvals.buttonBlue = false;
+        if(simulator_running) {
+          buttonBlue = true;
+          keyvals.buttonBlue = false;
+          printf("Blue\n");
+        } else {
+          buttonBlue = false;
+          keyvals.buttonBlue = false;
+          printf("No simulator node found, ignoring input.\n");
+        }
       } else {
         buttonBlue = false;
       }
       if(keyvals.buttonYellow) {
-        buttonYellow = true;
-        keyvals.buttonYellow = false;
+        if(simulator_running) {
+          buttonYellow = true;
+          keyvals.buttonYellow = false;
+          printf("Yellow\n");
+        } else {
+          buttonYellow = false;
+          keyvals.buttonYellow = false;
+          printf("No simulator node found, ignoring input.\n");
+        }
       } else {
         buttonYellow = false;
       }
