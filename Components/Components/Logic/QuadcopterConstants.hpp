@@ -34,12 +34,17 @@ class QuadcopterConstants {
     float const perCellLowVoltage = 3.0f;  //[V]
     lowBatteryThreshold  = 0.0f;//invalid
 
+
     switch (t) {
       case QC_TYPE_CF_STANDARD:
         mass = 38e-3;
         inertia_xx = 16e-6f;
         inertia_zz = 29e-6f;
         armLength = 46e-3f;
+
+        IMU_yaw=0;
+        IMU_pitch=0;
+        IMU_row=0;
 
         propellerThrustFromSpeedSqr = float(3.58e-8f);  //[N/(rad/s)**2] Standard CF motors and props
         propellerTorqueFromThrust = 0.0006;  //[N.m/N]
@@ -64,6 +69,10 @@ class QuadcopterConstants {
         inertia_zz = 60e-6f;
         armLength = 48e-3f;
 
+        IMU_yaw=0;
+        IMU_pitch=0;
+        IMU_row=0;
+
         propellerThrustFromSpeedSqr = float(4.14e-8f);  //[N/(rad/s)**2]  //Standard CF motors and props
         propellerTorqueFromThrust = 0.001;  //??? [N.m/N]
         prop0SpinDir = 1;  //prop zero spins upwards
@@ -85,6 +94,11 @@ class QuadcopterConstants {
         inertia_xx = 1;
         inertia_zz = 1;
         armLength = 1;
+
+        IMU_yaw=0;
+        IMU_pitch=0;
+        IMU_row=0;
+
         propellerThrustFromSpeedSqr = 0;
         propellerTorqueFromThrust = 0;
         maxThrustValue = 0;
@@ -102,6 +116,10 @@ class QuadcopterConstants {
         inertia_xx = 0.004406f; // Measured from CAD, [kg*m^2]
         inertia_zz = 0.008611f;
         armLength = 0.166f;
+
+        IMU_yaw=0;   //[rad]
+        IMU_pitch=0;
+        IMU_row=0;
 
         // Measured using test stand. Speeds measured with optical tachometer.
         // Data is here under "Propeller 2": https://docs.google.com/spreadsheets/d/1G8jk59uORHqtUQ7bAEJloMTFE8x1uWwJqDx5DdCS6mc/edit?usp=sharing
@@ -135,6 +153,11 @@ class QuadcopterConstants {
         inertia_xx = 1;
         inertia_zz = 1;
         armLength = 1;
+
+        IMU_yaw=0;
+        IMU_pitch=0;
+        IMU_row=0;
+
         propellerThrustFromSpeedSqr = 0;
         propellerTorqueFromThrust = 0;
         maxThrustValue = 0;
@@ -209,6 +232,11 @@ class QuadcopterConstants {
   float attControl_timeConst_xy;
   float angVelControl_timeConst_z;
   float attControl_timeConst_z;
+
+  //IMU frame's rotation angles w.r.t. UAV's frame
+  float IMU_yaw; //[rad]
+  float IMU_pitch;
+  float IMU_row;
 
   float lowBatteryThreshold;
 

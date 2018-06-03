@@ -35,7 +35,9 @@ class QuadcopterLogic {
   void SetIMUMeasurementRateGyro(float x, float y, float z) {
     _imuRateGyro.isNew = true;
     _imuRateGyro.count++;
-    _imuRateGyro.rawMeas = Vec3f(x, y, z);
+    _imuRateGyro.rawMeas.x = _R[0]*x+_R[1]*y+_R[2]*z;
+    _imuRateGyro.rawMeas.y = _R[3]*x+_R[4]*y+_R[5]*z;
+    _imuRateGyro.rawMeas.z = _R[6]*x+_R[7]*y+_R[8]*z;
     _imuRateGyro.filteredMeas = _gyrolowpassfilter.Apply(
         _imuRateGyro.rawMeas - _gyroCalibrationBias);
   }
@@ -43,7 +45,9 @@ class QuadcopterLogic {
   void SetIMUMeasurementAccelerometer(float x, float y, float z) {
     _imuAccelerometer.isNew = true;
     _imuAccelerometer.count++;
-    _imuAccelerometer.rawMeas = Vec3f(x, y, z);
+    _imuAccelerometer.rawMeas.x = _R[0]*x+_R[1]*y+_R[2]*z;
+    _imuAccelerometer.rawMeas.y = _R[3]*x+_R[4]*y+_R[5]*z;
+    _imuAccelerometer.rawMeas.z = _R[6]*x+_R[7]*y+_R[8]*z;
     _imuAccelerometer.filteredMeas = _accellowpassfilter.Apply(
         _imuAccelerometer.rawMeas);
   }
@@ -247,6 +251,17 @@ class QuadcopterLogic {
   float _desMotorSpeeds[4];  //[rad/s]
   float _desMotorForcesForTelemetry[4];  //[N]
   float _mass;  //[kg]
+
+  float _IMU_yaw; //[rad]
+  float _IMU_pitch;
+  float _IMU_row;
+  /*
+   * Rotation Matrix =
+   *    [[R[0], R[1], R[2]],
+   *     [R[3], R[4], R[5]],
+   *     [R[6], R[7], R[8]]]
+   */
+  float _R[9];
 
   struct {
     bool isNew;
