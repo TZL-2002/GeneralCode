@@ -34,7 +34,6 @@ class QuadcopterConstants {
     float const perCellLowVoltage = 3.0f;  //[V]
     lowBatteryThreshold  = 0.0f;//invalid
 
-
     switch (t) {
       case QC_TYPE_CF_STANDARD:
         mass = 38e-3;
