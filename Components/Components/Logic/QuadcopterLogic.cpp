@@ -104,20 +104,8 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
 
   _IMU_yaw = consts.IMU_yaw;
   _IMU_pitch = consts.IMU_pitch;
-  _IMU_row = consts.IMU_row;
-  _R[0] = cosf(_IMU_yaw) * cosf(_IMU_pitch);
-  _R[1] = -sinf(_IMU_yaw) * cosf(_IMU_pitch);
-  _R[2] = sinf(_IMU_pitch);
-  _R[3] = cosf(_IMU_yaw) * sinf(_IMU_pitch) * sinf(_IMU_row)
-      + sinf(_IMU_yaw) * cosf(_IMU_row);
-  _R[4] = -sinf(_IMU_yaw) * sinf(_IMU_pitch) * sinf(_IMU_row)
-      + cosf(_IMU_yaw) * cosf(_IMU_pitch);
-  _R[5] = -cosf(_IMU_pitch) * sinf(_IMU_row);
-  _R[6] = -cosf(_IMU_yaw) * sinf(_IMU_pitch) * cosf(_IMU_row)
-      + sinf(_IMU_yaw) * sinf(_IMU_row);
-  _R[7] = sinf(_IMU_yaw) * sinf(_IMU_pitch) * cosf(_IMU_row)
-      + cosf(_IMU_yaw) * sinf(_IMU_row);
-  _R[8] = cosf(_IMU_pitch) * cosf(_IMU_row);
+  _IMU_roll = consts.IMU_roll;
+  _R = Rotationf::FromEulerYPR(_IMU_yaw,_IMU_pitch,_IMU_roll);
 
   _monitorBattery.criticalBatteryThreshold = consts.lowBatteryThreshold;
   _monitorBattery.warningBatteryThreshold = 1.05f

@@ -43,7 +43,7 @@ class QuadcopterConstants {
 
         IMU_yaw=0;
         IMU_pitch=0;
-        IMU_row=0;
+        IMU_roll=0;
 
         propellerThrustFromSpeedSqr = float(3.58e-8f);  //[N/(rad/s)**2] Standard CF motors and props
         propellerTorqueFromThrust = 0.0006;  //[N.m/N]
@@ -70,7 +70,7 @@ class QuadcopterConstants {
 
         IMU_yaw=0;
         IMU_pitch=0;
-        IMU_row=0;
+        IMU_roll=0;
 
         propellerThrustFromSpeedSqr = float(4.14e-8f);  //[N/(rad/s)**2]  //Standard CF motors and props
         propellerTorqueFromThrust = 0.001;  //??? [N.m/N]
@@ -96,7 +96,7 @@ class QuadcopterConstants {
 
         IMU_yaw=0;
         IMU_pitch=0;
-        IMU_row=0;
+        IMU_roll=0;
 
         propellerThrustFromSpeedSqr = 0;
         propellerTorqueFromThrust = 0;
@@ -118,7 +118,7 @@ class QuadcopterConstants {
 
         IMU_yaw=0;   //[rad]
         IMU_pitch=0;
-        IMU_row=0;
+        IMU_roll=0;
 
         // Measured using test stand. Speeds measured with optical tachometer.
         // Data is here under "Propeller 2": https://docs.google.com/spreadsheets/d/1G8jk59uORHqtUQ7bAEJloMTFE8x1uWwJqDx5DdCS6mc/edit?usp=sharing
@@ -155,7 +155,7 @@ class QuadcopterConstants {
 
         IMU_yaw=0;
         IMU_pitch=0;
-        IMU_row=0;
+        IMU_roll=0;
 
         propellerThrustFromSpeedSqr = 0;
         propellerTorqueFromThrust = 0;
@@ -235,7 +235,7 @@ class QuadcopterConstants {
   //IMU frame's rotation angles w.r.t. UAV's frame
   float IMU_yaw; //[rad]
   float IMU_pitch;
-  float IMU_row;
+  float IMU_roll;
 
   float lowBatteryThreshold;
 
