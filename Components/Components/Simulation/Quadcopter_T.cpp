@@ -78,6 +78,11 @@ Quadcopter_T<logicType>::Quadcopter_T(
   _battVoltage = consts.lowBatteryThreshold + 0.5;
   _battCurrent = -1.0;
 
+  _IMU_yaw = consts.IMU_yaw;
+  _IMU_pitch = consts.IMU_pitch;
+  _IMU_roll = consts.IMU_roll;
+  _R = Rotationd::FromEulerYPR(_IMU_yaw,_IMU_pitch,_IMU_roll);
+
   _logic.Initialise(quadcopterType, id);
 }
 
@@ -161,6 +166,7 @@ void Quadcopter_T<logicType>::Run() {
     _logic.SetBatteryMeasurement(_battVoltage, _battCurrent);
 
     Vec3f rateGyroMeas(_angVel);  // TODO + noise, scaling error, biases
+    rateGyroMeas = _R.Inverse()*rateGyroMeas; // Rotate IMU measurements based on IMU orientation
     rateGyroMeas += Vec3f(float(_normalDistribution(_generator)),
                           float(_normalDistribution(_generator)),
                           float(_normalDistribution(_generator)))
@@ -169,6 +175,7 @@ void Quadcopter_T<logicType>::Run() {
                                      rateGyroMeas.z);
 
     Vec3f accMeas = Vec3f(_att.Inverse() * (acc + Vec3d(0, 0, 9.81)));  // TODO + noise, scaling error, biases
+    accMeas = _R.Inverse()*accMeas; // Rotate IMU measurements based on IMU orientation
     accMeas += Vec3f(float(_normalDistribution(_generator)),
                      float(_normalDistribution(_generator)),
                      float(_normalDistribution(_generator)))
