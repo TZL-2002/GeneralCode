@@ -16,6 +16,7 @@ MocapStateEstimator::MocapStateEstimator(BaseTimer* const masterTimer,
       _initialized(false),
       _predictionPipe(masterTimer, standardCommunicationsDelay) {
   _numMeasRejected = 0;
+  _numMeasRejectedConsecutively = 0;
 
   _measRejectDist = 6.0;
 
