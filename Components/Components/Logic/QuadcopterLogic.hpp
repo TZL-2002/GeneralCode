@@ -251,7 +251,7 @@ class QuadcopterLogic {
   float _IMU_yaw; //[rad]
   float _IMU_pitch;
   float _IMU_roll;
-  Rotationf _R; //rotation matrix correponds to IMU's rotation
+  Matrix<float, 3, 3> _R; // Rotation matrix corresponding to IMU's rotation
 
   struct {
     bool isNew;

@@ -105,7 +105,7 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   _IMU_yaw = consts.IMU_yaw;
   _IMU_pitch = consts.IMU_pitch;
   _IMU_roll = consts.IMU_roll;
-  _R = Rotationf::FromEulerYPR(_IMU_yaw,_IMU_pitch,_IMU_roll);
+  _R = Rotationf::FromEulerYPR(_IMU_yaw,_IMU_pitch,_IMU_roll).GetRotationMatrix();
 
   _monitorBattery.criticalBatteryThreshold = consts.lowBatteryThreshold;
   _monitorBattery.warningBatteryThreshold = 1.05f
