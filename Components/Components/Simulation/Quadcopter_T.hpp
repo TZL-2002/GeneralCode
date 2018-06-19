@@ -123,7 +123,7 @@ class Quadcopter_T : public SimulationObject6DOF {
   float _IMU_yaw; //[rad]
   float _IMU_pitch;
   float _IMU_roll;
-  Rotationf _R; //rotation matrix correponds to IMU's rotation
+  Matrix<float, 3, 3> _R_inverse; //rotation matrix correponds to IMU's rotation
 };
 
 typedef Quadcopter_T<Onboard::QuadcopterLogic> Quadcopter;
