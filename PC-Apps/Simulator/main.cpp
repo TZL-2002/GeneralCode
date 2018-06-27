@@ -45,7 +45,7 @@ int main(void) {
   //Create the quadcopter:
   uint8_t vehicleId = 1;  //For UWB network, commands, etc.
   Onboard::QuadcopterConstants::QuadcopterType quadcopterType =
-      Onboard::QuadcopterConstants::QC_TYPE_CF_STANDARD;
+      Onboard::QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS;
 
   Onboard::QuadcopterConstants vehConsts(quadcopterType);
   //Create the quadcopter:
@@ -58,10 +58,10 @@ int main(void) {
   double propTorqueFromSpeedSqr = vehConsts.propellerTorqueFromThrust
       * vehConsts.propellerThrustFromSpeedSqr;
 
-  double motorTimeConst = 0.00;  //totally made up. [s]
-  double motorInertia = 0;  //Motor & Propeller. Set to zero for now. [kg.m**2]
-  double motorMinSpeed = 0;  //[rad/s]
-  double motorMaxSpeed = 2700;  //[rad/s]
+  double motorTimeConst = vehConsts.motorTimeConst;  //totally made up. [s]
+  double motorInertia = vehConsts.motorInertia;  //Motor & Propeller. Set to zero for now. [kg.m**2]
+  double motorMinSpeed = vehConsts.motorMinSpeed;  //[rad/s]
+  double motorMaxSpeed = vehConsts.motorMaxSpeed;  //[rad/s]
 
   Vec3d centreOfMassError = Vec3d(0, 0, 0);
 
