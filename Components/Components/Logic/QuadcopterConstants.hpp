@@ -264,7 +264,9 @@ class QuadcopterConstants {
   float propellerThrustFromSpeedSqr, propellerTorqueFromThrust, maxThrustValue;
   int prop0SpinDir;
   float linDragCoeffBx, linDragCoeffBy, linDragCoeffBz;
-  float motorTimeConst, motorInertia, motorMinSpeed, motorMaxSpeed;
+
+  // motorInertia is the inertia of the combined motor rotor and propeller
+  float motorTimeConst, motorInertia, motorMinSpeed, motorMaxSpeed; // Units in [s], [kg*m**2], [rad/s], [rad/s]
 
   // Constants mapping desired crazyflie motor speed and current battery level to PWM (used by cf_motors)
   float CFspeedToPWMConsts[3][2];
@@ -298,7 +300,7 @@ class QuadcopterConstants {
      * output is 255 (i.e. full duty cycle). Assume the battery is fully charged.
      */
     int MAX_PWM = 255; // Corresponds to fully duty cycle
-    int MAX_BATT = 4.1; // Voltage of battery at maximum charge
+    float MAX_BATT = 4.1; // Voltage of battery at maximum charge
 
     float k_1 = CFspeedToPWMConstsIn[0][0] + CFspeedToPWMConstsIn[0][1] * MAX_BATT;
     float k_2 = CFspeedToPWMConstsIn[1][0] + CFspeedToPWMConstsIn[1][1] * MAX_BATT;
