@@ -62,7 +62,7 @@ class QuadcopterConstants {
         CFspeedToPWMConsts[2][0] = -1.59346434e-05f;
         CFspeedToPWMConsts[2][1] = 1.53209239e-05f;
         motorMaxSpeed = GetMaxCFSpeedFromPWMConsts(CFspeedToPWMConsts);
-        maxThrustValue = 4*propellerThrustFromSpeedSqr*powf(motorMaxSpeed,2);
+        maxThrustPerPropeller = propellerThrustFromSpeedSqr*powf(motorMaxSpeed,2);
 
         angVelControl_timeConst_xy = 0.04f;
         attControl_timeConst_xy = 0.40f;
@@ -96,7 +96,7 @@ class QuadcopterConstants {
         CFspeedToPWMConsts[2][0] = -1.34462353e-04f;
         CFspeedToPWMConsts[2][1] = 3.57662798e-05f;
         motorMaxSpeed = GetMaxCFSpeedFromPWMConsts(CFspeedToPWMConsts);
-        maxThrustValue = 4*propellerThrustFromSpeedSqr*powf(motorMaxSpeed,2);
+        maxThrustPerPropeller = propellerThrustFromSpeedSqr*powf(motorMaxSpeed,2);
 
         lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo
 
@@ -120,7 +120,7 @@ class QuadcopterConstants {
 
         propellerThrustFromSpeedSqr = 0;
         propellerTorqueFromThrust = 0;
-        maxThrustValue = 0;
+        maxThrustPerPropeller = 0;
         prop0SpinDir = 0;
 
         CFspeedToPWMConsts[0][0] = 0.0f;
@@ -157,7 +157,7 @@ class QuadcopterConstants {
         ESCspeedToPWMConsts[0] = 972.0f;
         ESCspeedToPWMConsts[1] = 0.742f;
         motorMaxSpeed = GetMaxESCSpeedFromPWMConsts(ESCspeedToPWMConsts);
-        maxThrustValue = 4*propellerThrustFromSpeedSqr*powf(motorMaxSpeed,2);
+        maxThrustPerPropeller = propellerThrustFromSpeedSqr*powf(motorMaxSpeed,2);
 
         lowBatteryThreshold = 3*perCellLowVoltage; //3 cell lipo
 
@@ -188,7 +188,7 @@ class QuadcopterConstants {
 
         propellerThrustFromSpeedSqr = 0;
         propellerTorqueFromThrust = 0;
-        maxThrustValue = 0;
+        maxThrustPerPropeller = 0;
         prop0SpinDir = 0;
 
         CFspeedToPWMConsts[0][0] = 0;
@@ -261,7 +261,7 @@ class QuadcopterConstants {
   }
 
   float mass, inertia_xx, inertia_zz, armLength;
-  float propellerThrustFromSpeedSqr, propellerTorqueFromThrust, maxThrustValue;
+  float propellerThrustFromSpeedSqr, propellerTorqueFromThrust, maxThrustPerPropeller;
   int prop0SpinDir;
   float linDragCoeffBx, linDragCoeffBy, linDragCoeffBz;
 
