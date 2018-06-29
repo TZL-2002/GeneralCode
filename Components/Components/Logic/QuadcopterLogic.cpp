@@ -116,7 +116,7 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   float propellerTorqueFromThrust = consts.propellerTorqueFromThrust;
   int prop0SpinDir = consts.prop0SpinDir;
 
-  float maxThrustValue = consts.maxThrustValue;
+  float maxThrustPerPropeller = consts.maxThrustPerPropeller;
 
   //assign the crazyflie motors (map from PWM ID to the motor location)
   uint8_t motorID_FrRi = 0;
@@ -142,7 +142,7 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   _mixer.SetParameters(quadArmLength, propellerThrustFromSpeedSqr,
                        propellerTorqueFromThrust, prop0SpinDir, motorID_FrRi,
                        motorID_ReRi, motorID_ReLe, motorID_FrLe,
-                       maxThrustValue);
+                       maxThrustPerPropeller);
 
   _timer.Reset();
 
