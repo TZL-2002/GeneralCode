@@ -28,7 +28,7 @@ double const MAX_CALIB_POS_ERR = 1.0;  //[m]
 double const MAX_CALIB_VEL_ERR = 0.4;  //[m/s]
 double const CALIBRATION_TIME = 10.0;  //[s]
 
-double const CALIB_HEIGHT = 1.25; // [m]
+double const CALIB_HEIGHT = 1.25;  // [m]
 
 bool useJoystick = true;
 
@@ -91,8 +91,7 @@ int main(int argc, char **argv) {
       "mocap_output" + std::to_string(vehicleId), 1, callback_estimator);
   ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
                                             callback_joystick);
-  ros::Publisher pubEstimate = n
-      .advertise<hiperlab_rostools::estimator_output>(
+  ros::Publisher pubEstimate = n.advertise<hiperlab_rostools::estimator_output>(
       "estimator" + std::to_string(vehicleId), 1);
   ros::Publisher pubCmd = n.advertise<hiperlab_rostools::radio_command>(
       "radio_command" + std::to_string(vehicleId), 1);
@@ -105,10 +104,11 @@ int main(int argc, char **argv) {
   SafetyNet safetyNet;
 
   Onboard::QuadcopterConstants::QuadcopterType quadcopterType =
-        Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehicleId);
+      Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehicleId);
   Onboard::QuadcopterConstants vehConsts(quadcopterType);
   ctrl.SetParameters(vehConsts.posControl_natFreq, vehConsts.posControl_damping,
-                     vehConsts.attControl_timeConst_xy, vehConsts.attControl_timeConst_z);
+                     vehConsts.attControl_timeConst_xy,
+                     vehConsts.attControl_timeConst_z);
 
   Vec3d desiredPosition(0, 0, CALIB_HEIGHT);
   double desiredYawAngle = 0 * M_PI / 180.0;
@@ -230,6 +230,11 @@ int main(int argc, char **argv) {
         if (stageChange) {
           cout << "Taking off\n";
           initPosition = estState.pos;
+
+          desiredPosition.x = est->GetPrediction(0).pos.x;
+          desiredPosition.y = est->GetPrediction(0).pos.y;
+          cout << "Desired position setpoint updated = <" << desiredPosition.x
+               << "," << desiredPosition.y << "," << desiredPosition.z << ">\n";
         }
 
         if (!safetyNet.GetIsSafe()) {
@@ -315,7 +320,9 @@ int main(int argc, char **argv) {
             static unsigned counter = 0;
             counter++;
             if (counter > 50) {
-              printf("pos err = %3.3fm, vel err = %3.3fm/s (max: %3.3f, %3.3f)\n", posErr, velErr, MAX_CALIB_POS_ERR, MAX_CALIB_VEL_ERR);
+              printf(
+                  "pos err = %3.3fm, vel err = %3.3fm/s (max: %3.3f, %3.3f)\n",
+                  posErr, velErr, MAX_CALIB_POS_ERR, MAX_CALIB_VEL_ERR);
               counter = 0;
             }
           }
@@ -409,8 +416,8 @@ int main(int argc, char **argv) {
           }
 
           ctrl.Run(estState.pos, estState.vel, estState.att, cmdPos,
-                   Vec3d(0, 0, -LANDING_SPEED), Vec3d(0, 0, 0), desiredYawAngle, cmdAngVel,
-                   cmdThrust);
+                   Vec3d(0, 0, -LANDING_SPEED), Vec3d(0, 0, 0), desiredYawAngle,
+                   cmdAngVel, cmdThrust);
 
           //Tell the estimator:
           est->SetPredictedValues(
