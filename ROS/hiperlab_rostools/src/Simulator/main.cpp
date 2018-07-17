@@ -153,10 +153,10 @@ int main(int argc, char **argv) {
     double propTorqueFromSpeedSqr = vehConsts.propellerTorqueFromThrust
         * vehConsts.propellerThrustFromSpeedSqr;
 
-    double motorTimeConst = 0.004;  //totally made up. [s]
-    double motorInertia = 0;  //Motor & Propeller. Set to zero for now. [kg.m**2]
-    double motorMinSpeed = 0;  //[rad/s]
-    double motorMaxSpeed = 2700;  //[rad/s]
+    double motorTimeConst = vehConsts.motorTimeConst;  // [s]
+    double motorInertia = vehConsts.motorInertia;  // [kg.m**2]
+    double motorMinSpeed = vehConsts.motorMinSpeed;  // [rad/s]
+    double motorMaxSpeed = vehConsts.motorMaxSpeed;  // [rad/s]
 
     Vec3d centreOfMassError = Vec3d(0, 0, 0);
 

@@ -83,15 +83,152 @@ void ExampleVehicleStateMachine::Initialize(int id, std::string name,
 }
 
 void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
-  //Publish estimator data:
-  hiperlab_rostools::estimator_output estOutMsg;
-  estOutMsg.header.stamp = ros::Time::now();
-  estOutMsg.vehicleID = _est->GetID();
 
+  // Check for flight stage change
+  bool stageChange = _flightStage != _lastFlightStage;
+  _lastFlightStage = _flightStage;
+  if (stageChange) {
+    _stageTimer->Reset();
+  }
+
+  // Get the current state estimate and publish to ROS
   MocapStateEstimator::MocapEstimatedState estState = _est->GetPrediction(
       _systemLatencyTime);
   _safetyNet->UpdateWithEstimator(estState,
                                   _est->GetTimeSinceLastGoodMeasurement());
+  PublishEstimate(estState);
+
+  // Create radio message depending on the current flight stage
+  hiperlab_rostools::radio_command cmdMsg;
+  uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
+  switch (_flightStage) {
+    case StageWaitForStart:
+      if (stageChange) {
+        cout << _name << "Waiting for start signal.\n";
+      }
+      if (shouldStart) {
+        _flightStage = StageTakeoff;
+      }
+      break;
+
+    case StageTakeoff:
+      if (stageChange) {
+        cout << _name << "Taking off\n";
+        _initPosition = estState.pos;
+      }
+
+      if (!_safetyNet->GetIsSafe()) {
+        _flightStage = StageEmergency;
+      }
+
+      {
+        double const takeOffTime = 2.0;  //[s]
+        double frac = _stageTimer->GetSeconds<double>() / takeOffTime;
+        if (frac >= 1.0) {
+          _flightStage = StageFlight;
+          frac = 1.0;
+        }
+        Vec3d cmdPos = (1 - frac) * _initPosition + frac * _desiredPosition;
+        cmdMsg = RunControllerAndUpdateEstimator(estState, cmdPos, Vec3d(0, 0, 0), Vec3d(0, 0, 0));
+      }
+
+      if(HaveLowBattery()){
+        printf("LOW BATTERY!\n");
+        _flightStage = StageLanding;
+      }
+      break;
+
+    case StageFlight:
+      if (stageChange) {
+        cout << _name << "Entering flight stage.\n";
+      }
+
+      if (!_safetyNet->GetIsSafe()) {
+        _flightStage = StageEmergency;
+      }
+
+      if(HaveLowBattery()){
+        printf("LOW BATTERY!\n");
+        _flightStage = StageLanding;
+      }
+
+      cmdMsg = RunControllerAndUpdateEstimator(estState, _desiredPosition, Vec3d(0, 0, 0), Vec3d(0, 0, 0));
+
+      if (shouldStop) {
+        _flightStage = StageLanding;
+      }
+      break;
+
+    case StageLanding:
+      if (stageChange) {
+        cout << _name << "Starting landing.\n";
+      }
+
+      if (!_safetyNet->GetIsSafe()) {
+        _flightStage = StageEmergency;
+      }
+
+      {
+        double const LANDING_SPEED = 0.5;  //m/s
+        Vec3d cmdPos = _desiredPosition
+            + _stageTimer->GetSeconds<double>() * Vec3d(0, 0, -LANDING_SPEED);
+        if (cmdPos.z < 0) {
+          _flightStage = StageComplete;
+        }
+        cmdMsg = RunControllerAndUpdateEstimator(estState, cmdPos, Vec3d(0, 0, -LANDING_SPEED), Vec3d(0, 0, 0));
+      }
+      break;
+
+    case StageComplete:
+      if (stageChange) {
+        cout << _name << "Landing complete. Idling.\n";
+      }
+
+      {
+        _est->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
+
+        //Publish the commands:
+        RadioTypes::RadioMessageDecoded::CreateIdleCommand(_id, 0, rawMsg);
+        for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
+          cmdMsg.raw[i] = rawMsg[i];
+        }
+        cmdMsg.debugtype = RadioTypes::idleCommand;
+      }
+
+      if (_stageTimer->GetSeconds<double>() > 1.0) {
+        cout << _name << "Exiting.\n";
+        _vehicleIsReadyForProgramToExit = true;
+      }
+      break;
+
+    default:
+    case StageEmergency:
+      if (stageChange) {
+        cout << _name << "Emergency stage! Safety net = <"
+             << _safetyNet->GetStatusString() << ">.\n";
+      }
+
+      RadioTypes::RadioMessageDecoded::CreateKillOneCommand(_id, 0, rawMsg);
+      for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
+        cmdMsg.raw[i] = rawMsg[i];
+      }
+      cmdMsg.debugtype = RadioTypes::emergencyKillOne;
+      break;
+  }
+
+  cmdMsg.header.stamp = ros::Time::now();
+  cmdMsg.vehicleID = _id;
+
+  _pubCmd->publish(cmdMsg);
+
+}
+
+void ExampleVehicleStateMachine::PublishEstimate(MocapStateEstimator::MocapEstimatedState estState){
+  // Publish the current state estimate
+
+  hiperlab_rostools::estimator_output estOutMsg;
+  estOutMsg.header.stamp = ros::Time::now();
+  estOutMsg.vehicleID = _est->GetID();
 
   estOutMsg.posx = estState.pos.x;
   estOutMsg.posy = estState.pos.y;
@@ -115,200 +252,38 @@ void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
   estOutMsg.angvelz = estState.angVel.z;
 
   _pubEstimate->publish(estOutMsg);
+}
 
-  hiperlab_rostools::radio_command cmdMsg;
+hiperlab_rostools::radio_command ExampleVehicleStateMachine::RunControllerAndUpdateEstimator(
+                                  MocapStateEstimator::MocapEstimatedState estState,
+                                  Vec3d desPos, Vec3d desVel, Vec3d desAcc) {
+  // Run the rates controller
+  Vec3d cmdAngVel;
+  double cmdThrust;
+  _ctrl->Run(estState.pos, estState.vel, estState.att, desPos,
+             desVel, desAcc, _desiredYawAngle, cmdAngVel,
+             cmdThrust);
+
+  //Tell the estimator:
+  _est->SetPredictedValues(
+      cmdAngVel,
+      (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
+
+  //Create and return the radio command
   uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
-
-  //use this to detect a change in the state machine
-  bool stageChange = _flightStage != _lastFlightStage;
-  _lastFlightStage = _flightStage;
-  if (stageChange) {
-    _stageTimer->Reset();
-  }
-
-  switch (_flightStage) {
-    case StageWaitForStart:
-      if (stageChange) {
-        cout << _name << "Waiting for start signal.\n";
-      }
-      if (shouldStart) {
-        _flightStage = StageTakeoff;
-      }
-      break;
-
-    case StageTakeoff:
-      if (stageChange) {
-        cout << _name << "Taking off\n";
-        _initPosition = estState.pos;
-      }
-
-      if (!_safetyNet->GetIsSafe()) {
-        _flightStage = StageEmergency;
-      }
-
-      {
-        Vec3d cmdAngVel;
-        double cmdThrust;
-        double const takeOffTime = 2.0;  //[s]
-        double frac = _stageTimer->GetSeconds<double>() / takeOffTime;
-        if (frac >= 1.0) {
-          _flightStage = StageFlight;
-          frac = 1.0;
-        }
-        Vec3d cmdPos = (1 - frac) * _initPosition + frac * _desiredPosition;
-        _ctrl->Run(estState.pos, estState.vel, estState.att, cmdPos,
-                   Vec3d(0, 0, 0), Vec3d(0, 0, 0), _desiredYawAngle, cmdAngVel,
-                   cmdThrust);
-
-        //Tell the estimator:
-        _est->SetPredictedValues(
-            cmdAngVel,
-            (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
-
-        //Publish the commands:
-        RadioTypes::RadioMessageDecoded::CreateRatesCommand(_id, 0,
-                                                            float(cmdThrust),
-                                                            Vec3f(cmdAngVel),
-                                                            rawMsg);
-        cmdMsg.debugvals[0] = float(cmdThrust);
-        cmdMsg.debugvals[1] = float(cmdAngVel.x);
-        cmdMsg.debugvals[2] = float(cmdAngVel.y);
-        cmdMsg.debugvals[3] = float(cmdAngVel.z);
-        cmdMsg.debugtype = RadioTypes::externalRatesCmd;
-
-      }
-
-      if(HaveLowBattery()){
-        printf("LOW BATTERY!\n");
-        _flightStage = StageLanding;
-      }
-      break;
-
-    case StageFlight:
-      if (stageChange) {
-        cout << _name << "Entering flight stage.\n";
-      }
-
-      if (!_safetyNet->GetIsSafe()) {
-        _flightStage = StageEmergency;
-      }
-
-      if(HaveLowBattery()){
-        printf("LOW BATTERY!\n");
-        _flightStage = StageLanding;
-      }
-
-      {
-        Vec3d cmdAngVel;
-        double cmdThrust;
-        _ctrl->Run(estState.pos, estState.vel, estState.att, _desiredPosition,
-                   Vec3d(0, 0, 0), Vec3d(0, 0, 0), _desiredYawAngle, cmdAngVel,
-                   cmdThrust);
-
-        //Tell the estimator:
-        _est->SetPredictedValues(
-            cmdAngVel,
-            (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
-
-        //Publish the commands:
-        RadioTypes::RadioMessageDecoded::CreateRatesCommand(_id, 0,
-                                                            float(cmdThrust),
-                                                            Vec3f(cmdAngVel),
-                                                            rawMsg);
-        cmdMsg.debugvals[0] = float(cmdThrust);
-        cmdMsg.debugvals[1] = float(cmdAngVel.x);
-        cmdMsg.debugvals[2] = float(cmdAngVel.y);
-        cmdMsg.debugvals[3] = float(cmdAngVel.z);
-        cmdMsg.debugtype = RadioTypes::externalRatesCmd;
-
-      }
-
-      if (shouldStop) {
-        _flightStage = StageLanding;
-      }
-
-      break;
-
-    case StageLanding:
-      if (stageChange) {
-        cout << _name << "Starting landing.\n";
-      }
-
-      if (!_safetyNet->GetIsSafe()) {
-        _flightStage = StageEmergency;
-      }
-
-      {
-        Vec3d cmdAngVel;
-        double cmdThrust;
-        double const LANDING_SPEED = 0.5;  //m/s
-        Vec3d cmdPos = _desiredPosition
-            + _stageTimer->GetSeconds<double>() * Vec3d(0, 0, -LANDING_SPEED);
-        if (cmdPos.z < 0) {
-          _flightStage = StageComplete;
-        }
-
-        _ctrl->Run(estState.pos, estState.vel, estState.att, cmdPos,
-                   Vec3d(0, 0, -LANDING_SPEED), Vec3d(0, 0, 0),
-                   _desiredYawAngle, cmdAngVel, cmdThrust);
-
-        //Tell the estimator:
-        _est->SetPredictedValues(
-            cmdAngVel,
-            (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
-
-        //Publish the commands:
-        RadioTypes::RadioMessageDecoded::CreateRatesCommand(_id, 0,
-                                                            float(cmdThrust),
-                                                            Vec3f(cmdAngVel),
-                                                            rawMsg);
-        cmdMsg.debugvals[0] = float(cmdThrust);
-        cmdMsg.debugvals[1] = float(cmdAngVel.x);
-        cmdMsg.debugvals[2] = float(cmdAngVel.y);
-        cmdMsg.debugvals[3] = float(cmdAngVel.z);
-        cmdMsg.debugtype = RadioTypes::externalRatesCmd;
-
-      }
-      break;
-
-    case StageComplete:
-      if (stageChange) {
-        cout << _name << "Landing complete. Idling.\n";
-      }
-
-      {
-        _est->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
-
-        //Publish the commands:
-        RadioTypes::RadioMessageDecoded::CreateIdleCommand(_id, 0, rawMsg);
-
-        cmdMsg.debugtype = RadioTypes::idleCommand;
-      }
-      if (_stageTimer->GetSeconds<double>() > 1.0) {
-        cout << _name << "Exiting.\n";
-        _vehicleIsReadyForProgramToExit = true;
-      }
-      break;
-
-    default:
-    case StageEmergency:
-      if (stageChange) {
-        cout << _name << "Emergency stage! Safety net = <"
-             << _safetyNet->GetStatusString() << ">.\n";
-      }
-
-      RadioTypes::RadioMessageDecoded::CreateKillOneCommand(_id, 0, rawMsg);
-      cmdMsg.debugtype = RadioTypes::emergencyKillOne;
-      break;
-
-  }
-
+  RadioTypes::RadioMessageDecoded::CreateRatesCommand(_id, 0,
+                                                      float(cmdThrust),
+                                                      Vec3f(cmdAngVel),
+                                                      rawMsg);
+  hiperlab_rostools::radio_command cmdMsg;
   for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
     cmdMsg.raw[i] = rawMsg[i];
   }
-  cmdMsg.header.stamp = ros::Time::now();
-  cmdMsg.vehicleID = _id;
+  cmdMsg.debugvals[0] = float(cmdThrust);
+  cmdMsg.debugvals[1] = float(cmdAngVel.x);
+  cmdMsg.debugvals[2] = float(cmdAngVel.y);
+  cmdMsg.debugvals[3] = float(cmdAngVel.z);
+  cmdMsg.debugtype = RadioTypes::externalRatesCmd;
 
-  _pubCmd->publish(cmdMsg);
-
+  return cmdMsg;
 }

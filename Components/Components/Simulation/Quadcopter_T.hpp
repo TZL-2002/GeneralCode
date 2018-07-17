@@ -119,6 +119,11 @@ class Quadcopter_T : public SimulationObject6DOF {
 
   Timer _timerOnboardLogic;
   double _onboardLogicPeriod;
+
+  float _IMU_yaw; //[rad]
+  float _IMU_pitch;
+  float _IMU_roll;
+  Rotationf _R; //rotation matrix correponds to IMU's rotation
 };
 
 typedef Quadcopter_T<Onboard::QuadcopterLogic> Quadcopter;

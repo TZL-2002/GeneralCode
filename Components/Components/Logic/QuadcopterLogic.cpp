@@ -101,6 +101,12 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   QuadcopterConstants consts(_quadType);
 
   _mass = consts.mass;
+
+  _IMU_yaw = consts.IMU_yaw;
+  _IMU_pitch = consts.IMU_pitch;
+  _IMU_roll = consts.IMU_roll;
+  _R = Rotationf::FromEulerYPR(_IMU_yaw,_IMU_pitch,_IMU_roll);
+
   _monitorBattery.criticalBatteryThreshold = consts.lowBatteryThreshold;
   _monitorBattery.warningBatteryThreshold = 1.05f
       * _monitorBattery.criticalBatteryThreshold;  //within 5%, hardcoded for now.
@@ -110,7 +116,7 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   float propellerTorqueFromThrust = consts.propellerTorqueFromThrust;
   int prop0SpinDir = consts.prop0SpinDir;
 
-  float maxThrustValue = consts.maxThrustValue;
+  float maxThrustPerPropeller = consts.maxThrustPerPropeller;
 
   //assign the crazyflie motors (map from PWM ID to the motor location)
   uint8_t motorID_FrRi = 0;
@@ -136,7 +142,7 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   _mixer.SetParameters(quadArmLength, propellerThrustFromSpeedSqr,
                        propellerTorqueFromThrust, prop0SpinDir, motorID_FrRi,
                        motorID_ReRi, motorID_ReLe, motorID_FrLe,
-                       maxThrustValue);
+                       maxThrustPerPropeller);
 
   _timer.Reset();
 

@@ -19,7 +19,7 @@ class QuadcopterMixer {
     _motorID[1] = 1;
     _motorID[2] = 2;
     _motorID[3] = 3;
-    _maxThrust = 1000000.0f;  //just a very large number
+    _maxThrustPerPropeller = 1000000.0f;  //just a very large number
 
     for (int i = 0; i < 4; i++) {
       _corrFac[i] = 1.0f;
@@ -30,11 +30,11 @@ class QuadcopterMixer {
                      float propellerTorqueFromThrust, int prop0SpinDir,
                      uint8_t motorID_FrRi, uint8_t motorID_ReRi,
                      uint8_t motorID_ReLe, uint8_t motorID_FrLe,
-                     float maxThrustVal) {
+                     float maxThrustPerPropeller) {
     _d = armLength / sqrtf(2.0f);
     _kt = prop0SpinDir * propellerTorqueFromThrust;
     _kf = propellerThrustFromSpeedSqr;
-    _maxThrust = maxThrustVal;
+    _maxThrustPerPropeller = maxThrustPerPropeller;
 
     _motorID[0] = motorID_FrRi;
     _motorID[1] = motorID_ReRi;
@@ -59,7 +59,7 @@ class QuadcopterMixer {
     //outF is the output (similar to pass-bz-reference)
 
     //saturate the thrust, if needed
-    float desF = totF > _maxThrust ? _maxThrust : totF;
+    float desF = totF > 4*_maxThrustPerPropeller ? 4*_maxThrustPerPropeller : totF;
 
     outF[_motorID[0]] = (-t.x / _d - t.y / _d - t.z / _kt + desF) / 4.0f;
     outF[_motorID[1]] = (-t.x / _d + t.y / _d + t.z / _kt + desF) / 4.0f;
@@ -92,7 +92,7 @@ class QuadcopterMixer {
   float _d;  //distance from COM to propeller centre, in each component (=armlength/sqrt(2))
   float _kt;  //prop torque constant, [N.m/N]
   float _kf;  //prop force constant, [N/(rad/s)**2]
-  float _maxThrust;  // a saturation on the thrust we produce, to ensure we have something left for attitude control.
+  float _maxThrustPerPropeller;  // a saturation on the thrust we produce, to ensure we have something left for attitude control.
   float _corrFac[4];  //propeller correction factors, per motor.
 
   /*Forces are assumed to be assigned as follows:
