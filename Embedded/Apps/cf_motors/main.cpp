@@ -57,51 +57,7 @@ float const battFiltConst = 0.01;
 
 using namespace Onboard;
 
-int currentQuadType = QuadcopterConstants::QC_TYPE_INVALID;
-
-float mapConst_k_1_0[QuadcopterConstants::QC_TYPE_COUNT];
-float mapConst_k_1_1[QuadcopterConstants::QC_TYPE_COUNT];
-float mapConst_k_2_0[QuadcopterConstants::QC_TYPE_COUNT];
-float mapConst_k_2_1[QuadcopterConstants::QC_TYPE_COUNT];
-float mapConst_k_3_0[QuadcopterConstants::QC_TYPE_COUNT];
-float mapConst_k_3_1[QuadcopterConstants::QC_TYPE_COUNT];
-
-void initConstants();
-
-void initConstants() {
-  //Populate the constants:
-  for (int i = 0; i < QuadcopterConstants::QC_TYPE_COUNT; i++) {
-    mapConst_k_1_0[i] = 0.0f;
-    mapConst_k_1_1[i] = 0.0f;
-    mapConst_k_2_0[i] = 0.0f;
-    mapConst_k_2_1[i] = 0.0f;
-    mapConst_k_3_0[i] = 0.0f;
-    mapConst_k_3_1[i] = 0.0f;
-  }
-
-//  param_get(param_find("QUADCOPTER_TYPE"), &quadType)
-
-  mapConst_k_1_0[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
-  mapConst_k_1_1[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
-  mapConst_k_2_0[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 1.0f;
-  mapConst_k_2_1[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
-  mapConst_k_3_0[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
-  mapConst_k_3_1[QuadcopterConstants::QC_TYPE_CF_FEEDTHROUGH] = 0.0f;
-
-  mapConst_k_1_0[QuadcopterConstants::QC_TYPE_CF_STANDARD] = -86.19993685f;
-  mapConst_k_1_1[QuadcopterConstants::QC_TYPE_CF_STANDARD] = 22.87189816f;
-  mapConst_k_2_0[QuadcopterConstants::QC_TYPE_CF_STANDARD] = 0.30208677f;
-  mapConst_k_2_1[QuadcopterConstants::QC_TYPE_CF_STANDARD] = -0.07345602f;
-  mapConst_k_3_0[QuadcopterConstants::QC_TYPE_CF_STANDARD] = -1.59346434e-05f;
-  mapConst_k_3_1[QuadcopterConstants::QC_TYPE_CF_STANDARD] = 1.53209239e-05f;
-
-  mapConst_k_1_0[QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS] = -379.31113434f;
-  mapConst_k_1_1[QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS] = 84.84738207f;
-  mapConst_k_2_0[QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS] = 0.65309704f;
-  mapConst_k_2_1[QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS] = -0.13852527f;
-  mapConst_k_3_0[QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS] = -1.34462353e-04f;
-  mapConst_k_3_1[QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS] = 3.57662798e-05f;
-}
+float CFspeedToPWMConsts[3][2];
 
 static void usage() {
   printf("usage:\n");
@@ -123,17 +79,14 @@ int pwm_value_from_speed(const float speed, float battV) {
     battV = MAX_BATT_V;
   }
 
-  float const k_1 = mapConst_k_1_0[currentQuadType]
-      + mapConst_k_1_1[currentQuadType] * battV;
-  float const k_2 = mapConst_k_2_0[currentQuadType]
-      + mapConst_k_2_1[currentQuadType] * battV;
-  float const k_3 = mapConst_k_3_0[currentQuadType]
-      + mapConst_k_3_1[currentQuadType] * battV;
+  float const k_1 = CFspeedToPWMConsts[0][0] + CFspeedToPWMConsts[0][1] * battV;
+  float const k_2 = CFspeedToPWMConsts[1][0] + CFspeedToPWMConsts[1][1] * battV;
+  float const k_3 = CFspeedToPWMConsts[2][0] + CFspeedToPWMConsts[2][1] * battV;
 
   int outpwm = int(k_1 + (k_2 + k_3 * speed) * speed);
 
   int const MIN_PWM = 0;
-  int const MAX_PWM = 210;
+  int const MAX_PWM = 255;
   if (outpwm < MIN_PWM) {
     return MIN_PWM;
   }
@@ -144,7 +97,6 @@ int pwm_value_from_speed(const float speed, float battV) {
 }
 
 int testMotors(float desiredSpeed[4]) {
-  initConstants();
   orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
   printf("orb_sub_battery  = %d\n", orb_sub_battery);
 
@@ -217,7 +169,6 @@ int testMotors(float desiredSpeed[4]) {
 }
 
 int cf_motors_thread(int argc, char *argv[]) {
-  initConstants();
   orb_sub_actuator_direct = orb_subscribe(ORB_ID(actuator_direct));
   orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
 
@@ -329,11 +280,22 @@ int cf_motors_thread(int argc, char *argv[]) {
 }
 
 int cf_motors_main(int argc, char *argv[]) {
-  initConstants();
 
   if (argc < 1) {
     usage();
     return -1;
+  }
+
+  int currentQuadType = QuadcopterConstants::QC_TYPE_INVALID;
+  if (0 != param_get(param_find("QUADCOPTER_TYPE"), &currentQuadType)) {
+    printf("Failed to get param <QUADCOPTER_TYPE>\n");
+    currentQuadType = QuadcopterConstants::QC_TYPE_INVALID;
+  }
+  QuadcopterConstants consts(static_cast<QuadcopterConstants::QuadcopterType>(currentQuadType));
+  for(int i = 0; i < 3; i++) {
+    for(int j = 0; j < 2; j++) {
+      CFspeedToPWMConsts[i][j] = consts.CFspeedToPWMConsts[i][j];
+    }
   }
 
   if (!strcmp(argv[1], "test")) {
@@ -367,11 +329,6 @@ int cf_motors_main(int argc, char *argv[]) {
     if (thread_running) {
       printf("Thread already running\n");
       return 0;
-    }
-
-    if (0 != param_get(param_find("QUADCOPTER_TYPE"), &currentQuadType)) {
-      printf("Failed to get param <QUADCOPTER_TYPE>\n");
-      currentQuadType = QuadcopterConstants::QC_TYPE_INVALID;
     }
 
     usleep(100000);

@@ -63,6 +63,8 @@ using namespace Onboard;
 int PWM_RATE = 396; // Used for ESC control only (Hz)
 float period = 1000000/PWM_RATE; // PWM period in us
 
+float ESCspeedToPWMConsts[2];
+
 static void usage() {
   printf("usage:\n");
   printf("Normal operation: esc_motors {start|stop|status}\n");
@@ -82,7 +84,7 @@ int pwm_value_from_speed(const float speed) {
   // p = # of poles of motor (12 for EMAX motors)
   // Speed of motor (in rad/s) = eRPM*(2/p)*(2*pi/60)
   // Mapping should be desPWM = ESC_PERIOD_MIN + (ESC_PERIOD_MAX - ESC_PERIOD_MIN)/(eRPM_max*(2/p)*(2*pi/60))*desSpeed
-  float desPWM = 972 + 0.742f*speed;
+  float desPWM = ESCspeedToPWMConsts[0] + ESCspeedToPWMConsts[1]*speed;
 
   if (desPWM < ESC_PERIOD_MIN) {
     desPWM = ESC_PERIOD_MIN;
@@ -127,7 +129,7 @@ int testESCMotors(float desiredSpeed[4]) {
     }
     usleep(updatePeriod_us);
   }
-  t.AdjustTimeBySeconds(-2);
+  t.AdjustTimeBySeconds(-2.5);
 
   unsigned const printPeriod_us = 500000;
   unsigned nextPrintTime = 0;
@@ -271,6 +273,15 @@ int esc_motors_main(int argc, char *argv[]) {
     usage();
     return -1;
   }
+
+  int currentQuadType = QuadcopterConstants::QC_TYPE_INVALID;
+  if (0 != param_get(param_find("QUADCOPTER_TYPE"), &currentQuadType)) {
+    printf("Failed to get param <QUADCOPTER_TYPE>\n");
+    currentQuadType = QuadcopterConstants::QC_TYPE_INVALID;
+  }
+  QuadcopterConstants consts(static_cast<QuadcopterConstants::QuadcopterType>(currentQuadType));
+  ESCspeedToPWMConsts[0] = consts.ESCspeedToPWMConsts[0];
+  ESCspeedToPWMConsts[1] = consts.ESCspeedToPWMConsts[1];
 
   if (!strcmp(argv[1], "test")) {
     if (thread_running) {

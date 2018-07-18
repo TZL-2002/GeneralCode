@@ -47,6 +47,12 @@ class ExampleVehicleStateMachine {
 
   void Run(bool shouldStart, bool shouldStop);
 
+  void PublishEstimate(MocapStateEstimator::MocapEstimatedState estState);
+
+  hiperlab_rostools::radio_command RunControllerAndUpdateEstimator(
+      MocapStateEstimator::MocapEstimatedState estState,
+      Vec3d desPos, Vec3d desVel, Vec3d desAcc);
+
   void SetDesiredPosition(Vec3d newPos) {
     _desiredPosition = newPos;
   }
