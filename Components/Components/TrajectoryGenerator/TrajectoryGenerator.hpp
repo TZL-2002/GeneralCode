@@ -24,6 +24,8 @@
 #include <limits>
 #include "SingleAxisTrajectory.hpp"
 
+#include <cerrno>
+
 namespace RapidQuadrocopterTrajectoryGenerator
 {
 
@@ -57,6 +59,8 @@ namespace RapidQuadrocopterTrajectoryGenerator
 template<typename Real>
 class RapidTrajectoryGenerator
 {
+  static inline Real tacos(Real in);
+
 public:
 
   enum InputFeasibilityResult
@@ -270,8 +274,13 @@ public:
 
     const Vec3<Real> crossProd = n0.Cross(n1); //direction of omega, in inertial axes
 
-    if (crossProd.GetNorm2()) return  (acos(n0.Dot(n1))/timeStep)*crossProd.GetUnitVector();
-    else return Vec3<Real>(0, 0, 0);
+    errno = 0;
+    Vec3<Real> ans = (tacos(n0.Dot(n1))/timeStep)*crossProd.GetUnitVector();
+    if(errno){
+      //either unit vector not defined, or numeric issues cause dot product > 1
+      return Vec3<Real>(0, 0, 0);
+    }
+    return ans;
   }
 
   //! Return the total cost of the trajectory.
@@ -363,6 +372,17 @@ private:
   Vec3<Real> _grav;//!<gravity in the frame of the trajectory
   Real _tf; //!<trajectory end time [s]
 };
+
+template<>
+inline float RapidTrajectoryGenerator<float>::tacos(float in) {
+  return acosf(in);
+}
+
+template<>
+inline double RapidTrajectoryGenerator<double>::tacos(double in) {
+  return acos(in);
+}
+
 
 }//namespace
 
