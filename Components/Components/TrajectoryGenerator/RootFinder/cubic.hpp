@@ -61,6 +61,9 @@ namespace magnet
     template<typename Real>
     static inline Real tacos(Real in);
 
+    template<typename Real>
+    static inline Real tcos(Real in);
+
     //Please read  http://linus.it.uts.edu.au/~don/pubs/solving.html
     //For solving cubics like x^3 + p * x^2 + q * x + r == 0
     //This function always returns root1 >= root2 >= root3!
@@ -262,7 +265,7 @@ namespace magnet
       if(errno){
         k = 0;
       }
-      Real cosk = std::cos(k);
+      Real cosk = tcos(k);
       root1 = (s + s) * cosk - p / 3.0;
 
       Real sinsqk = 1.0 - cosk * cosk;
@@ -284,10 +287,18 @@ namespace magnet
     inline float tacos<float>(float in) {
       return acosf(in);
     }
+    template<>
+    inline float tcos<float>(float in) {
+      return cosf(in);
+    }
 
     template<>
     inline double tacos<double>(double in) {
       return acos(in);
+    }
+    template<>
+    inline double tcos<double>(double in) {
+      return cos(in);
     }
   }
 }
