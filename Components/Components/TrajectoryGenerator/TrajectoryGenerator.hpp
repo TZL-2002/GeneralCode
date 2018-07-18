@@ -274,13 +274,18 @@ public:
 
     const Vec3<Real> crossProd = n0.Cross(n1); //direction of omega, in inertial axes
 
-    errno = 0;
-    Vec3<Real> ans = (tacos(n0.Dot(n1))/timeStep)*crossProd.GetUnitVector();
-    if(errno){
-      //either unit vector not defined, or numeric issues cause dot product > 1
+    if(crossProd.GetNorm2() == 0){
+      // Cross product failed
       return Vec3<Real>(0, 0, 0);
+    } else {
+      errno = 0;
+      Vec3<Real> ans = (tacos(n0.Dot(n1))/timeStep)*crossProd.GetUnitVector();
+      if(errno){
+        //either unit vector not defined, or numeric issues cause dot product > 1
+        return Vec3<Real>(0, 0, 0);
+      }
+      return ans;
     }
-    return ans;
   }
 
   //! Return the total cost of the trajectory.
