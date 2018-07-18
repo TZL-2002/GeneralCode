@@ -19,6 +19,7 @@
 #pragma once
 
 #include <Common/Math/Vec3.hpp>
+#include <Common/Math/Matrix.hpp>
 #include <stdio.h>
 #include <math.h>
 #include <limits>
@@ -211,6 +212,18 @@ class Rotation {
     R[6] = 2 * _v[1] * _v[3] - 2 * _v[0] * _v[2];
     R[7] = 2 * _v[2] * _v[3] + 2 * _v[0] * _v[1];
     R[8] = r0 - r1 - r2 + r3;
+  }
+
+  Matrix<Real, 3, 3> GetRotationMatrix() const {
+    Real R[9];
+    GetRotationMatrix(R);
+    Matrix<Real, 3, 3> rotMat;
+    for(int i=0; i<3; i++){
+      for(int j=0; j<3; j++){
+        rotMat(i,j) = R[3*i + j];
+      }
+    }
+    return rotMat;
   }
 
  private:
