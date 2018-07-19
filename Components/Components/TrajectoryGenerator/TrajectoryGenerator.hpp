@@ -274,7 +274,7 @@ public:
 
     const Vec3<Real> crossProd = n0.Cross(n1); //direction of omega, in inertial axes
 
-    if(crossProd.GetNorm2() == 0){
+    if(crossProd.GetNorm2() <= 1e-6){
       // Cross product failed
       return Vec3<Real>(0, 0, 0);
     } else {
