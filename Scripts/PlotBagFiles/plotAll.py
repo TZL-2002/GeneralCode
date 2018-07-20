@@ -15,6 +15,7 @@ mocap = dat['/mocap_output'+vehID]
 est = dat['/estimator'+vehID]
 tel = dat['/telemetry'+vehID]
 joy = dat['/joystick_values']
+radioCmd = dat['/radio_command'+vehID]
                 
 fig = plt.figure()
 fig.suptitle(fname)
@@ -48,6 +49,7 @@ fig.axes[2].legend()
 angVel = ["p","q","r"]
 for j in range(3):
     fig.axes[3].plot(tel['t'], tel['rateGyro'][:,j], color='rgb'[j], label='gyro_'+angVel[j])
+    fig.axes[3].plot(radioCmd['t'], radioCmd['debugvals'][:,1+j], linestyle='--', color='rgb'[j], label='des_'+'rpy'[j])
 fig.axes[3].set_ylabel('Angular Velocity')
 fig.axes[3].legend()
 
