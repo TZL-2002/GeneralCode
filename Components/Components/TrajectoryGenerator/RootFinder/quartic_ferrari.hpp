@@ -22,6 +22,13 @@ Changes:
   - some readibility tweaks (also removes an eclipse warning about braces).
 */
 
+/* Modified the original files from https://github.com/markwmuller/RapidQuadrocopterTrajectories
+ Xiangyu Wu (wuxiangyu@berkeley.edu)
+
+Changes:
+  - used template to make the codes work on MCU
+*/
+
 #pragma once
 
 #include "cubic.hpp"
@@ -37,9 +44,9 @@ namespace magnet {
       Real worst3[3];
       Real qrts[4][3];        /* quartic roots for each cubic root */
 
-      if (d == 0.0)
+      if (d == Real(0.0))
 	{
-	  root1 = 0.0;
+	  root1 = Real(0.0);
 	  return cubicSolve(a,b,c,root2,root3,root4) + 1;
 	}
 
@@ -55,9 +62,9 @@ namespace magnet {
       Real e,f,esq,fsq,ef;
       Real g,gg,h,hh;
 
-      ainv2 = a*0.5;
+      ainv2 = a*Real(0.5);
       asqinv4 = ainv2*ainv2;
-      d4 = d*4.0 ;
+      d4 = d*Real(4.0);
 
       p = b;
       q = a*c-d4;
@@ -66,85 +73,85 @@ namespace magnet {
       for (size_t j3 = 0; j3 < n3; ++j3)
 	{
 	  y = v3[j3];
-	  yinv2 = y*0.5;
+	  yinv2 = y*Real(0.5);
 	  esq = asqinv4 - b - y;
 	  fsq = yinv2*yinv2 - d;
-	  if ((esq < 0.0) && (fsq < 0.0))
+	  if ((esq < Real(0.0)) && (fsq < Real(0.0)))
 	    n4[j3] = 0;
 	  else
 	    {
-	      ef = -(0.25*a*y + 0.5*c);
-	      if ( ((a > 0.0)&&(y > 0.0)&&(c > 0.0))
-		   || ((a > 0.0)&&(y < 0.0)&&(c < 0.0))
-		   || ((a < 0.0)&&(y > 0.0)&&(c < 0.0))
-		   || ((a < 0.0)&&(y < 0.0)&&(c > 0.0))
-		   ||  (a == 0.0)||(y == 0.0)||(c == 0.0))
+	      ef = -(Real(0.25)*a*y + Real(0.5)*c);
+	      if ( ((a > Real(0.0))&&(y > Real(0.0))&&(c > Real(0.0)))
+		   || ((a > Real(0.0))&&(y < Real(0.0))&&(c < Real(0.0)))
+		   || ((a < Real(0.0))&&(y > Real(0.0))&&(c < Real(0.0)))
+		   || ((a < Real(0.0))&&(y < Real(0.0))&&(c > Real(0.0)))
+		   ||  (a == Real(0.0))||(y == Real(0.0))||(c == Real(0.0)))
 		/* use ef - */
 		{
-		  if ((b < 0.0)&&(y < 0.0))
+		  if ((b < Real(0.0))&&(y < Real(0.0)))
 		    {
-		      e = sqrt(esq);
+		      e = tsqrt(esq);
 		      f = ef/e;
 		    }
-		  else if (d < 0.0)
+		  else if (d < Real(0.0))
 		    {
-		      f = sqrt(fsq);
+		      f = tsqrt(fsq);
 		      e = ef/f;
 		    }
 		  else
 		    {
-		      if (esq > 0.0)
-			e = sqrt(esq);
+		      if (esq > Real(0.0))
+			e = tsqrt(esq);
 		      else
-			e = 0.0;
-		      if (fsq > 0.0)
-			f = sqrt(fsq);
+			e = Real(0.0);
+		      if (fsq > Real(0.0))
+			f = tsqrt(fsq);
 		      else
-			f = 0.0;
-		      if (ef < 0.0)
+			f = Real(0.0);
+		      if (ef < Real(0.0))
 			f = -f;
 		    }
 		}
 	      else
 		/* use esq and fsq - */
 		{
-		  if (esq > 0.0)
-		    e = sqrt(esq);
+		  if (esq > Real(0.0))
+		    e = tsqrt(esq);
 		  else
-		    e = 0.0;
-		  if (fsq > 0.0)
-		    f = sqrt(fsq);
+		    e = Real(0.0);
+		  if (fsq > Real(0.0))
+		    f = tsqrt(fsq);
 		  else
-		    f = 0.0;
-		  if (ef < 0.0)
+		    f = Real(0.0);
+		  if (ef < Real(0.0))
 		    f = -f;
 		}
-	      /* note that e >= 0.0 */
+	      /* note that e >= Real(0.0) */
 	      g = ainv2 - e;
 	      gg = ainv2 + e;
-	      if ( ((b > 0.0)&&(y > 0.0))
-		   || ((b < 0.0)&&(y < 0.0)) )
+	      if ( ((b > Real(0.0))&&(y > Real(0.0)))
+		   || ((b < Real(0.0))&&(y < Real(0.0))) )
 		{
-		  if (((a > 0.0) && (e > 0.0))
-		      || ((a < 0.0) && (e < 0.0) ))
+		  if (((a > Real(0.0)) && (e > Real(0.0)))
+		      || ((a < Real(0.0)) && (e < Real(0.0)) ))
 		    g = (b + y)/gg;
 		  else
-		    if (((a > 0.0) && (e < 0.0))
-			|| ((a < 0.0) && (e > 0.0) ))
+		    if (((a > Real(0.0)) && (e < Real(0.0)))
+			|| ((a < Real(0.0)) && (e > Real(0.0)) ))
 		      gg = (b + y)/g;
 		}
 	      hh = -yinv2 + f;
 	      h = -yinv2 - f;
-	      if ( ((f > 0.0)&&(y < 0.0))
-		   || ((f < 0.0)&&(y > 0.0)) )
+	      if ( ((f > Real(0.0))&&(y < Real(0.0)))
+		   || ((f < Real(0.0))&&(y > Real(0.0))) )
 		h = d/hh;
 	      else
-		if ( ((f < 0.0)&&(y < 0.0))
-		     || ((f > 0.0)&&(y > 0.0)) )
+		if ( ((f < Real(0.0))&&(y < Real(0.0)))
+		     || ((f > Real(0.0))&&(y > Real(0.0))) )
 		  hh = d/h;
 
-	      bool n1 = quadSolve<Real>(hh,gg,1.0,v1[0],v1[1]);
-	      bool n2 = quadSolve<Real>(h,g,1.0,v2[0],v2[1]);
+	      bool n1 = quadSolve<Real>(hh,gg,Real(1.0),v1[0],v1[1]);
+	      bool n2 = quadSolve<Real>(h,g,Real(1.0),v2[0],v2[1]);
 	      n4[j3] = n1*2+n2*2;
 	      qrts[0][j3] = v1[0];
 	      qrts[1][j3] = v1[1];

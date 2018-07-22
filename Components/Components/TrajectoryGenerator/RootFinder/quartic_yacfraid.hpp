@@ -15,6 +15,13 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+/* Modified the original files from https://github.com/markwmuller/RapidQuadrocopterTrajectories
+ Xiangyu Wu (wuxiangyu@berkeley.edu)
+
+Changes:
+  - used template to make the codes work on MCU
+*/
+
 #pragma once
 
 #include "cubic.hpp"
@@ -40,71 +47,71 @@ namespace magnet {
       Real worst3[3];
       Real qrts[4][3];        /* quartic roots for each cubic root */
 
-      if (d == 0.0)
+      if (d == Real(0.0))
 	{
-	  root1 = 0.0;
+	  root1 = Real(0.0);
 	  return cubicSolve(a,b,c,root2,root3,root4) + 1;
 	}
 
       Real asq = a * a;
       Real acu = a * asq;
-      Real b4 = b * 4.0;
+      Real b4 = b * Real(4.0);
       size_t n3 = 0;
       int n4[4];
 
-      P = asq * b - b4 * b + 2.0 * a * c + 16.0 * d ;
-      Q = asq * c - b4 * c + 8.0 * a * d;
+      P = asq * b - b4 * b + Real(2.0) * a * c + Real(16.0) * d ;
+      Q = asq * c - b4 * c + Real(8.0) * a * d;
       R = asq * d - c * c;
-      U = acu - b4 * a + 8.0 * c;
+      U = acu - b4 * a + Real(8.0) * c;
       n4[0] = 0;
 
 
       asq = a*a;
       acu = a*asq;
-      b4 = b*4.0;
+      b4 = b*Real(4.0);
       n3 = 0;
 
-      P = asq*b - b4*b + 2.0*a*c + 16.0*d ;
-      Q = asq*c - b4*c + 8.0*a*d;
+      P = asq*b - b4*b + Real(2.0)*a*c + Real(16.0)*d ;
+      Q = asq*c - b4*c + Real(8.0)*a*d;
       R = asq*d - c*c ;
-      U = acu - b4*a + 8.0*c;
+      U = acu - b4*a + Real(8.0)*c;
       n4[0] = 0;
-      if (U == 0.0)
+      if (U == Real(0.0))
 	{
-	  if (P == 0.0)
+	  if (P == Real(0.0))
 	    {
-	      det0 = 3.0*asq - 8.0*b;
-	      if (det0 < 0.0)
+	      det0 = Real(3.0)*asq - Real(8.0)*b;
+	      if (det0 < Real(0.0))
 		goto done;
-	      det0rt = sqrt(det0);
-	      qrts[0][0] = (-a + det0rt)*0.25;
+	      det0rt = tsqrt(det0);
+	      qrts[0][0] = (-a + det0rt)*Real(0.25);
 	      qrts[1][0] = qrts[0][0];
-	      qrts[2][0] = (-a - det0rt)*0.25;
+	      qrts[2][0] = (-a - det0rt)*Real(0.25);
 	      qrts[3][0] = qrts[2][0];
 	      n4[0] = 4;
 	      goto done;
 	    } /* P=0 */
 	  else
 	    {
-	      det1 = asq*asq - 8.0*asq*b + 16.0*b*b - 64.0*d;
-	      if (det1 < 0.0)
+	      det1 = asq*asq - Real(8.0)*asq*b + Real(16.0)*b*b - Real(64.0)*d;
+	      if (det1 < Real(0.0))
 		goto done;;
 	      n4[0] = 0;
-	      det1rt =  sqrt(det1);
-	      det2 = 3.0*asq - 8.0*b + 2.0*det1rt;
-	      if (det2 >= 0.0)
+	      det1rt =  tsqrt(det1);
+	      det2 = Real(3.0)*asq - Real(8.0)*b + Real(2.0)*det1rt;
+	      if (det2 >= Real(0.0))
 		{
-		  det2rt = sqrt(det2);
-		  qrts[0][0] = (-a + det2rt)*0.25;
-		  qrts[1][0] = (-a - det2rt)*0.25;
+		  det2rt = tsqrt(det2);
+		  qrts[0][0] = (-a + det2rt)*Real(0.25);
+		  qrts[1][0] = (-a - det2rt)*Real(0.25);
 		  n4[0] = 2;
 		}
-	      det3 = 3.0*asq - 8.0*b - 2.0*det1rt;
-	      if (det3 >= 0.0)
+	      det3 = Real(3.0)*asq - Real(8.0)*b - Real(2.0)*det1rt;
+	      if (det3 >= Real(0.0))
 		{
-		  det3rt = sqrt(det3);
-		  qrts[n4[0]++][0] = (-a + det3rt)*0.25;
-		  qrts[n4[0]++][0] = (-a - det3rt)*0.25;
+		  det3rt = tsqrt(det3);
+		  qrts[n4[0]++][0] = (-a + det3rt)*Real(0.25);
+		  qrts[n4[0]++][0] = (-a - det3rt)*Real(0.25);
 		}
 	      goto done;
 	    } /* P<>0 */
@@ -115,28 +122,28 @@ namespace magnet {
 	{
 	  y = v3[j3];
 	  j = 0;
-	  k = a + 4.0*y;
-	  if (k == 0.0)
+	  k = a + Real(4.0)*y;
+	  if (k == Real(0.0))
 	    goto donej3;
-	  invk = 1.0/k;
-	  e = (acu - 4.0*c - 2.0*a*b + (6.0*asq - 16.0*b)*y)*invk;
-	  fsq = (acu + 8.0*c - 4.0*a*b)*invk;
-	  if (fsq < 0.0)
+	  invk = Real(1.0)/k;
+	  e = (acu - Real(4.0)*c - Real(2.0)*a*b + (Real(6.0)*asq - Real(16.0)*b)*y)*invk;
+	  fsq = (acu + Real(8.0)*c - Real(4.0)*a*b)*invk;
+	  if (fsq < Real(0.0))
 	    goto donej3;
-	  f = sqrt(fsq);
-	  gsq = 2.0*(e + f*k);
-	  hsq = 2.0*(e - f*k);
-	  if (gsq >= 0.0)
+	  f = tsqrt(fsq);
+	  gsq = Real(2.0)*(e + f*k);
+	  hsq = Real(2.0)*(e - f*k);
+	  if (gsq >= Real(0.0))
 	    {
-	      g = sqrt(gsq);
-	      qrts[j++][j3] = (-a - f - g)*0.25;
-	      qrts[j++][j3] = (-a - f + g)*0.25;
+	      g = tsqrt(gsq);
+	      qrts[j++][j3] = (-a - f - g)*Real(0.25);
+	      qrts[j++][j3] = (-a - f + g)*Real(0.25);
 	    }
-	  if (hsq >= 0.0)
+	  if (hsq >= Real(0.0))
 	    {
-	      h = sqrt(hsq);
-	      qrts[j++][j3] = (-a + f - h)*0.25;
-	      qrts[j++][j3] = (-a + f + h)*0.25;
+	      h = tsqrt(hsq);
+	      qrts[j++][j3] = (-a + f - h)*Real(0.25);
+	      qrts[j++][j3] = (-a + f + h)*Real(0.25);
 	    }
 	donej3:
 	  n4[j3] = j;

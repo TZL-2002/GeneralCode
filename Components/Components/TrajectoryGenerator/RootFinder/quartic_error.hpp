@@ -23,9 +23,49 @@ Changes:
   - some readibility tweaks.
 */
 
+/* Modified the original files from https://github.com/markwmuller/RapidQuadrocopterTrajectories
+ Xiangyu Wu (wuxiangyu@berkeley.edu)
+
+Changes:
+  - used template to make the codes work on MCU
+*/
+
 #pragma once
 
 #include <cmath>
+
+template<typename Real>
+static inline Real tpow(Real base, Real power);
+template<>
+inline float tpow<float>(float base, float power){
+  return powf(base, power);
+}
+template<>
+inline double tpow<double>(double base, double power){
+  return pow(base, power);
+}
+
+template<typename Real>
+static inline Real tsqrt(Real in);
+template<>
+inline float tsqrt<float>(float in){
+  return sqrtf(in);
+}
+template<>
+inline double tsqrt<double>(double in){
+  return sqrt(in);
+}
+
+template<typename Real>
+static inline Real tabs(Real in);
+template<>
+inline float tabs<float>(float in){
+  return fabsf(in);
+}
+template<>
+inline double tabs<double>(double in){
+  return fabs(in);
+}
 
 namespace magnet {
 namespace math {
@@ -48,19 +88,19 @@ inline Real quarticError(const Real& a, const Real& b, const Real& c,
 				* roots[root] + c;
 
 		if (deriv != 0)
-			errors[root] = std::abs(value / deriv);
+			errors[root] = tabs(value / deriv);
 		else {
 			const Real secDeriv = (12 * roots[root] + 6 * a) * roots[root]
 					+ 2 * b;
 			if (secDeriv != 0)
-				errors[root] = std::sqrt(std::abs(value / secDeriv));
+				errors[root] = tsqrt(tabs(value / secDeriv));
 			else {
 				const Real thirdDeriv = 24 * roots[root] + 6 * a;
 				if (thirdDeriv != 0)
-					errors[root] = std::pow(std::abs(value / thirdDeriv),
-							1.0 / 3.0);
+					errors[root] = tpow(Real(tabs(value / thirdDeriv)),
+							Real(1.0) / Real(3.0));
 				else
-					errors[root] = std::sqrt(std::sqrt(std::abs(value) / 24));
+					errors[root] = tsqrt(tsqrt(tabs(value) / 24));
 			}
 		}
 	}

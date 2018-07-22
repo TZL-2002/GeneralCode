@@ -10,6 +10,7 @@ set(config_module_list
     Apps/CalibrateIMU
     Apps/raw_radio
     Apps/send_floats
+    Apps/TrajectoryGeneratorExample
     
     lib/Common
     lib/Components

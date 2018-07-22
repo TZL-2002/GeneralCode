@@ -15,6 +15,13 @@
  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+/* Modified the original files from https://github.com/markwmuller/RapidQuadrocopterTrajectories
+ Xiangyu Wu (wuxiangyu@berkeley.edu)
+
+Changes:
+  - used template to make the codes work on MCU
+*/
+
 #pragma once
 
 #include <cmath>
@@ -23,6 +30,12 @@
 namespace magnet {
 namespace math {
 //Solve a quadratic of the form x^2 + B x + C == 0
+
+template<typename Real>
+static inline Real tsqrt(Real in);
+template<typename Real>
+static inline Real tabs(Real in);
+
 template<typename Real>
 inline bool quadraticSolve(const Real& B, const Real& C, Real& root1,
                            Real& root2) {
@@ -34,7 +47,7 @@ inline bool quadraticSolve(const Real& B, const Real& C, Real& root1,
 
   //This avoids a cancellation of errors. See
   //http://en.wikipedia.org/wiki/Quadratic_equation#Floating_point_implementation
-  Real t = -0.5 * (B + ((B < 0) ? -1 : 1) * std::sqrt(discriminant));
+  Real t = -Real(0.5) * (B + ((B < 0) ? -1 : 1) * tsqrt(discriminant));
 
   root1 = t;
   if (t == 0)
@@ -54,7 +67,7 @@ inline bool quadSolve(const Real& C, const Real& B, const Real& A, Real& root1,
     if (B == 0)
       return false;
 
-    root1 = -1.0 * C / B;
+    root1 = -Real(1.0) * C / B;
     root2 = root1;
   }
 
@@ -66,7 +79,7 @@ inline bool quadSolve(const Real& C, const Real& B, const Real& A, Real& root1,
 
   //This avoids a cancellation of errors. See
   //http://en.wikipedia.org/wiki/Quadratic_equation#Floating_point_implementation
-  Real t = -0.5 * (B + ((B < 0) ? -1 : 1) * std::sqrt(discriminant));
+  Real t = -Real(0.5) * (B + ((B < 0) ? -1 : 1) * tsqrt(discriminant));
 
   root1 = t / A;
   root2 = C / t;
@@ -92,10 +105,10 @@ inline bool quadSolve(const Real& C, const Real& B, const Real& A, Real& ans) {
 
   switch (rootType) {
     case ROOT_SMALLEST_EITHER:
-      ans = (fabs(root1) < fabs(root2)) ? root1 : root2;
+      ans = (tabs(root1) < tabs(root2)) ? root1 : root2;
       break;
     case ROOT_LARGEST_EITHER:
-      ans = (fabs(root1) < fabs(root2)) ? root2 : root1;
+      ans = (tabs(root1) < tabs(root2)) ? root2 : root1;
     case ROOT_LARGEST_NEGATIVE:
       if (root1 < 0 && root2 < 0)
         ans = ((root1 < root2) ? root1 : root2);
@@ -142,5 +155,23 @@ inline bool quadSolve(const Real& C, const Real& B, const Real& A, Real& ans) {
   }
   return true;
 }
+
+template<>
+inline float tsqrt<float>(float in){
+  return sqrtf(in);
+}
+template<>
+inline double tsqrt<double>(double in){
+  return sqrt(in);
+}
+template<>
+inline float tabs<float>(float in){
+  return fabsf(in);
+}
+template<>
+inline double tabs<double>(double in){
+  return fabs(in);
+}
+
 }
 }

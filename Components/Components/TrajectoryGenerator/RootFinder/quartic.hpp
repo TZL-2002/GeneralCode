@@ -15,6 +15,13 @@
  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+/* Modified the original files from https://github.com/markwmuller/RapidQuadrocopterTrajectories
+ Xiangyu Wu (wuxiangyu@berkeley.edu)
+
+Changes:
+  - used template to make the codes work on MCU
+*/
+
 #pragma once
 
 #include "quartic_yacfraid.hpp"
@@ -46,9 +53,9 @@ template<typename Real>
 inline size_t quarticSolve(const Real& a, const Real& b, const Real& c,
                            const Real& d, Real& root1, Real& root2, Real& root3,
                            Real& root4) {
-  static const Real maxSqrt = std::sqrt(std::numeric_limits<Real>::max());
+  static const Real maxSqrt = tsqrt(std::numeric_limits<Real>::max());
 
-  if (std::abs(a) > maxSqrt)
+  if (tabs(a) > maxSqrt)
     yacfraidQuarticSolve(a, b, c, d, root1, root2, root3, root4);
 
   if (d == 0) {  //Solve a cubic with a trivial root of 0
@@ -65,14 +72,14 @@ inline size_t quarticSolve(const Real& a, const Real& b, const Real& c,
       if (quadRoot1 < 0)
         return 0;
 
-      root1 = std::sqrt(quadRoot1);
-      root2 = -std::sqrt(quadRoot1);
+      root1 = tsqrt(quadRoot1);
+      root2 = -tsqrt(quadRoot1);
 
       if (quadRoot2 < 0)
         return 2;
 
-      root3 = std::sqrt(quadRoot2);
-      root4 = -std::sqrt(quadRoot2);
+      root3 = tsqrt(quadRoot2);
+      root4 = -tsqrt(quadRoot2);
       return 4;
     } else
       return 0;
@@ -80,13 +87,13 @@ inline size_t quarticSolve(const Real& a, const Real& b, const Real& c,
 
   //Now we have to resort to some dodgy formulae!
   size_t k = 0, nr;
-  if (a < 0.0)
+  if (a < Real(0.0))
     k += 2;
-  if (b < 0.0)
+  if (b < Real(0.0))
     k += 1;
-  if (c < 0.0)
+  if (c < Real(0.0))
     k += 8;
-  if (d < 0.0)
+  if (d < Real(0.0))
     k += 4;
   switch (k) {
     case 3:

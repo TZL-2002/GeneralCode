@@ -17,6 +17,14 @@
  * along with the code.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+/* Modified the original files from https://github.com/markwmuller/RapidQuadrocopterTrajectories
+ Xiangyu Wu (wuxiangyu@berkeley.edu)
+
+Changes:
+  - used template to make the codes work on MCU
+  - merged RapidTrajectoryGenerator.cpp and RapidTrajectoryGenerator.hpp into this single file
+*/
+
 #pragma once
 #include "Common/Math/Vec3.hpp"
 #include "RootFinder/quartic.hpp"
@@ -60,6 +68,7 @@ template<typename Real>
 class RapidTrajectoryGenerator
 {
   static inline Real tacos(Real in);
+  static inline Real tpow(Real base, Real power);
 
 public:
 
@@ -198,9 +207,9 @@ public:
 
     for(int dim=0; dim<3; dim++)
     {
-      c[0] += boundaryNormal[dim]*_axis[dim].GetParamAlpha() / 24.0; //t**4
-      c[1] += boundaryNormal[dim]*_axis[dim].GetParamBeta()  / 6.0; //t**3
-      c[2] += boundaryNormal[dim]*_axis[dim].GetParamGamma() / 2.0; //t**2
+      c[0] += boundaryNormal[dim]*_axis[dim].GetParamAlpha() / Real(24.0); //t**4
+      c[1] += boundaryNormal[dim]*_axis[dim].GetParamBeta()  / Real(6.0); //t**3
+      c[2] += boundaryNormal[dim]*_axis[dim].GetParamGamma() / Real(2.0); //t**2
       c[3] += boundaryNormal[dim]*_axis[dim].GetInitialAcceleration(); //t
       c[4] += boundaryNormal[dim]*_axis[dim].GetInitialVelocity(); //1
     }
@@ -322,7 +331,7 @@ private:
       Real v2 = amax - _grav[i]; //right
 
       //definitely infeasible:
-      if (std::max(pow(v1, 2), pow(v2, 2)) > pow(fmaxAllowed, 2)) return InputInfeasibleThrustHigh;
+      if (std::max(tpow(v1, 2), tpow(v2, 2)) > tpow(fmaxAllowed, 2)) return InputInfeasibleThrustHigh;
 
       if (v1 * v2 < 0)
       {
@@ -331,10 +340,10 @@ private:
       }
       else
       {
-        fminSqr += pow(std::min(fabs(v1), fabs(v2)), 2);
+        fminSqr += tpow(std::min(fabs(v1), fabs(v2)), 2);
       }
 
-      fmaxSqr += pow(std::max(fabs(v1), fabs(v2)), 2);
+      fmaxSqr += tpow(std::max(fabs(v1), fabs(v2)), 2);
 
       jmaxSqr += _axis[i].GetMaxJerkSquared(t1, t2);
     }
@@ -342,7 +351,7 @@ private:
     Real fmin = sqrt(fminSqr);
     Real fmax = sqrt(fmaxSqr);
     Real wBound;
-    if (fminSqr > 1e-6)
+    if (fminSqr > Real(1e-6))
       wBound = sqrt(jmaxSqr / fminSqr); //the 1e-6 is a divide-by-zero protection
     else
       wBound = std::numeric_limits<Real>::max();
@@ -386,6 +395,16 @@ inline float RapidTrajectoryGenerator<float>::tacos(float in) {
 template<>
 inline double RapidTrajectoryGenerator<double>::tacos(double in) {
   return acos(in);
+}
+
+template<>
+inline float RapidTrajectoryGenerator<float>::tpow(float base, float power){
+  return powf(base, power);
+}
+
+template<>
+inline double RapidTrajectoryGenerator<double>::tpow(double base, double power){
+  return pow(base, power);
 }
 
 

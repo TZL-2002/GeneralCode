@@ -15,6 +15,13 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+/* Modified the original files from https://github.com/markwmuller/RapidQuadrocopterTrajectories
+ Xiangyu Wu (wuxiangyu@berkeley.edu)
+
+Changes:
+  - used template to make the codes work on MCU
+*/
+
 #pragma once
 
 #include "cubic.hpp"
@@ -36,16 +43,16 @@ namespace magnet {
       Real hmax,gmax;
       Real qrts[4][3];        /* quartic roots for each cubic root */
 
-      if (d == 0.0)
+      if (d == Real(0.0))
 	{
-	  root1 = 0.0;
+	  root1 = Real(0.0);
 	  return cubicSolve(a,b,c,root2,root3,root4) + 1;
 	}
 
       Real asq = a * a;
 
-      Real d4 = d * 4.0;
-      Real p =  -b * 2.0;
+      Real d4 = d * Real(4.0);
+      Real p =  -b * Real(2.0);
       Real q = b * b + a * c - d4;
       Real r = (c - a*b)*c + asq*d;
       size_t cubicRoots = cubicSolve(p,q,r,v3[0],v3[1],v3[2]);
@@ -57,38 +64,38 @@ namespace magnet {
 	  y = v3[j3];
     
 	  bmy = b - y;
-	  y4 = y * 4.0;
+	  y4 = y * Real(4.0);
 	  bmysq = bmy*bmy;
 	  gdis = asq - y4;
 	  hdis = bmysq - d4;
 
-	  if ((gdis < 0.0) || (hdis < 0.0))
+	  if ((gdis < Real(0.0)) || (hdis < Real(0.0)))
 	    nQuarticRoots[j3] = 0;
 	  else
 	    {
-	      g1 = a * 0.5;
-	      h1 = bmy* 0.5;
+	      g1 = a * Real(0.5);
+	      h1 = bmy* Real(0.5);
 	      gerr = asq + y4;
 	      herr = hdis;
-	      if (d > 0.0)
+	      if (d > Real(0.0))
 		herr = bmysq + d4;
-	      if ((y < 0.0) || (herr*gdis > gerr*hdis))
+	      if ((y < Real(0.0)) || (herr*gdis > gerr*hdis))
 		{
-		  gdisrt = sqrt(gdis);
-		  g2 = gdisrt*0.5;
-		  if (gdisrt != 0.0)
+		  gdisrt = tsqrt(gdis);
+		  g2 = gdisrt*Real(0.5);
+		  if (gdisrt != Real(0.0))
 		    h2 = (a*h1 - c)/gdisrt;
 		  else
-		    h2 = 0.0;
+		    h2 = Real(0.0);
 		}
 	      else
 		{
-		  hdisrt = std::sqrt(hdis);
-		  h2 = hdisrt*0.5;
-		  if (hdisrt != 0.0)
+		  hdisrt = tsqrt(hdis);
+		  h2 = hdisrt*Real(0.5);
+		  if (hdisrt != Real(0.0))
 		    g2 = (a*h1 - c)/hdisrt;
 		  else
-		    g2 = 0.0;
+		    g2 = Real(0.0);
 		}
 	      /*
 		note that in the following, the tests ensure non-zero
@@ -97,19 +104,19 @@ namespace magnet {
 	      h = h1 - h2;
 	      hh = h1 + h2;
 	      hmax = hh;
-	      if (hmax < 0.0)
+	      if (hmax < Real(0.0))
 		hmax =  -hmax;
 	      if (hmax < h)
 		hmax = h;
 	      if (hmax <  -h)
 		hmax =  -h;
-	      if ((h1 > 0.0)&&(h2 > 0.0))
+	      if ((h1 > Real(0.0))&&(h2 > Real(0.0)))
 		h = d/hh;
-	      if ((h1 < 0.0)&&(h2 < 0.0))
+	      if ((h1 < Real(0.0))&&(h2 < Real(0.0)))
 		h = d/hh;
-	      if ((h1 > 0.0)&&(h2 < 0.0))
+	      if ((h1 > Real(0.0))&&(h2 < Real(0.0)))
 		hh = d/h;
-	      if ((h1 < 0.0)&&(h2 > 0.0))
+	      if ((h1 < Real(0.0))&&(h2 > Real(0.0)))
 		hh = d/h;
 	      if (h > hmax)
 		h = hmax;
@@ -123,19 +130,19 @@ namespace magnet {
 	      g = g1 - g2;
 	      gg = g1 + g2;
 	      gmax = gg;
-	      if (gmax < 0.0)
+	      if (gmax < Real(0.0))
 		gmax = -gmax;
 	      if (gmax < g)
 		gmax = g;
 	      if (gmax < -g)
 		gmax = -g;
-	      if ((g1 > 0.0)&&(g2 > 0.0))
+	      if ((g1 > Real(0.0))&&(g2 > Real(0.0)))
 		g = y/gg;
-	      if ((g1 < 0.0)&&(g2 < 0.0))
+	      if ((g1 < Real(0.0))&&(g2 < Real(0.0)))
 		g = y/gg;
-	      if ((g1 > 0.0)&&(g2 < 0.0))
+	      if ((g1 > Real(0.0))&&(g2 < Real(0.0)))
 		gg = y/g;
-	      if ((g1 < 0.0)&&(g2 > 0.0))
+	      if ((g1 < Real(0.0))&&(g2 > Real(0.0)))
 		gg = y/g;
 	      if (g > gmax)
 		g = gmax;
@@ -146,8 +153,8 @@ namespace magnet {
 	      if (gg <  -gmax)
 		gg = -gmax;
 
-	      size_t n1 = quadSolve<Real>(hh,gg, 1.0,v1[0],v1[1]);
-	      size_t n2 = quadSolve<Real>(h,g,1.0,v2[0],v2[1]);
+	      size_t n1 = quadSolve<Real>(hh,gg, Real(1.0),v1[0],v1[1]);
+	      size_t n2 = quadSolve<Real>(h,g,Real(1.0),v2[0],v2[1]);
 	      nQuarticRoots[j3] = 2*n1 + 2*n2;
 	      qrts[0][j3] = v1[0];
 	      qrts[1][j3] = v1[1];

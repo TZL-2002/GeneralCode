@@ -23,6 +23,13 @@ Changes:
   - some readibility tweaks.
 */
 
+/* Modified the original files from https://github.com/markwmuller/RapidQuadrocopterTrajectories
+ Xiangyu Wu (wuxiangyu@berkeley.edu)
+
+Changes:
+  - used template to make the codes work on MCU
+*/
+
 #pragma once
 
 #include <cmath>
@@ -48,7 +55,7 @@ namespace magnet
         for (size_t it = 0; it < iterations; ++it)
         {
           Real error = ((root + p) * root + q) * root + r;
-          Real derivative = (3.0 * root + 2 * p) * root + q;
+          Real derivative = (Real(3.0) * root + 2 * p) * root + q;
 
           if ((error == 0) || derivative == 0)
             return;
@@ -64,6 +71,9 @@ namespace magnet
     template<typename Real>
     static inline Real tcos(Real in);
 
+    template<typename Real>
+    static inline Real tpow(Real base, Real power);
+
     //Please read  http://linus.it.uts.edu.au/~don/pubs/solving.html
     //For solving cubics like x^3 + p * x^2 + q * x + r == 0
     //This function always returns root1 >= root2 >= root3!
@@ -71,8 +81,8 @@ namespace magnet
     inline size_t
     cubicSolve(const Real& p, const Real& q, const Real& r, Real& root1, Real& root2, Real& root3)
     {
-      static const Real maxSqrt = std::sqrt(std::numeric_limits<Real>::max());
-//      static const Real maxCubeRoot = std::pow(std::numeric_limits<Real>::max(), 1.0 / 3.0); //Unused
+      static const Real maxSqrt = tsqrt(std::numeric_limits<Real>::max());
+//      static const Real maxCubeRoot = tpow(std::numeric_limits<Real>::max(), 1.0 / 3.0); //Unused
 
       if (r == 0)
       {
@@ -102,7 +112,7 @@ namespace magnet
       {
         //Special case
         //Equation is x^3 == -r
-        root1 = root2 = root3 = std::pow(-r, 1.0 / 3.0);
+        root1 = root2 = root3 = tpow(-r, Real(1.0) / Real(3.0));
         return 3;
       }
 
@@ -124,7 +134,7 @@ namespace magnet
       if (q < -maxSqrt)
       {
         //Special case, equation is x^3 + q x == 0
-        root1 = -std::sqrt(-q);
+        root1 = -tsqrt(-q);
         return 1;
       }
 
@@ -132,11 +142,11 @@ namespace magnet
       {
         //Another special case
         //Equation is x^3 == -r
-        root1 = -std::pow(r, 1.0 / 3.0);
+        root1 = -tpow(r, Real(1.0) / Real(3.0));
         return 1;
       }
 
-      Real v = r + (2.0 * p * p / 9.0 - q) * (p / 3.0);
+      Real v = r + (Real(2.0) * p * p / Real(9.0) - q) * (p / Real(3.0));
 
       if ((v > maxSqrt) || (v < -maxSqrt))
       {
@@ -144,7 +154,7 @@ namespace magnet
         return 1;
       }
 
-      Real uo3 = q / 3.0 - p * p / 9.0;
+      Real uo3 = q / Real(3.0) - p * p / Real(9.0);
       Real u2o3 = uo3 + uo3;
 
       if ((u2o3 > maxSqrt) || (u2o3 < -maxSqrt))
@@ -159,7 +169,7 @@ namespace magnet
 
           if (q < 0)
           {
-            root1 = -std::sqrt(-q);
+            root1 = -tsqrt(-q);
             return 1;
           }
 
@@ -184,7 +194,7 @@ namespace magnet
 
           if (q < 0)
           {
-            root1 = -std::sqrt(-q);
+            root1 = -tsqrt(-q);
             return 1;
           }
 
@@ -202,12 +212,12 @@ namespace magnet
       {	  //Only one root (but this test can be wrong due to a
           //catastrophic cancellation in j
           //(i.e. (uo3sq4 * uo3) == v * v)
-        Real w = std::sqrt(j);
+        Real w = tsqrt(j);
         //Real mcube;
         if (v < 0)
-          root1 = std::pow(0.5 * (w - v), 1.0 / 3.0) - (uo3) * std::pow(2.0 / (w - v), 1.0 / 3.0) - p / 3.0;
+          root1 = tpow(Real(0.5) * (w - v), Real(1.0) / Real(3.0)) - (uo3) * tpow(Real(2.0) / (w - v), Real(1.0) / Real(3.0)) - p / Real(3.0);
         else
-          root1 = uo3 * std::pow(2.0 / (w + v), 1.0 / 3.0) - std::pow(0.5 * (w + v), 1.0 / 3.0) - p / 3.0;
+          root1 = uo3 * tpow(Real(2.0) / (w + v), Real(1.0) / Real(3.0)) - tpow(Real(0.5) * (w + v), Real(1.0) / Real(3.0)) - p / Real(3.0);
 
         //We now polish the root up before we use it in other calculations
         detail::cubicNewtonRootPolish(p, q, r, root1, 15);
@@ -237,7 +247,7 @@ namespace magnet
 
       if (uo3 >= 0)
       {	  //Multiple root detected
-        root1 = root2 = root3 = std::pow(v, 1.0 / 3.0) - p / 3.0;
+        root1 = root2 = root3 = tpow(v, Real(1.0) / Real(3.0)) - p / Real(3.0);
         return 3;
       }
 
@@ -245,7 +255,7 @@ namespace magnet
       Real s;
       if (muo3 > 0)
       {
-        s = std::sqrt(muo3);
+        s = tsqrt(muo3);
         if (p > 0)
           s = -s;
       }
@@ -255,26 +265,26 @@ namespace magnet
       Real scube = s * muo3;
       if (scube == 0)
       {
-        root1 = -p / 3.0;
+        root1 = -p / Real(3.0);
         return 1;
       }
 
       Real t = -v / (scube + scube);
       errno = 0;
-      Real k = tacos(t) / 3.0;
+      Real k = tacos(t) / Real(3.0);
       if(errno){
         k = 0;
       }
       Real cosk = tcos(k);
-      root1 = (s + s) * cosk - p / 3.0;
+      root1 = (s + s) * cosk - p / Real(3.0);
 
-      Real sinsqk = 1.0 - cosk * cosk;
+      Real sinsqk = Real(1.0) - cosk * cosk;
       if (sinsqk < 0)
         return 1;
 
-      Real rt3sink = std::sqrt(3.) * std::sqrt(sinsqk);
-      root2 = s * (-cosk + rt3sink) - p / 3.0;
-      root3 = s * (-cosk - rt3sink) - p / 3.0;
+      Real rt3sink = tsqrt(Real(3.)) * tsqrt(sinsqk);
+      root2 = s * (-cosk + rt3sink) - p / Real(3.0);
+      root3 = s * (-cosk - rt3sink) - p / Real(3.0);
 
       detail::cubicNewtonRootPolish(p, q, r, root1, 15);
       detail::cubicNewtonRootPolish(p, q, r, root2, 15);
@@ -300,5 +310,14 @@ namespace magnet
     inline double tcos<double>(double in) {
       return cos(in);
     }
+    template<>
+    inline float tpow<float>(float base, float power){
+      return powf(base, power);
+    }
+    template<>
+    inline double tpow<double>(double base, double power){
+      return pow(base, power);
+    }
+
   }
 }

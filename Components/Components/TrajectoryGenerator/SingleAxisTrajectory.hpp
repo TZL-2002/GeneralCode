@@ -17,6 +17,14 @@
  * along with the code.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+/* Modified the original files from https://github.com/markwmuller/RapidQuadrocopterTrajectories
+ Xiangyu Wu (wuxiangyu@berkeley.edu)
+
+Changes:
+  - used template to make the codes work on MCU
+  - merged SingleAxisTrajectory.cpp and SingleAxisTrajectory.hpp into this single file
+*/
+
 #pragma once
 #include <math.h>
 #include <algorithm>//For min/max
@@ -35,6 +43,8 @@ namespace RapidQuadrocopterTrajectoryGenerator
 template<typename Real>
 class SingleAxisTrajectory
 {
+  static inline Real tpow(Real base, Real power);
+  static inline Real tsqrt(Real in);
 public:
   //! Constructor, calls Reset() function.
   SingleAxisTrajectory(void)
@@ -61,7 +71,7 @@ public:
     //define starting position:
     Real delta_a = _af - _a0;
     Real delta_v = _vf - _v0 - _a0*Tf;
-    Real delta_p = _pf - _p0 - _v0*Tf - 0.5*_a0*Tf*Tf;
+    Real delta_p = _pf - _p0 - _v0*Tf - Real(0.5)*_a0*Tf*Tf;
 
     //powers of the end time:
     const Real T2 = Tf*Tf;
@@ -118,7 +128,7 @@ public:
     }
 
     //Calculate the cost:
-    _cost =  _g*_g + _b*_g*Tf + _b*_b*T2/3.0 + _a*_g*T2/3.0 + _a*_b*T3/4.0 + _a*_a*T4/20.0;
+    _cost =  _g*_g + _b*_g*Tf + _b*_b*T2/Real(3.0) + _a*_g*T2/Real(3.0) + _a*_b*T3/Real(4.0) + _a*_a*T4/Real(20.0);
   }
 
   //! Resets the cost, coefficients, and goal state constraints. Does *not* reset the initial state
@@ -131,16 +141,16 @@ public:
 
 
   //! Returns the jerk at time t
-  Real GetJerk(Real t)         const{return _g  + _b*t  + (1/2.0)*_a*t*t;};
+  Real GetJerk(Real t)         const{return _g  + _b*t  + (1/Real(2.0))*_a*t*t;};
 
   //! Returns the acceleration at time t
-  Real GetAcceleration(Real t) const{return _a0 + _g*t  + (1/2.0)*_b*t*t  + (1/6.0)*_a*t*t*t;};
+  Real GetAcceleration(Real t) const{return _a0 + _g*t  + (1/Real(2.0))*_b*t*t  + (1/Real(6.0))*_a*t*t*t;};
 
   //! Returns the velocity at time t
-  Real GetVelocity(Real t)     const{return _v0 + _a0*t + (1/2.0)*_g*t*t  + (1/6.0)*_b*t*t*t + (1/24.0)*_a*t*t*t*t;};
+  Real GetVelocity(Real t)     const{return _v0 + _a0*t + (1/Real(2.0))*_g*t*t  + (1/Real(6.0))*_b*t*t*t + (1/Real(24.0))*_a*t*t*t*t;};
 
   //! Returns the position at time t
-  Real GetPosition(Real t)     const{return _p0 + _v0*t + (1/2.0)*_a0*t*t + (1/6.0)*_g*t*t*t + (1/24.0)*_b*t*t*t*t + (1/120.0)*_a*t*t*t*t*t;};
+  Real GetPosition(Real t)     const{return _p0 + _v0*t + (1/Real(2.0))*_a0*t*t + (1/Real(6.0))*_g*t*t*t + (1/Real(24.0))*_b*t*t*t*t + (1/Real(120.0))*_a*t*t*t*t*t;};
 
   //! Calculate the extrema of the acceleration trajectory over a section
   void GetMinMaxAcc(Real &aMinOut, Real &aMaxOut, Real t1, Real t2)
@@ -158,8 +168,8 @@ public:
         }
         else
         {
-          _accPeakTimes.t[0] = (-_b + sqrt(det))/_a;
-          _accPeakTimes.t[1] = (-_b - sqrt(det))/_a;
+          _accPeakTimes.t[0] = (-_b + tsqrt(det))/_a;
+          _accPeakTimes.t[1] = (-_b - tsqrt(det))/_a;
         }
       }
       else
@@ -190,7 +200,7 @@ public:
   //! Calculate the extrema of the jerk squared over a section
   Real GetMaxJerkSquared(Real t1, Real t2)
   {
-    Real jMaxSqr = std::max(pow(GetJerk(t1),2),pow(GetJerk(t2),2));
+    Real jMaxSqr = std::max(tpow(GetJerk(t1),2),tpow(GetJerk(t2),2));
 
     if(_a)
     {
@@ -198,7 +208,7 @@ public:
       tMax = -_b/_a;
       if(tMax>t1 && tMax<t2)
       {
-        jMaxSqr = std::max<Real>(pow(GetJerk(tMax),2),jMaxSqr);
+        jMaxSqr = std::max<Real>(tpow(GetJerk(tMax),2),jMaxSqr);
       }
     }
 
@@ -235,6 +245,26 @@ private:
 		bool initialised;
 	} _accPeakTimes;//!< The times at which the acceleration has minimum/maximum
 };
+
+template<>
+inline float SingleAxisTrajectory<float>::tpow(float base, float power){
+  return powf(base, power);
+}
+
+template<>
+inline double SingleAxisTrajectory<double>::tpow(double base, double power){
+  return pow(base, power);
+}
+
+template<>
+inline float SingleAxisTrajectory<float>::tsqrt(float in){
+  return sqrtf(in);
+}
+
+template<>
+inline double SingleAxisTrajectory<double>::tsqrt(double in){
+  return sqrt(in);
+}
 
 } //namespace
 

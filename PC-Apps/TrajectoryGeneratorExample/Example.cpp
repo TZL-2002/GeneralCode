@@ -1,4 +1,4 @@
-/*!
+/*
  * Rapid trajectory generation for quadrocopters
  *
  * Copyright 2014 by Mark W. Mueller <mwm@mwm.im>
@@ -16,6 +16,13 @@
  * You should have received a copy of the GNU General Public License
  * along with the code.  If not, see <http://www.gnu.org/licenses/>.
  */
+
+/* Modified the original files from https://github.com/markwmuller/RapidQuadrocopterTrajectories
+ Xiangyu Wu (wuxiangyu@berkeley.edu)
+
+Changes:
+  - used template to make the codes work on MCU
+*/
 
 #include <iostream>
 #include "Components/TrajectoryGenerator/TrajectoryGenerator.hpp"
@@ -64,7 +71,7 @@ int main(void)
   Vec3d accf = Vec3d(0, 9.81, 0); //acceleration
 
   //define the duration:
-  float Tf = 1;
+  double Tf = 3;
 
   float fmin = 5;//[m/s**2]
   float fmax = 25;//[m/s**2]
@@ -78,7 +85,7 @@ int main(void)
   Vec3d floorPos = Vec3d(0,0,0);//any point on the boundary
   Vec3d floorNormal = Vec3d(0,0,1);//we want to be in this direction of the boundary
 
-  RapidTrajectoryGenerator<float> traj(pos0, vel0, acc0, gravity);
+  RapidTrajectoryGenerator<double> traj(pos0, vel0, acc0, gravity);
   traj.SetGoalPosition(posf);
   traj.SetGoalVelocity(velf);
   traj.SetGoalAcceleration(accf);
@@ -100,8 +107,8 @@ int main(void)
     cout << "\n";
   }
   cout << "Total cost = " << traj.GetCost() << "\n";
-  cout << "Input feasible? " << GetInputFeasibilityResultName<float>(traj.CheckInputFeasibility(fmin,fmax,wmax,minTimeSec)) << "\n";
-  cout << "Position feasible? " << GetStateFeasibilityResultName<float>(traj.CheckPositionFeasibility(floorPos, floorNormal)) << "\n";
+  cout << "Input feasible? " << GetInputFeasibilityResultName<double>(traj.CheckInputFeasibility(fmin,fmax,wmax,minTimeSec)) << "\n";
+  cout << "Position feasible? " << GetStateFeasibilityResultName<double>(traj.CheckPositionFeasibility(floorPos, floorNormal)) << "\n";
   return 0;
 }
 
