@@ -72,14 +72,14 @@ const char* GetStateFeasibilityResultName(typename RapidTrajectoryGenerator<Real
 int trajectory_generator_example_main(void)
 {
   //Define the trajectory starting state:
-  Vec3d pos0 = Vec3d(0, 0, 2); //position
-  Vec3d vel0 = Vec3d(0, 0, 0); //velocity
-  Vec3d acc0 = Vec3d(0, 0, 0); //acceleration
+  Vec3<float> pos0 = Vec3d(0, 0, 2); //position
+  Vec3<float> vel0 = Vec3d(0, 0, 0); //velocity
+  Vec3<float> acc0 = Vec3d(0, 0, 0); //acceleration
 
   //define the goal state:
-  Vec3d posf = Vec3d(1, 0, 1); //position
-  Vec3d velf = Vec3d(0, 0, 1); //velocity
-  Vec3d accf = Vec3d(0, 9.81, 0); //acceleration
+  Vec3<float> posf = Vec3d(1, 0, 1); //position
+  Vec3<float> velf = Vec3d(0, 0, 1); //velocity
+  Vec3<float> accf = Vec3d(0, 9.81, 0); //acceleration
 
   //define the duration:
   float Tf = 3;
@@ -112,9 +112,9 @@ int trajectory_generator_example_main(void)
   for(int i = 0; i < 3; i++)
   {
     printf("Axis # %d \n", i);
-    printf("\talpha = %.11f", double(traj.GetAxisParamAlpha(i)));
-    printf("\talpha = %.11f", double(traj.GetAxisParamBeta(i)));
-    printf("\talpha = %.11f", double(traj.GetAxisParamGamma(i)));
+    printf("\talpha = %.6f", double(traj.GetAxisParamAlpha(i)));
+    printf("\talpha = %.6f", double(traj.GetAxisParamBeta(i)));
+    printf("\talpha = %.6f", double(traj.GetAxisParamGamma(i)));
     printf("\n");
   }
   printf("Total cost= %.6f \n", double(traj.GetCost()));
