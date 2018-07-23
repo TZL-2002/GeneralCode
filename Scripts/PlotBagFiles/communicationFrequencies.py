@@ -9,6 +9,9 @@ from convertToPickle import get_data
 window_size = 0.1
 
 def calcRates(data):
+    # Record where data starts wrt mocap time
+    offset = data['t'][0] - mocap['t'][0]
+    
     # Set all initial times to zero
     data['t'] = data['t'] - data['t'][0]
     
@@ -19,8 +22,8 @@ def calcRates(data):
     for i in range(startIndex, len(data['t'])-1):
         dt = data['t'][i] - data['t'][i - startIndex]
         ratesList.append(count/dt)
-        
-    return ratesList, startIndex
+    
+    return ratesList, startIndex, offset
 
 dat, fname = get_data(sys.argv)
 if len(sys.argv) < 3:
@@ -33,16 +36,17 @@ tel = dat['/telemetry'+vehID]
 joy = dat['/joystick_values']
 radioCmd = dat['/radio_command'+vehID]
 
-(mocapRates, mocapStartIndex) = calcRates(mocap)
-(telRates, telStartIndex) = calcRates(tel)
-(joyRates, joyStartIndex) = calcRates(joy)
-(radioRates, radioStartIndex) = calcRates(radioCmd)
+(mocapRates, mocapStartIndex, _) = calcRates(mocap)
+(telRates, telStartIndex, telOffset) = calcRates(tel)
+(joyRates, joyStartIndex, joyOffset) = calcRates(joy)
+(radioRates, radioStartIndex, radioOffset) = calcRates(radioCmd)
+print(radioOffset)
 
 plt.figure()
 plt.plot(mocap['t'][mocapStartIndex+1:], mocapRates, label='mocap')
-plt.plot(tel['t'][telStartIndex+1:], telRates, label='telemetry')
-plt.plot(joy['t'][joyStartIndex+1:], joyRates, label='joystick')
-plt.plot(radioCmd['t'][radioStartIndex+1:], radioRates, label='radio_cmd')
+plt.plot(tel['t'][telStartIndex+1:] + telOffset, telRates, label='telemetry')
+plt.plot(joy['t'][joyStartIndex+1:] + joyOffset, joyRates, label='joystick')
+plt.plot(radioCmd['t'][radioStartIndex+1:] + radioOffset, radioRates, label='radio_cmd')
 
 plt.legend()
 
