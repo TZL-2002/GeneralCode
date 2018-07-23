@@ -70,7 +70,7 @@ namespace magnet {
 	    n4[j3] = 0;
 	  else
 	    {
-	      k = std::sqrt(y);
+	      k = tsqrt(y);
 	      ainv4 = a*Real(0.25);
 	      e1invk = e1/k;
 	      g = (y + e2 + e1invk)*Real(0.5);

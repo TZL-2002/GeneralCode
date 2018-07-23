@@ -69,6 +69,7 @@ class RapidTrajectoryGenerator
 {
   static inline Real tacos(Real in);
   static inline Real tpow(Real base, Real power);
+  static inline Real tabs(Real in);
 
 public:
 
@@ -220,7 +221,7 @@ public:
     roots[1] = _tf;
 
     size_t rootCount;
-    if(fabs(c[0]) > 1e-6)
+    if(tabs(c[0]) > Real(1e-6))
     {
       rootCount = magnet::math::quarticSolve(c[1] / c[0], c[2] / c[0], c[3] / c[0], c[4] / c[0], roots[2], roots[3], roots[4], roots[5]);
     }
@@ -283,7 +284,7 @@ public:
 
     const Vec3<Real> crossProd = n0.Cross(n1); //direction of omega, in inertial axes
 
-    if(crossProd.GetNorm2() <= 1e-6){
+    if(crossProd.GetNorm2() <= Real(1e-6)){
       // Cross product failed
       return Vec3<Real>(0, 0, 0);
     } else {
@@ -340,10 +341,10 @@ private:
       }
       else
       {
-        fminSqr += tpow(std::min(fabs(v1), fabs(v2)), 2);
+        fminSqr += tpow(std::min(tabs(v1), tabs(v2)), 2);
       }
 
-      fmaxSqr += tpow(std::max(fabs(v1), fabs(v2)), 2);
+      fmaxSqr += tpow(std::max(tabs(v1), tabs(v2)), 2);
 
       jmaxSqr += _axis[i].GetMaxJerkSquared(t1, t2);
     }
@@ -405,6 +406,14 @@ inline float RapidTrajectoryGenerator<float>::tpow(float base, float power){
 template<>
 inline double RapidTrajectoryGenerator<double>::tpow(double base, double power){
   return pow(base, power);
+}
+template<>
+inline float RapidTrajectoryGenerator<float>::tabs(float in){
+  return fabsf(in);
+}
+template<>
+inline double RapidTrajectoryGenerator<double>::tabs(double in){
+  return fabs(in);
 }
 
 
