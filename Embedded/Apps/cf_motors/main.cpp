@@ -59,6 +59,10 @@ using namespace Onboard;
 
 float CFspeedToPWMConsts[3][2];
 
+// timer_index_of_motor[i] returns the timer index of ith motor
+// timers are defined in timer_io_channels in /PX4-firmware/src/drivers/boards/crazyflie/crazyflie_timer_config.c
+static int timer_index_of_motor[4] = {0,3,1,2};
+
 static void usage() {
   printf("usage:\n");
   printf("Normal operation: cf_motors {start|stop|status}\n");
@@ -141,11 +145,11 @@ int testMotors(float desiredSpeed[4]) {
     }
 
     for (int i = 0; i < 4; i++) {
-      int ret = ioctl(fd, PWM_SERVO_SET(i),
+      int ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]),
                       pwm_value_from_speed(desiredSpeed[i], batt_v));
 
       if (ret != OK) {
-        err(1, "PWM_SERVO_SET(%d) = %d (%.3f)", i,
+        err(1, "PWM_SERVO_SET(timer_index_of_motor[%d]) = %d (%.3f)", i,
             pwm_value_from_speed(desiredSpeed[i], batt_v),
             double(desiredSpeed[i]));
       }
@@ -156,10 +160,10 @@ int testMotors(float desiredSpeed[4]) {
 
   //Make sure we exit with motors off:
   for (int i = 0; i < 4; i++) {
-    int ret = ioctl(fd, PWM_SERVO_SET(i), 0);
+    int ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]), 0);
 
     if (ret != OK) {
-      err(1, "PWM_SERVO_SET(%d)", i);
+      err(1, "PWM_SERVO_SET(timer_index_of_motor[%d])", i);
     }
   }
 
@@ -251,10 +255,10 @@ int cf_motors_thread(int argc, char *argv[]) {
         }
 
         int const pwmVal = pwm_value_from_speed(actuatorCmds.values[i], batt_v);
-        int ret = ioctl(fd, PWM_SERVO_SET(i), pwmVal);
+        int ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]), pwmVal);
 
         if (ret != OK) {
-          err(1, "PWM_SERVO_SET(%d) = %d (%.3f)", i, pwmVal,
+          err(1, "PWM_SERVO_SET(timer_index_of_motor[%d]) = %d (%.3f)", i, pwmVal,
               double(actuatorCmds.values[i]));
         }
       }
@@ -265,10 +269,10 @@ int cf_motors_thread(int argc, char *argv[]) {
 
   //Make sure we exit with motors off:
   for (int i = 0; i < 4; i++) {
-    int ret = ioctl(fd, PWM_SERVO_SET(i), 0);
+    int ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]), 0);
 
     if (ret != OK) {
-      err(1, "PWM_SERVO_SET(%d)", i);
+      err(1, "PWM_SERVO_SET(timer_index_of_motor[%d])", i);
     }
   }
 

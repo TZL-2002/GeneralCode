@@ -118,12 +118,6 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
 
   float maxThrustPerPropeller = consts.maxThrustPerPropeller;
 
-  //assign the crazyflie motors (map from PWM ID to the motor location)
-  uint8_t motorID_FrRi = 0;
-  uint8_t motorID_FrLe = 2;
-  uint8_t motorID_ReRi = 3;
-  uint8_t motorID_ReLe = 1;
-
   //note that the filters need a cutoff frequency
   _accellowpassfilter.Initialise(_onboardPeriod, lowPassFilter_accel_cutoff,
                                  _imuAccelerometer.rawMeas);
@@ -140,8 +134,7 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   _angVelCtrl.SetParameters(consts.angVelControl_timeConst_xy,
                             consts.angVelControl_timeConst_z, consts.inertiaMatrix);
   _mixer.SetParameters(quadArmLength, propellerThrustFromSpeedSqr,
-                       propellerTorqueFromThrust, prop0SpinDir, motorID_FrRi,
-                       motorID_ReRi, motorID_ReLe, motorID_FrLe,
+                       propellerTorqueFromThrust, prop0SpinDir,
                        maxThrustPerPropeller);
 
   _timer.Reset();
