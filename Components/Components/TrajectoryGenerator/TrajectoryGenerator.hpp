@@ -349,11 +349,11 @@ private:
       jmaxSqr += _axis[i].GetMaxJerkSquared(t1, t2);
     }
 
-    Real fmin = sqrt(fminSqr);
-    Real fmax = sqrt(fmaxSqr);
+    Real fmin = tsqrt(fminSqr);
+    Real fmax = tsqrt(fmaxSqr);
     Real wBound;
     if (fminSqr > Real(1e-6))
-      wBound = sqrt(jmaxSqr / fminSqr); //the 1e-6 is a divide-by-zero protection
+      wBound = tsqrt(jmaxSqr / fminSqr); //the 1e-6 is a divide-by-zero protection
     else
       wBound = std::numeric_limits<Real>::max();
 
