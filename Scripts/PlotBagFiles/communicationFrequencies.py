@@ -40,7 +40,6 @@ radioCmd = dat['/radio_command'+vehID]
 (telRates, telStartIndex, telOffset) = calcRates(tel)
 (joyRates, joyStartIndex, joyOffset) = calcRates(joy)
 (radioRates, radioStartIndex, radioOffset) = calcRates(radioCmd)
-print(radioOffset)
 
 plt.figure()
 plt.plot(mocap['t'][mocapStartIndex+1:], mocapRates, label='mocap')
