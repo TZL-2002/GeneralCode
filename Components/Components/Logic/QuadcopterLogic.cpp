@@ -273,7 +273,6 @@ void QuadcopterLogic::Run() {
   }
   //////////////////////////////////////////////////////////
   //Update warnings:
-  _telWarnings = 0;
   const float WARNING_WINDOW_TIME = 5.0f;
   if (_monitorBattery.timeSinceLastWarningBatteryLevel.GetMicroSeconds()
       < WARNING_WINDOW_TIME) {
@@ -694,6 +693,8 @@ void QuadcopterLogic::GetTelemetryDataPackets(
 
   // Increment counter for next packet
   _telPacketCounter++;
+  //reset the warnings:
+  _telWarnings = 0;
 }
 
 void QuadcopterLogic::PrintStatus() const  //for debugging purposes
