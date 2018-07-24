@@ -813,6 +813,8 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   }
   printf("\n");
 
+  printf("\tNum telemetry sent out: %d\n", _telPacketCounter);
+
   printf("\tDebug variables:\n");
   printf("\t\t[");
   for (int i = 0; i < NUM_DEBUG_VARS; i++) {
