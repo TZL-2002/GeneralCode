@@ -364,9 +364,6 @@ int logicThread(int argc, char *argv[]) {
 
     rangingRequest.desiredResponderId = logic.GetNextUWBRangingTarget();
 
-    // Telemetry
-    logic.GetTelemetryDataPackets(dataPacket1, dataPacket2);
-
     //do the uORB stuff
     bool orbErr = false;
     orbErr |= orb_publish(ORB_ID(actuator_direct), orb_pub_actuatorCmds,
@@ -381,6 +378,9 @@ int logicThread(int argc, char *argv[]) {
       syslink_ready = rsReady.is_ready;
     }
     if (syslink_ready) {
+      // assemble the telemetry
+      logic.GetTelemetryDataPackets(dataPacket1, dataPacket2);
+
       /* numPackets = number of packets to be grouped together in a single transmission
        For the telemetry, we send two packets. The first contains imu data (accel and gyro)
        and the second contains estimator states. Packets are grouped together to ensure that
