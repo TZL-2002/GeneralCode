@@ -283,10 +283,9 @@ void QuadcopterLogic::Run() {
 
   //update cmd rate estimate:
   _monitorCmdRate.Update();
-  //warn if we're 15% off. Note that we multiply by two, because the LP average
-  // will be *half* the signal rate.
-  if (fabsf(_monitorCmdRate.GetLPPeriod() - _monitorCmdRate.GetExpectedPeriod())
-      > 0.15f * (_monitorCmdRate.GetExpectedPeriod())) {
+  //warn if we're 10% off.
+  if (_monitorCmdRate.GetLPPeriod()
+      > (1.10f * _monitorCmdRate.GetExpectedPeriod())) {
     _telWarnings |= TelemetryPacket::WARN_CMD_RATE;
   }
 
@@ -294,7 +293,8 @@ void QuadcopterLogic::Run() {
   _monitorMainLoopFreq.Update();
   _monitorMainLoopFreq.ResetTimer();
   //5% off:
-  if (_monitorMainLoopFreq.GetLPPeriod() > 1.05f * _monitorMainLoopFreq.GetExpectedPeriod()) {
+  if (_monitorMainLoopFreq.GetLPPeriod()
+      > 1.05f * _monitorMainLoopFreq.GetExpectedPeriod()) {
     _telWarnings |= TelemetryPacket::WARN_ONBOARD_FREQ;
   }
 
