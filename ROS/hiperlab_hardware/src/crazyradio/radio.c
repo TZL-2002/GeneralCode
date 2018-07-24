@@ -226,9 +226,8 @@ int cfradio_notify(cfradio *radio) {
       timeSinceLastNull = tNow;
       firstTime = 0;
     }
-    uint64_t timeElapsed = tNow - timeSinceLastNull;
     // throttle the null sending to decrease uwb ranging interference.
-    if (timeElapsed > CUTOFFTIME_us) {
+    if (tNow > timeSinceLastNull + CUTOFFTIME_us) {
       timeSinceLastNull = tNow;
       submit_null(radio);
     }
