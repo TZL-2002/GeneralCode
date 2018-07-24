@@ -347,7 +347,7 @@ class QuadcopterLogic {
     MonitorRate(BaseTimer* const timeIn, float expectedDtIn)
         : timeSinceLast(timeIn),
           lpConst(0.01f),
-          lpDt(expectedDtIn),  //hardcode 50Hz for now
+          lpDt(expectedDtIn/2.0f),
           expectedDt(expectedDtIn) {
       //nothing here.
     }
@@ -360,6 +360,14 @@ class QuadcopterLogic {
       timeSinceLast.Reset();
     }
     //we use this to check that the commands are coming in at the right rate
+    float GetLPPeriod(void) const {
+      return lpDt*2; //double, because we're doing a low-pass of the saw-tooth.
+    }
+
+    float GetExpectedPeriod(void) const {
+      return expectedDt;
+    }
+   private:
     Timer timeSinceLast;
     float lpConst;
     float lpDt;

@@ -283,9 +283,10 @@ void QuadcopterLogic::Run() {
 
   //update cmd rate estimate:
   _monitorCmdRate.Update();
-  //warn if we're 10% off:
-  if (abs(_monitorCmdRate.lpDt - _monitorCmdRate.expectedDt)
-      > 0.1f * _monitorCmdRate.expectedDt) {
+  //warn if we're 15% off. Note that we multiply by two, because the LP average
+  // will be *half* the signal rate.
+  if (fabsf(_monitorCmdRate.GetLPPeriod() - _monitorCmdRate.GetExpectedPeriod())
+      > 0.15f * (_monitorCmdRate.GetExpectedPeriod())) {
     _telWarnings |= TelemetryPacket::WARN_CMD_RATE;
   }
 
@@ -293,7 +294,7 @@ void QuadcopterLogic::Run() {
   _monitorMainLoopFreq.Update();
   _monitorMainLoopFreq.ResetTimer();
   //5% off:
-  if (_monitorMainLoopFreq.lpDt > 1.05f * _monitorMainLoopFreq.expectedDt) {
+  if (_monitorMainLoopFreq.GetLPPeriod() > 1.05f * _monitorMainLoopFreq.GetExpectedPeriod()) {
     _telWarnings |= TelemetryPacket::WARN_ONBOARD_FREQ;
   }
 
@@ -698,7 +699,7 @@ void QuadcopterLogic::GetTelemetryDataPackets(
 void QuadcopterLogic::PrintStatus() const  //for debugging purposes
 {
   printf("Quad logic debugging status, over %d cycles (avg dt = %3.5f)\n",
-         _cycleCounter, double(_monitorMainLoopFreq.lpDt));
+         _cycleCounter, double(_monitorMainLoopFreq.GetLPPeriod()));
   printf("Quad type = <%s>\n", QuadcopterConstants::GetNameString(_quadType));
   printf("Vehicle Id = <%d>\n", _myId);
   printf("\tState = ");
