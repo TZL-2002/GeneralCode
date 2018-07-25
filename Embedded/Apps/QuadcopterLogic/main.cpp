@@ -92,6 +92,7 @@ static bool verbose = false;
 static HardwareTimer hwtimer;
 
 Onboard::QuadcopterLogic logic(&hwtimer, 1.0f / float(ONBOARD_FREQUENCY));
+float telemetryPeriod = 5 * (1.0f / float(ONBOARD_FREQUENCY)); // Send telemetry at 1/5 the rate of the logic
 int quadType = 0;
 
 void OnTimer(void* p) {
@@ -265,6 +266,7 @@ int logicThread(int argc, char *argv[]) {
   bool updated;
 
 // Telemetry
+  Timer telemetryTimer(&hwtimer); // Governs how often we send back telemetry packets
   TelemetryPacket::data_packet_t dataPacket1, dataPacket2;
 
   /* Check syslink_ready here since syslink publishes ready status on startup,
@@ -377,7 +379,8 @@ int logicThread(int argc, char *argv[]) {
       orb_copy(ORB_ID(radio_send_ready), orb_sub_radioSendReady, &rsReady);
       syslink_ready = rsReady.is_ready;
     }
-    if (syslink_ready) {
+    if (syslink_ready and telemetryTimer.GetSeconds_f() > telemetryPeriod) {
+      telemetryTimer.AdjustTimeBySeconds(-telemetryPeriod);
       // assemble the telemetry
       logic.GetTelemetryDataPackets(dataPacket1, dataPacket2);
 
