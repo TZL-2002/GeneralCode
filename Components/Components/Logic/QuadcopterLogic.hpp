@@ -203,6 +203,11 @@ class QuadcopterLogic {
 
  protected:
 
+  virtual void UpdateEstimator();
+  virtual void ParseIncomingCommunications();
+  virtual void UpdateWarnings();
+  virtual void CheckPanicReasons();
+
   // Override these functions in the child logic class to implement different controllers
   virtual void RunControllerExternalAcceleration();
   virtual void RunControllerExternalRatesControl();

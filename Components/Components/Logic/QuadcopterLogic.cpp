@@ -157,25 +157,59 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
 }
 
 void QuadcopterLogic::Run() {
+  //Quadcopter main loop
   if (_state == FS_UNINITIALIZED) {
     return;
   }
   _cycleCounter++;
-  //Quadcopter main loop
 
-  //////////////////////////////////////////////////////////
-  //use the battery measurement data, if relevant
-  _battMeas.isNew = false;
-  if (_battMeas.voltage > _monitorBattery.criticalBatteryThreshold) {
-    _monitorBattery.timeSinceLastNonCriticalBattery.Reset();
+  UpdateEstimator(); // Updates Kalman filter with accelerometer, rate gyro, and ultrawideband measurements
+  ParseIncomingCommunications(); // Sets _state depending on which type of radio command we receive
+  UpdateWarnings(); // Will send warnings over telemetry if something is wrong
+  CheckPanicReasons(); // Will set _state to FS_PANIC if we fail a safety check
+
+  //If we're running a motor test:
+  if (_testMotorsOn) {
+    Vec3f const desTorque2 = _angVelCtrl.GetDesiredTorques(Vec3f(0, 0, 0),
+                                                           _kf.GetAngularVelocity());
+    _mixer.GetMotorForces(_testMotorsThrustFrac * 9.81f * _mass, desTorque2,
+                          _desMotorForcesForTelemetry);
+
+    //convert forces to speeds
+    _mixer.PropellerSpeedsFromThrust(_desMotorForcesForTelemetry,
+                                     _desMotorSpeeds);
+    return;
   }
 
-  if (_battMeas.voltage <= _monitorBattery.warningBatteryThreshold) {
-    _monitorBattery.timeSinceLastWarningBatteryLevel.Reset();
+  //Run the controller
+  switch (_state) {
+    case FS_FULLY_AUTONOMOUS:
+      RunControllerFullyAutonomous();
+      return;
+
+    case FS_EXTERNAL_ACCELERATION_CONTROL:
+      RunControllerExternalAcceleration();
+      return;
+
+    case FS_EXTERNAL_RATES_CONTROL:
+      RunControllerExternalRatesControl();
+      return;
+
+    default:
+    case FS_PANIC:
+    case FS_KILLED:
+      break;
+
   }
 
-  //////////////////////////////////////////////////////////
-  //update the estimator
+  for (int i = 0; i < 4; i++) {
+    _desMotorSpeeds[i] = 0;
+    _desMotorForcesForTelemetry[i] = 0;
+  }
+  return;
+}
+
+void QuadcopterLogic::UpdateEstimator(){
   if (_imuRateGyro.isNew && _imuAccelerometer.isNew) {
 
     _kf.Predict(_imuRateGyro.filteredMeas, _imuAccelerometer.filteredMeas);
@@ -227,8 +261,15 @@ void QuadcopterLogic::Run() {
     }
   }
 
-  //////////////////////////////////////////////////////////
-  //parse incoming communications
+  for (unsigned i = 0; i < NUM_DEBUG_VARS; i++) {
+    if (i >= _numRangingTargets) {
+      break;
+    }
+    _debug[i] = _rangingTargets[i].lastMeas;
+  }
+}
+
+void QuadcopterLogic::ParseIncomingCommunications(){
   if (_radioMessage.isNew) {
     _radioMessage.isNew = false;
     _monitorCmdRate.ResetTimer();
@@ -261,18 +302,24 @@ void QuadcopterLogic::Run() {
             break;
         }  // switch (_radioMessage.msg.type)
       }  // if ((_state != FS_PANIC) && (_state != FS_KILLED))
+    } else {
+      _state = FS_PANIC;
     }
+  }
+}
+
+void QuadcopterLogic::UpdateWarnings(){
+
+  // Update battery measurement data
+  _battMeas.isNew = false;
+  if (_battMeas.voltage > _monitorBattery.criticalBatteryThreshold) {
+    _monitorBattery.timeSinceLastNonCriticalBattery.Reset();
   }
 
-  //For warnings & safety checks:
-  bool motorsAreRunning = false;
-  for (int i = 0; i < 4; i++) {
-    if (_desMotorSpeeds[i] > 0) {
-      motorsAreRunning = true;
-    }
+  if (_battMeas.voltage <= _monitorBattery.warningBatteryThreshold) {
+    _monitorBattery.timeSinceLastWarningBatteryLevel.Reset();
   }
-  //////////////////////////////////////////////////////////
-  //Update warnings:
+
   const float WARNING_WINDOW_TIME = 5.0f;
   if (_monitorBattery.timeSinceLastWarningBatteryLevel.GetMicroSeconds()
       < WARNING_WINDOW_TIME) {
@@ -306,16 +353,20 @@ void QuadcopterLogic::Run() {
       < WARNING_WINDOW_TIME) {
     _telWarnings |= TelemetryPacket::WARN_UWB_RESET;
   }
+}
 
-  //////////////////////////////////////////////////////////
-  //Run the control
+void QuadcopterLogic::CheckPanicReasons(){
   //temp variables for easier access:
   Vec3f const estPos = _kf.GetPosition();
   Rotationf const estAtt = _kf.GetAttitude();
-  Vec3f const estAngVel = _kf.GetAngularVelocity();
 
-  //Safety checks:
-  //TODO: check whether we're getting radio updates
+  //For warnings & safety checks:
+  bool motorsAreRunning = false;
+  for (int i = 0; i < 4; i++) {
+    if (_desMotorSpeeds[i] > 0) {
+      motorsAreRunning = true;
+    }
+  }
 
   int unsafeReason = 0;
   if (motorsAreRunning) {
@@ -361,53 +412,6 @@ void QuadcopterLogic::Run() {
       _firstPanicReason = unsafeReason;
     }
   }
-
-  //If we're running a motor test:
-  if (_testMotorsOn) {
-    Vec3f const desTorque2 = _angVelCtrl.GetDesiredTorques(Vec3f(0, 0, 0),
-                                                           estAngVel);
-    _mixer.GetMotorForces(_testMotorsThrustFrac * 9.81f * _mass, desTorque2,
-                          _desMotorForcesForTelemetry);
-
-    //convert forces to speeds
-    _mixer.PropellerSpeedsFromThrust(_desMotorForcesForTelemetry,
-                                     _desMotorSpeeds);
-    return;
-  }
-
-  for (unsigned i = 0; i < NUM_DEBUG_VARS; i++) {
-    if (i >= _numRangingTargets) {
-      break;
-    }
-    _debug[i] = _rangingTargets[i].lastMeas;
-  }
-
-  //Run the controller
-  switch (_state) {
-    case FS_FULLY_AUTONOMOUS:
-      RunControllerFullyAutonomous();
-      return;
-
-    case FS_EXTERNAL_ACCELERATION_CONTROL:
-      RunControllerExternalAcceleration();
-      return;
-
-    case FS_EXTERNAL_RATES_CONTROL:
-      RunControllerExternalRatesControl();
-      return;
-
-    default:
-    case FS_PANIC:
-    case FS_KILLED:
-      break;
-
-  }
-
-  for (int i = 0; i < 4; i++) {
-    _desMotorSpeeds[i] = 0;
-    _desMotorForcesForTelemetry[i] = 0;
-  }
-  return;
 }
 
 void QuadcopterLogic::RunControllerFullyAutonomous() {
