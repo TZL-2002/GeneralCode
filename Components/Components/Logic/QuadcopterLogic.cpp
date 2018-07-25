@@ -681,6 +681,8 @@ void QuadcopterLogic::GetTelemetryDataPackets(
   telemetryPacket.attitude[1] = att.y;
   telemetryPacket.attitude[2] = att.z;
 
+  telemetryPacket.cmdRate = 1.0f / float(_monitorCmdRate.GetLPPeriod());
+
   for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_DEBUG_FLOATS; i++) {
     telemetryPacket.debugVals[i] = _debug[i];
   }

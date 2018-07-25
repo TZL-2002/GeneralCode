@@ -92,6 +92,8 @@ enum TelemetryRanges {
   TEL_RANGE_VEL_MIN = -TEL_RANGE_VEL_MAX,
   TEL_RANGE_ATT_MAX = 1,
   TEL_RANGE_ATT_MIN = -TEL_RANGE_ATT_MAX,
+  TEL_RANGE_CMDRATE_MAX = 100,
+  TEL_RANGE_CMDRATE_MIN = -TEL_RANGE_CMDRATE_MAX,
   TEL_RANGE_GENERIC_MAX = 100,
   TEL_RANGE_GENERIC_MIN = -TEL_RANGE_GENERIC_MAX,
 
@@ -99,7 +101,7 @@ enum TelemetryRanges {
 
 struct TelemetryPacket {
   enum {
-    NUM_DEBUG_FLOATS = 6,
+    NUM_DEBUG_FLOATS = 5,
   };
   // Header Info
   uint8_t type;
@@ -113,6 +115,7 @@ struct TelemetryPacket {
   /* seqNum = 1 -> packet includes position, attitude, velocity, panicReason */
   float velocity[3];
   float attitude[3];
+  float cmdRate; // The rate at which we receive radio commands
   float debugVals[NUM_DEBUG_FLOATS];
   uint8_t panicReason;
   uint8_t warnings;
@@ -153,8 +156,11 @@ inline void EncodeTelemetryPacket(TelemetryPacket const &src,
           MapToOnesRange(src.attitude[i], TEL_RANGE_ATT_MIN,
                          TEL_RANGE_ATT_MAX));
     }
+    out.data[6] = EncodeOnesRange(
+          MapToOnesRange(src.cmdRate, TEL_RANGE_CMDRATE_MIN,
+                         TEL_RANGE_CMDRATE_MAX));
     for (int i = 0; i < TelemetryPacket::NUM_DEBUG_FLOATS; i++) {
-      out.data[i + 6] = EncodeOnesRange(
+      out.data[i + 7] = EncodeOnesRange(
           MapToOnesRange(src.debugVals[i], TEL_RANGE_GENERIC_MIN,
                          TEL_RANGE_GENERIC_MAX));
     }
@@ -196,8 +202,10 @@ inline void DecodeTelemetryPacket(data_packet_t const &in,
       out.attitude[i] = MapToAB(DecodeOnesRange(in.data[i + 3]),
                                 TEL_RANGE_ATT_MIN, TEL_RANGE_ATT_MAX);
     }
+    out.cmdRate = MapToAB(DecodeOnesRange(in.data[6]),
+                          TEL_RANGE_CMDRATE_MIN, TEL_RANGE_CMDRATE_MAX);
     for (int i = 0; i < TelemetryPacket::NUM_DEBUG_FLOATS; i++) {
-      out.debugVals[i] = MapToAB(DecodeOnesRange(in.data[i + 6]),
+      out.debugVals[i] = MapToAB(DecodeOnesRange(in.data[i + 7]),
                                  TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX);
     }
     memcpy(&out.panicReason, &in.data[12], 1);
