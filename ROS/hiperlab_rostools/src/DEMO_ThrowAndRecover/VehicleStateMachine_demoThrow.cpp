@@ -26,6 +26,7 @@ VehicleStateMachine_demoThrow::VehicleStateMachine_demoThrow() {
   _lastCmdPosition = Vec3d(0, 0, 0);
   _grabBeginningAtt = Rotationd::Identity();
   _lastTelWarnings = 0;
+  _packetNumber = 0;
 }
 
 void VehicleStateMachine_demoThrow::CallbackEstimator(
@@ -171,7 +172,7 @@ void VehicleStateMachine_demoThrow::Run(bool shouldStart, bool shouldStop) {
 
         flags |= RadioTypes::ReservedFlags::disableOnboardStateSafetyChecks;  //disable the upside-down check
         //Publish the commands:
-        RadioTypes::RadioMessageDecoded::CreateRatesCommand(_id, flags,
+        RadioTypes::RadioMessageDecoded::CreateRatesCommand(_packetNumber++, flags,
                                                             float(cmdThrust),
                                                             Vec3f(cmdAngVel),
                                                             rawMsg);
@@ -226,7 +227,7 @@ void VehicleStateMachine_demoThrow::Run(bool shouldStart, bool shouldStop) {
           flags |= RadioTypes::ReservedFlags::disableOnboardStateSafetyChecks;  //disable the upside-down check
         }
         //Publish the commands:
-        RadioTypes::RadioMessageDecoded::CreateRatesCommand(_id, flags,
+        RadioTypes::RadioMessageDecoded::CreateRatesCommand(_packetNumber++, flags,
                                                             float(cmdThrust),
                                                             Vec3f(cmdAngVel),
                                                             rawMsg);
@@ -304,7 +305,7 @@ void VehicleStateMachine_demoThrow::Run(bool shouldStart, bool shouldStop) {
             (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
 
         //Publish the commands:
-        RadioTypes::RadioMessageDecoded::CreateRatesCommand(_id, flags,
+        RadioTypes::RadioMessageDecoded::CreateRatesCommand(_packetNumber++, flags,
                                                             float(cmdThrust),
                                                             Vec3f(cmdAngVel),
                                                             rawMsg);
@@ -353,7 +354,7 @@ void VehicleStateMachine_demoThrow::Run(bool shouldStart, bool shouldStop) {
 
         unsigned flags = 0;
         //Publish the commands:
-        RadioTypes::RadioMessageDecoded::CreateRatesCommand(_id, flags,
+        RadioTypes::RadioMessageDecoded::CreateRatesCommand(_packetNumber++, flags,
                                                             float(cmdThrust),
                                                             Vec3f(cmdAngVel),
                                                             rawMsg);
@@ -375,7 +376,7 @@ void VehicleStateMachine_demoThrow::Run(bool shouldStart, bool shouldStop) {
         _est->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
 
         //Publish the commands:
-        RadioTypes::RadioMessageDecoded::CreateIdleCommand(_id, 0, rawMsg);
+        RadioTypes::RadioMessageDecoded::CreateIdleCommand(_packetNumber++, 0, rawMsg);
 
         cmdMsg.debugtype = RadioTypes::idleCommand;
       }
@@ -392,7 +393,7 @@ void VehicleStateMachine_demoThrow::Run(bool shouldStart, bool shouldStop) {
              << _safetyNet->GetStatusString() << ">.\n";
       }
 
-      RadioTypes::RadioMessageDecoded::CreateKillOneCommand(_id, 0, rawMsg);
+      RadioTypes::RadioMessageDecoded::CreateKillOneCommand(0, rawMsg);
       cmdMsg.debugtype = RadioTypes::emergencyKillOne;
       break;
 
@@ -402,7 +403,6 @@ void VehicleStateMachine_demoThrow::Run(bool shouldStart, bool shouldStop) {
     cmdMsg.raw[i] = rawMsg[i];
   }
   cmdMsg.header.stamp = ros::Time::now();
-  cmdMsg.vehicleID = _id;
 
   _pubCmd->publish(cmdMsg);
 

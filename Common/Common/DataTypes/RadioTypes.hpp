@@ -16,12 +16,11 @@ namespace RadioTypes {
 
 enum Type {
   invalid = 0,
-  emergencyKillAll = 1,
-  emergencyKillOne = 2,
-  positionCommand = 3,
-  externalAccelerationCmd = 4,
-  externalRatesCmd = 5,
-  idleCommand = 6,
+  emergencyKillOne = 1,
+  positionCommand = 2,
+  externalAccelerationCmd = 3,
+  externalRatesCmd = 4,
+  idleCommand = 5,
 };
 
 //Reserved flag bits. Must be between 1 and 8.
@@ -34,8 +33,8 @@ struct RadioMessageDecoded {
  public:
   enum {
     IDX_TYPE = 0,
-    IDX_TARGET_ID = IDX_TYPE + 1,
-    IDX_FLAGS = IDX_TARGET_ID + 1,
+    IDX_PACKET_NUMBER = IDX_TYPE + 1,
+    IDX_FLAGS = IDX_PACKET_NUMBER + 1,
     IDX_FLOATS = IDX_FLAGS + 1,
     RADIO_FLOAT_ENCODED_SIZE = 2,  //number of bytes we use to encode a float
     RADIO_FLOAT_ENCODED_MAX = 1 << (RADIO_FLOAT_ENCODED_SIZE * 8),
@@ -112,40 +111,32 @@ struct RadioMessageDecoded {
   RadioMessageDecoded() {
     type = invalid;
     flags = 0;
-    targetId = 0;
+    packetNumber = 0;
   }
 
-  static inline void CreateKillOneCommand(uint8_t const targetId,
-                                          uint8_t const flags,
+  static inline void CreateKillOneCommand(uint8_t const flags,
                                           uint8_t rawOut[RAW_PACKET_SIZE]) {
     rawOut[IDX_TYPE] = emergencyKillOne;
-    rawOut[IDX_TARGET_ID] = targetId;
+    rawOut[IDX_PACKET_NUMBER] = 0; // Doesn't matter, we should go into panic mode
     rawOut[IDX_FLAGS] = flags;
   }
 
-  static inline void CreateKillAllCommand(uint8_t const flags,
-                                          uint8_t rawOut[RAW_PACKET_SIZE]) {
-    rawOut[IDX_TYPE] = emergencyKillAll;
-    rawOut[IDX_TARGET_ID] = 0;  //goes to all vehicles anyway
-    rawOut[IDX_FLAGS] = flags;
-  }
-
-  static inline void CreateIdleCommand(uint8_t const targetId,
+  static inline void CreateIdleCommand(uint8_t const packetNum,
                                        uint8_t const flags,
                                        uint8_t rawOut[RAW_PACKET_SIZE]) {
     rawOut[IDX_TYPE] = idleCommand;
-    rawOut[IDX_TARGET_ID] = targetId;
+    rawOut[IDX_PACKET_NUMBER] = packetNum;
     rawOut[IDX_FLAGS] = flags;
   }
 
-  static inline void CreatePositionCommand(uint8_t const targetId,
+  static inline void CreatePositionCommand(uint8_t const packetNum,
                                            uint8_t const flags,
                                            Vec3f const desPos,
                                            Vec3f const desVel,
                                            Vec3f const desAcc,
                                            uint8_t rawOut[RAW_PACKET_SIZE]) {
     rawOut[IDX_TYPE] = positionCommand;
-    rawOut[IDX_TARGET_ID] = targetId;
+    rawOut[IDX_PACKET_NUMBER] = packetNum;
     rawOut[IDX_FLAGS] = flags;
     for (int i = 0; i < 3; i++) {
       encodeToRadioByte(desPos[i], MAX_VAL_CMD_POS,
@@ -157,13 +148,13 @@ struct RadioMessageDecoded {
     }
   }
 
-  static inline void CreateRatesCommand(uint8_t const targetId,
+  static inline void CreateRatesCommand(uint8_t const packetNum,
                                         uint8_t const flags,
                                         float const desTotalThrust,
                                         Vec3f const desAngVel,
                                         uint8_t rawOut[RAW_PACKET_SIZE]) {
     rawOut[IDX_TYPE] = externalRatesCmd;
-    rawOut[IDX_TARGET_ID] = targetId;
+    rawOut[IDX_PACKET_NUMBER] = packetNum;
     rawOut[IDX_FLAGS] = flags;
     encodeToRadioByte(desTotalThrust, MAX_VAL_CMD_THRUST, IDX_FLOATS, rawOut);
     for (int i = 0; i < 3; i++) {
@@ -174,10 +165,10 @@ struct RadioMessageDecoded {
   }
 
   static inline void CreateAccelerationCommand(
-      uint8_t const targetId, uint8_t const flags, Vec3f const acc,
+      uint8_t const packetNum, uint8_t const flags, Vec3f const acc,
       float const yawRate, uint8_t rawOut[RAW_PACKET_SIZE]) {
     rawOut[IDX_TYPE] = externalAccelerationCmd;
-    rawOut[IDX_TARGET_ID] = targetId;
+    rawOut[IDX_PACKET_NUMBER] = packetNum;
     rawOut[IDX_FLAGS] = flags;
     encodeToRadioByte(acc.x, MAX_VAL_CMD_ACCELERATION,
                       IDX_FLOATS + 0 * RADIO_FLOAT_ENCODED_SIZE, rawOut);
@@ -191,7 +182,7 @@ struct RadioMessageDecoded {
 
   inline RadioMessageDecoded(uint8_t const raw[RAW_PACKET_SIZE]) {
     type = raw[IDX_TYPE];
-    targetId = raw[IDX_TARGET_ID];
+    packetNumber = raw[IDX_PACKET_NUMBER];
     flags = raw[IDX_FLAGS];
 
     //scale message:
@@ -243,7 +234,7 @@ struct RadioMessageDecoded {
   }
 
   uint8_t type;
-  uint8_t targetId;
+  uint8_t packetNumber;
   uint8_t flags;
   float floats[NUM_RADIO_FLOAT_FIELDS];
  private:

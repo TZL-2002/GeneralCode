@@ -1,5 +1,5 @@
 Header header
-uint8 vehicleID
+uint8 packetNumber
 #The command values, to be transmitted
 uint8[32] raw
 #never transmitted

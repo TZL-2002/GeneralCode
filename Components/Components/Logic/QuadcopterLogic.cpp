@@ -274,37 +274,29 @@ void QuadcopterLogic::ParseIncomingCommunications(){
     _radioMessage.isNew = false;
     _monitorCmdRate.ResetTimer();
 
-    if (_radioMessage.msg.type == RadioTypes::emergencyKillAll) {
-      //always obey this command
-      _state = FS_KILLED;
-      if (!_firstPanicReason) {
-        _firstPanicReason = PANIC_KILLED_EXTERNALLY;
-      }
-    } else if (_radioMessage.msg.targetId == _myId) {
-      //message is for us
-      if ((_state != FS_PANIC) && (_state != FS_KILLED)) {
-        //we're allowed to listen.
-        switch (_radioMessage.msg.type) {
-          case RadioTypes::emergencyKillOne:
-            _state = FS_KILLED;
-            break;
-          case RadioTypes::positionCommand:
-            _state = FS_FULLY_AUTONOMOUS;
-            break;
-          case RadioTypes::externalAccelerationCmd:
-            _state = FS_EXTERNAL_ACCELERATION_CONTROL;
-            break;
-          case RadioTypes::externalRatesCmd:
-            _state = FS_EXTERNAL_RATES_CONTROL;
-            break;
-          case RadioTypes::idleCommand:
-            _state = FS_IDLE;
-            break;
-        }  // switch (_radioMessage.msg.type)
-      }  // if ((_state != FS_PANIC) && (_state != FS_KILLED))
-    } else {
-      _state = FS_PANIC;
-    }
+    // Never leave panic or killed state until the vehicle is reset
+    if ((_state != FS_PANIC) && (_state != FS_KILLED)) {
+      switch (_radioMessage.msg.type) {
+        case RadioTypes::emergencyKillOne:
+          _state = FS_KILLED;
+          if (!_firstPanicReason) {
+            _firstPanicReason = PANIC_KILLED_EXTERNALLY;
+          }
+          break;
+        case RadioTypes::positionCommand:
+          _state = FS_FULLY_AUTONOMOUS;
+          break;
+        case RadioTypes::externalAccelerationCmd:
+          _state = FS_EXTERNAL_ACCELERATION_CONTROL;
+          break;
+        case RadioTypes::externalRatesCmd:
+          _state = FS_EXTERNAL_RATES_CONTROL;
+          break;
+        case RadioTypes::idleCommand:
+          _state = FS_IDLE;
+          break;
+      }  // switch (_radioMessage.msg.type)
+    }  // if ((_state != FS_PANIC) && (_state != FS_KILLED))
   }
 }
 
@@ -808,9 +800,8 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
          double(_propellerCalibration.activeFactors[3]));
 
   printf("\tRadio:\n");
-  printf("\t\tcount = %d, type = %d, target = %d, flags = %d\n\t\t",
-         _radioMessage.count, _radioMessage.msg.type,
-         _radioMessage.msg.targetId, _radioMessage.msg.flags);
+  printf("\t\tcount = %d, type = %d, flags = %d\n\t\t",
+         _radioMessage.count, _radioMessage.msg.type, _radioMessage.msg.flags);
   for (int i = 0; i < RadioTypes::RadioMessageDecoded::NUM_RADIO_FLOAT_FIELDS;
       i++) {
     printf("%.3f, ", double(_radioMessage.msg.floats[i]));

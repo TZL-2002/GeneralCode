@@ -17,6 +17,7 @@ ExampleVehicleStateMachine::ExampleVehicleStateMachine() {
   _desiredPosition = Vec3d(0, 0, 0);
   _desiredYawAngle = 0;
   _lastTelWarnings = 0;
+  _packetNumber = 0;
 }
 
 void ExampleVehicleStateMachine::CallbackEstimator(
@@ -188,7 +189,7 @@ void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
         _est->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
 
         //Publish the commands:
-        RadioTypes::RadioMessageDecoded::CreateIdleCommand(_id, 0, rawMsg);
+        RadioTypes::RadioMessageDecoded::CreateIdleCommand(_packetNumber++, 0, rawMsg);
         for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
           cmdMsg.raw[i] = rawMsg[i];
         }
@@ -208,7 +209,7 @@ void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
              << _safetyNet->GetStatusString() << ">.\n";
       }
 
-      RadioTypes::RadioMessageDecoded::CreateKillOneCommand(_id, 0, rawMsg);
+      RadioTypes::RadioMessageDecoded::CreateKillOneCommand(0, rawMsg);
       for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
         cmdMsg.raw[i] = rawMsg[i];
       }
@@ -217,7 +218,6 @@ void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
   }
 
   cmdMsg.header.stamp = ros::Time::now();
-  cmdMsg.vehicleID = _id;
 
   _pubCmd->publish(cmdMsg);
 
@@ -271,7 +271,7 @@ hiperlab_rostools::radio_command ExampleVehicleStateMachine::RunControllerAndUpd
 
   //Create and return the radio command
   uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
-  RadioTypes::RadioMessageDecoded::CreateRatesCommand(_id, 0,
+  RadioTypes::RadioMessageDecoded::CreateRatesCommand(_packetNumber++, 0,
                                                       float(cmdThrust),
                                                       Vec3f(cmdAngVel),
                                                       rawMsg);

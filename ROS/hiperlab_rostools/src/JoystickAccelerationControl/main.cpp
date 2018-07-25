@@ -19,6 +19,7 @@ using namespace std;
 double const CMD_MAX_THRUST_VAL = 9.81 * 2.0;
 double const CMD_MAX_YAW_RATE = 5;  //rad/s
 double const JS_THRUST_ZERO_VAL = 0.2;
+uint8_t _packetNumber = 0; //Assign a number to each packet we send in order to detect packet loss
 
 bool volatile jsButtonStart = false;
 bool volatile jsButtonStop = false;
@@ -95,21 +96,20 @@ int main(int argc, char **argv) {
     uint8_t flags = 0;
     hiperlab_rostools::radio_command cmdMsg;
     cmdMsg.header.stamp = ros::Time::now();
-    cmdMsg.vehicleID = vehicleId;
 
     if (jsThrust > JS_THRUST_ZERO_VAL) {
       Vec3d cmdAcc = Vec3d(js_x, js_y, 1) * CMD_MAX_THRUST_VAL * (jsThrust-JS_THRUST_ZERO_VAL)/(1-JS_THRUST_ZERO_VAL) - Vec3d(0,0,9.81);
       double cmdYawRate = CMD_MAX_YAW_RATE * jsYaw;
 
       RadioTypes::RadioMessageDecoded::CreateAccelerationCommand(
-          vehicleId, flags, Vec3f(cmdAcc), float(cmdYawRate), rawMsg);
+          _packetNumber++, flags, Vec3f(cmdAcc), float(cmdYawRate), rawMsg);
       cmdMsg.debugvals[0] = float(cmdYawRate);
       cmdMsg.debugvals[1] = float(cmdAcc.x);
       cmdMsg.debugvals[2] = float(cmdAcc.y);
       cmdMsg.debugvals[3] = float(cmdAcc.z);
       cmdMsg.debugtype = RadioTypes::externalAccelerationCmd;
     } else {
-      RadioTypes::RadioMessageDecoded::CreateIdleCommand(vehicleId, flags,
+      RadioTypes::RadioMessageDecoded::CreateIdleCommand(_packetNumber++, flags,
                                                          rawMsg);
 
       cmdMsg.debugvals[0] = 0;

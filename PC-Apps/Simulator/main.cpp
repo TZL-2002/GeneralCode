@@ -45,7 +45,7 @@ int main(void) {
   //Create the quadcopter:
   uint8_t vehicleId = 1;  //For UWB network, commands, etc.
   Onboard::QuadcopterConstants::QuadcopterType quadcopterType =
-      Onboard::QuadcopterConstants::QC_TYPE_CF_BIGMOTORSPROPS;
+      Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehicleId);
 
   Onboard::QuadcopterConstants vehConsts(quadcopterType);
   //Create the quadcopter:
@@ -173,6 +173,7 @@ int main(void) {
   for (int i = 0; i < 4; i++) {
     lastRadioCommand[i] = 0;
   }
+  uint8_t packetNum = 0; // Will rollover from 255 to 0
 
   while (t.GetSeconds<double>() < endTime) {
     quad->Run();
@@ -212,7 +213,8 @@ int main(void) {
                  Vec3d(0, 0, 0), Vec3d(0, 0, 0), desYawAngleDeg * M_PI / 180.0,
                  cmdAngVel, cmdThrust);
 
-        RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, flags,
+        RadioTypes::RadioMessageDecoded::CreateRatesCommand(packetNum++,
+                                                            flags,
                                                             float(cmdThrust),
                                                             Vec3f(cmdAngVel),
                                                             rawMsg.raw);

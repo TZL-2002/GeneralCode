@@ -22,6 +22,7 @@ VehicleStateMachine_UWBDemo::VehicleStateMachine_UWBDemo() {
   _measMode = MeasMocap;
 
   _lastTelWarnings = 0;
+  _packetNumber = 0;
 
   _circleTrajectory.center = Vec3d(0, 0, 0);
   _circleTrajectory.angVel = 0;
@@ -264,7 +265,7 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
               (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
 
           //Publish the commands:
-          RadioTypes::RadioMessageDecoded::CreateRatesCommand(_id, 0,
+          RadioTypes::RadioMessageDecoded::CreateRatesCommand(_packetNumber++, 0,
                                                               float(cmdThrust),
                                                               Vec3f(cmdAngVel),
                                                               rawMsg);
@@ -278,7 +279,7 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
           _est->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
 
           //Publish the commands:
-          RadioTypes::RadioMessageDecoded::CreatePositionCommand(_id, 0, cmdPos,
+          RadioTypes::RadioMessageDecoded::CreatePositionCommand(_packetNumber++, 0, cmdPos,
                                                                  Vec3d(0, 0, 0),  //cmd vel
                                                                  Vec3d(0, 0, 0),  //cmd acc
                                                                  rawMsg);
@@ -318,7 +319,7 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
             (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
 
         //Publish the commands:
-        RadioTypes::RadioMessageDecoded::CreateRatesCommand(_id, 0,
+        RadioTypes::RadioMessageDecoded::CreateRatesCommand(_packetNumber++, 0,
                                                             float(cmdThrust),
                                                             Vec3f(cmdAngVel),
                                                             rawMsg);
@@ -332,7 +333,7 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
         _est->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
 
         //Publish the commands:
-        RadioTypes::RadioMessageDecoded::CreatePositionCommand(_id, 0,
+        RadioTypes::RadioMessageDecoded::CreatePositionCommand(_packetNumber++, 0,
                                                                _desiredPosition,
                                                                Vec3d(0, 0, 0),  //cmd vel
                                                                Vec3d(0, 0, 0),  //cmd acc
@@ -526,7 +527,7 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
              << _safetyNet->GetStatusString() << ">.\n";
       }
 
-      RadioTypes::RadioMessageDecoded::CreateKillOneCommand(_id, 0, rawMsg);
+      RadioTypes::RadioMessageDecoded::CreateKillOneCommand(0, rawMsg);
       cmdMsg.debugtype = RadioTypes::emergencyKillOne;
       break;
 
@@ -536,7 +537,6 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
     cmdMsg.raw[i] = rawMsg[i];
   }
   cmdMsg.header.stamp = ros::Time::now();
-  cmdMsg.vehicleID = _id;
 
   _pubCmd->publish(cmdMsg);
 

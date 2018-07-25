@@ -64,6 +64,7 @@ int main(int argc, char **argv) {
   ctrlPos.SetParameters(posControl_natFreq, posControl_damping);
 
   double const mainLoopFrequency = 50;  //Hz
+  uint8_t packetNumber = 0;
 
   Vec3d desiredPosition(0.0, 0.0, 1.0);
   double desYawAngleDeg = 0;  //[deg]
@@ -97,8 +98,7 @@ int main(int argc, char **argv) {
     uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
     hiperlab_rostools::radio_command cmdMsg;
     cmdMsg.header.stamp = ros::Time::now();
-    cmdMsg.vehicleID = vehicleId;
-    RadioTypes::RadioMessageDecoded::CreateIdleCommand(vehicleId, 0, rawMsg);
+    RadioTypes::RadioMessageDecoded::CreateIdleCommand(packetNumber++, 0, rawMsg);
     for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
       cmdMsg.raw[i] = rawMsg[i];
     }
@@ -176,9 +176,8 @@ int main(int argc, char **argv) {
     //Publish the commands:
     hiperlab_rostools::radio_command cmdMsg;
     cmdMsg.header.stamp = ros::Time::now();
-    cmdMsg.vehicleID = vehicleId;
     uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
-    RadioTypes::RadioMessageDecoded::CreateAccelerationCommand(vehicleId, 0,
+    RadioTypes::RadioMessageDecoded::CreateAccelerationCommand(packetNumber++, 0,
                                                                cmdAccYawed,
                                                                desYawRate,
                                                                rawMsg);
@@ -191,8 +190,7 @@ int main(int argc, char **argv) {
     if (!safetyNet.GetIsSafe()) {
       printf("Unsafe conditions! Net state = <%s>\n",
              safetyNet.GetStatusString().c_str());
-      RadioTypes::RadioMessageDecoded::CreateKillOneCommand(vehicleId, 0,
-                                                            rawMsg);
+      RadioTypes::RadioMessageDecoded::CreateKillOneCommand(0, rawMsg);
       cmdMsg.debugtype = RadioTypes::emergencyKillOne;
     }
     for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {

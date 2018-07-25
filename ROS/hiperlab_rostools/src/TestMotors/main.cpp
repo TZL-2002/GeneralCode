@@ -59,6 +59,7 @@ int main(int argc, char **argv) {
   HardwareTimer timer;
 
   double const mainLoopFrequency = 50;  //Hz
+  uint8_t packetNumber = 0;
 
   ros::Rate loop_rate(mainLoopFrequency);
 
@@ -70,22 +71,20 @@ int main(int argc, char **argv) {
 
     hiperlab_rostools::radio_command cmdMsg;
     cmdMsg.header.stamp = ros::Time::now();
-    cmdMsg.vehicleID = vehicleId;
     uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
 
     if (jsButtonStop) {
       cout << "KILLING THE VEHICLE!\n";
-      RadioTypes::RadioMessageDecoded::CreateKillOneCommand(vehicleId, 0,
-                                                            rawMsg);
+      RadioTypes::RadioMessageDecoded::CreateKillOneCommand(0, rawMsg);
       cmdMsg.debugtype = RadioTypes::emergencyKillOne;
     } else if (!jsButtonStart) {
-      RadioTypes::RadioMessageDecoded::CreateIdleCommand(vehicleId, 0, rawMsg);
+      RadioTypes::RadioMessageDecoded::CreateIdleCommand(packetNumber++, 0, rawMsg);
       cmdMsg.debugtype = RadioTypes::idleCommand;
     } else {
       //run the motors
       Vec3d cmdAngVel(0, 0, 0);
       double cmdThrust(CMD_THRUST_VAL);
-      RadioTypes::RadioMessageDecoded::CreateRatesCommand(vehicleId, 0,
+      RadioTypes::RadioMessageDecoded::CreateRatesCommand(packetNumber++, 0,
                                                           float(cmdThrust),
                                                           Vec3f(cmdAngVel),
                                                           rawMsg);
@@ -100,7 +99,6 @@ int main(int argc, char **argv) {
       cmdMsg.raw[i] = rawMsg[i];
     }
     cmdMsg.header.stamp = ros::Time::now();
-    cmdMsg.vehicleID = vehicleId;
 
     pubCmd.publish(cmdMsg);
 
