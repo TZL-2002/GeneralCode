@@ -13,10 +13,10 @@ namespace Onboard {
  *  f[2] |  f[1]
  */
 // Note: The motors are assumed to NOT lie on the axes, and specifically
-//  motor 1 is at (x,y) = l*(+sqrt(2), -sqrt(2))
-//  motor 2 is at (x,y) = l*(-sqrt(2), -sqrt(2))
-//  motor 3 is at (x,y) = l*(-sqrt(2), +sqrt(2))
-//  motor 4 is at (x,y) = l*(+sqrt(2), +sqrt(2))
+//  motor 0 is at (x,y) = l*(+sqrt(2), -sqrt(2))
+//  motor 1 is at (x,y) = l*(-sqrt(2), -sqrt(2))
+//  motor 2 is at (x,y) = l*(-sqrt(2), +sqrt(2))
+//  motor 3 is at (x,y) = l*(+sqrt(2), +sqrt(2))
 
 class QuadcopterMixer {
  public:
