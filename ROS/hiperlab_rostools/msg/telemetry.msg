@@ -10,8 +10,7 @@ float64[3] attitude
 float64[3] velocity
 float64[3] attitudeYPR
 float64[4] motorForces
-float64 cmdRate
-float64[5] debugVals
+float64[6] debugVals
 float64 batteryVoltage
 uint8 panicReason
 uint8 warnings

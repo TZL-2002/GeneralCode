@@ -381,7 +381,6 @@ int main(int argc, char **argv) {
           telMsgOut.attitudeYPR[i] = attYPR[i];
 
         }
-        telMsgOut.cmdRate = dataPacket2.cmdRate;
         telMsgOut.panicReason = dataPacket2.panicReason;
         telMsgOut.warnings = dataPacket2.warnings;
 
