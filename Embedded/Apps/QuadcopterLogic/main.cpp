@@ -111,11 +111,12 @@ void OnTimer(void* p) {
 static void usage() {
   printf("usage:\n");
   printf(
-      "Normal operation: quad {start|stop|status|test|setQuadType|setVehicleId|resetPropCalib}\n");
+      "Normal operation: quad {start|stop|status|test|setVehicleId|resetPropCalib}\n");
   printf("To print ranging results, use `quad start v`\n");
   printf("\tTest modes:\n");
   printf("\t`quad test thrust 0.5` -> Test thrust = 0.5 weight\n");
   printf("\n");
+  printf("To change the quad type, change GetVehicleTypeFromID() in QuadcopterConstants.hpp\n");
   return;
 }
 
@@ -628,45 +629,6 @@ int quad_main(int argc, char *argv[]) {
     }
   }
 
-  if (!strcmp(argv[1], "setQuadType")) {
-    if (argc >= 3) {
-      int quadTypeIn = atoi(argv[2]);
-      if ((quadTypeIn >= 0)
-          && (quadTypeIn < int(Onboard::QuadcopterConstants::QC_TYPE_COUNT))) {
-        //valid argument
-        printf(
-            "setting quad type to %s\n",
-            Onboard::QuadcopterConstants::GetNameString(
-                Onboard::QuadcopterConstants::QuadcopterType(quadTypeIn)));
-
-        if (param_set(param_find("QUADCOPTER_TYPE"), &quadTypeIn)) {
-          printf("Failed to set <QUADCOPTER_TYPE>\n");
-        } else {
-          printf("Param set: QUADCOPTER_TYPE to %d\n", quadTypeIn);
-          printf("Now you *MUST* run `param save` to store the params onboard,"
-              "and you *MUST* update GetVehicleTypeFromID() in QuadcopterConstants.hpp"
-              "to notify the offboard controller.\n");
-        }
-        return 0;
-      } else {
-        printf("Invalid type\n");
-      }
-    } else {
-      printf("Too few arguments\n");
-    }
-
-    printf("e.g. quad setQuadType 7\n");
-    printf("Options are:\n");
-    for (int i = 0; i < int(Onboard::QuadcopterConstants::QC_TYPE_COUNT); i++) {
-      printf(
-          "\t%d -> %s\n",
-          i,
-          Onboard::QuadcopterConstants::GetNameString(
-              Onboard::QuadcopterConstants::QuadcopterType(i)));
-    }
-    return -1;
-  }
-
   if (!strcmp(argv[1], "setVehicleId")) {
     if (argc >= 3) {
       int vehIdIn = atoi(argv[2]);
@@ -674,22 +636,35 @@ int quad_main(int argc, char *argv[]) {
         //valid argument
         printf("setting vehicle ID to %d\n", vehIdIn);
 
+        //set the quadType based on vehicle ID
+        int quadTypeIn = Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehIdIn);
+        printf("setting quad type to %s\n",
+                Onboard::QuadcopterConstants::GetNameString(
+                    Onboard::QuadcopterConstants::QuadcopterType(quadTypeIn)));
+
         if (param_set(param_find("VEHICLE_ID"), &vehIdIn)) {
           printf("Failed to set <VEHICLE_ID>\n");
-        } else {
-          printf("Param set: VEHICLE_ID to %d\n", vehIdIn);
-          printf("Now you *MUST* run `param save` to store the params\n");
+          return -1;
         }
+
+        if (param_set(param_find("QUADCOPTER_TYPE"), &quadTypeIn)) {
+          printf("Failed to set <QUADCOPTER_TYPE>\n");
+          return -1;
+        }
+
+        printf("Param set: VEHICLE_ID to %d\n", vehIdIn);
+        printf("Param set: QUADCOPTER_TYPE to %d\n", quadTypeIn);
+        printf("Now you *MUST* run `param save` to store the params\n");
+
         return 0;
       } else {
         printf("Invalid type\n");
       }
     } else {
       printf("Too few arguments\n");
+      printf("e.g. quad vehIdIn 7\n");
+      return -1;
     }
-
-    printf("e.g. quad vehIdIn 7\n");
-    return -1;
   }
 
   if (!strcmp(argv[1], "resetPropCalib")) {
