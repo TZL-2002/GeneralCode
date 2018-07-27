@@ -95,6 +95,11 @@ Onboard::QuadcopterLogic logic(&hwtimer, 1.0f / float(ONBOARD_FREQUENCY));
 float telemetryPeriod = 5 * (1.0f / float(ONBOARD_FREQUENCY)); // Send telemetry at 1/5 the rate of the logic
 int quadType = 0;
 
+// Measures loop time (should be 1/ONBOARD_FREQUENCY)
+perf_counter_t perf_timer_obLoop = perf_alloc(PC_ELAPSED, "quad_logic_loop");
+// Measures time it takes to run logic (should be significantly less than 1/ONBOARD_FREQUENCY)
+perf_counter_t perf_timer_obLogic = perf_alloc(PC_ELAPSED, "quad_logic_run");
+
 void OnTimer(void* p) {
   sem_t* _sem = (sem_t*) p;
   int svalue;
@@ -191,9 +196,6 @@ int logicThread(int argc, char *argv[]) {
   const hrt_abstime updatePeriod = 1000000 / ONBOARD_FREQUENCY;
   hrt_call_every(&ol_tick_call, updatePeriod, updatePeriod, &OnTimer, &_sem);
 
-  perf_counter_t perf_timer_obLogic;
-  perf_timer_obLogic = perf_alloc(PC_ELAPSED, "quad_logic_run");
-
   //Load the accelerometer corrections:
   struct {
     Vec3f b;
@@ -282,6 +284,8 @@ int logicThread(int argc, char *argv[]) {
   unsigned loopCounter = 0;  // for LEDs
   thread_running = true;
   while (thread_running) {
+
+    perf_begin(perf_timer_obLoop);
     sem_wait(&_sem);
     perf_begin(perf_timer_obLogic);
 
@@ -474,6 +478,7 @@ int logicThread(int argc, char *argv[]) {
     }
 
     perf_end(perf_timer_obLogic);
+    perf_end(perf_timer_obLoop);
   }
 
   hrt_cancel(&ol_tick_call);
@@ -543,8 +548,9 @@ int quad_main(int argc, char *argv[]) {
     logic.Initialise(Onboard::QuadcopterConstants::QuadcopterType(quadType),
                      vehId);
 
-    daemon_task = px4_task_spawn_cmd("logic_quad", SCHED_DEFAULT,
-    SCHED_PRIORITY_DEFAULT,
+    // Set priority to 180 so that logic is higher priority than other processes
+    // This allows the logic to run more consistently at 0.002s per loop
+    daemon_task = px4_task_spawn_cmd("logic_quad", SCHED_DEFAULT, SCHED_PRIORITY_MAX - 20,
                                      4096, logicThread, (char * const *) NULL);
 
     printf("Started\n");
