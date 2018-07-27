@@ -235,6 +235,7 @@ class QuadcopterLogic {
 
   unsigned _cycleCounter;  //how many times has Run() been called?
   const float _onboardPeriod;  //expected time between calls to Run() [s]
+  const float _radioCmdPeriod; //expected time between radio commands [s]
 
   QuadcopterConstants::QuadcopterType _quadType;
   //controllers
@@ -348,39 +349,24 @@ class QuadcopterLogic {
 
   MonitorBattery _monitorBattery;
 
-  struct MonitorRate {
-    MonitorRate(BaseTimer* const timeIn, float expectedDtIn)
-        : timeSinceLast(timeIn),
-          lpConst(0.01f),
-          lpDt(expectedDtIn/2.0f),
-          expectedDt(expectedDtIn) {
-      //nothing here.
+  struct MonitorSimplePeriod{
+    MonitorSimplePeriod(BaseTimer* const timeIn, float samplePeriod, float cuttoffFrq, float expectedDtIn)
+      : timeSinceLast(timeIn) {
+      filter.Initialise(samplePeriod, cuttoffFrq, expectedDtIn);
+      lpDt = expectedDtIn;
     }
-
-    inline void Update() {
-      lpDt *= (1 - lpConst);
-      lpDt += lpConst * timeSinceLast.GetSeconds_f();
+    void Update() {
+      float dt = timeSinceLast.GetSeconds_f();
+      lpDt = filter.Apply(dt);
+      timeSinceLast.AdjustTimeBySeconds(-dt);
     }
-    inline void ResetTimer(){
-      timeSinceLast.Reset();
-    }
-    //we use this to check that the commands are coming in at the right rate
-    float GetLPPeriod(void) const {
-      return lpDt*2; //double, because we're doing a low-pass of the saw-tooth.
-    }
-
-    float GetExpectedPeriod(void) const {
-      return expectedDt;
-    }
+    volatile float lpDt;
    private:
+    LowPassFilterFirstOrder<float, float> filter;
     Timer timeSinceLast;
-    float lpConst;
-    float lpDt;
-    float expectedDt;
   };
-
-  MonitorRate _monitorCmdRate;
-  MonitorRate _monitorMainLoopFreq;
+  MonitorSimplePeriod _monitorCmdRate;
+  MonitorSimplePeriod _monitorMainLoopPeriod;
 
   struct MonitorUWBEstimatorResets {
     MonitorUWBEstimatorResets(BaseTimer* const timeIn)
@@ -397,6 +383,8 @@ class QuadcopterLogic {
   uint8_t _myId;  //each vehicle should have a unique identifier.
 
   uint32_t _telPacketCounter;
+  uint32_t _consecutiveDroppedRadioCmds;
+  uint8_t _lastRadioCmdPacketNum;
 
   // low pass filter
   LowPassFilterSecondOrder<float, Vec3f> _gyrolowpassfilter;

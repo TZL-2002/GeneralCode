@@ -8,15 +8,16 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
     : _timer(timer),
       _cycleCounter(0),
       _onboardPeriod(onboardLogicPeriod),
+      _radioCmdPeriod(0.02f),
       _kf(timer),
       _timeSinceLastUwb(timer),
       _timeSinceLastRadioMessage(timer),
       _monitorBattery(timer),
-      _monitorCmdRate(timer, 0.02f),  //hardcode 50Hz
-      _monitorMainLoopFreq(timer, onboardLogicPeriod),
+      _monitorCmdRate(timer, _radioCmdPeriod, 1, _radioCmdPeriod),  // hardcode 50Hz cmd rate, 5Hz cuttoff frq for filter
+      _monitorMainLoopPeriod(timer, onboardLogicPeriod, 50, onboardLogicPeriod), // 20Hz cuttoff frq for filter
       _monitorUWBEstimatorResets(timer),
       _gyrolowpassfilter(),
-      _accellowpassfilter() {
+      _accellowpassfilter(){
 
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = 0;
@@ -80,6 +81,8 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
   _myId = 0;
 
   _telPacketCounter = 0;
+  _lastRadioCmdPacketNum = 0;
+  _consecutiveDroppedRadioCmds = 0;
 
   _telWarnings = 0;
 
@@ -162,6 +165,7 @@ void QuadcopterLogic::Run() {
     return;
   }
   _cycleCounter++;
+  _monitorMainLoopPeriod.Update();
 
   UpdateEstimator(); // Updates Kalman filter with accelerometer, rate gyro, and ultrawideband measurements
   ParseIncomingCommunications(); // Sets _state depending on which type of radio command we receive
@@ -272,7 +276,25 @@ void QuadcopterLogic::UpdateEstimator(){
 void QuadcopterLogic::ParseIncomingCommunications(){
   if (_radioMessage.isNew) {
     _radioMessage.isNew = false;
-    _monitorCmdRate.ResetTimer();
+    _monitorCmdRate.Update();
+
+    if (_radioMessage.msg.packetNumber == _lastRadioCmdPacketNum + 1) {
+      // No dropped packets since last message
+      _consecutiveDroppedRadioCmds = 0;
+    } else if (_radioMessage.msg.packetNumber == 0 && _lastRadioCmdPacketNum == 255) {
+      // No dropped packets, but the packetNumber wrapped back to zero
+      _consecutiveDroppedRadioCmds = 0;
+    } else {
+      // Something is wrong, packet(s) were dropped
+      if (_radioMessage.msg.packetNumber < _lastRadioCmdPacketNum){
+        // Packet numbers must have wrapped while we were dropping packets
+        // Assume that we don't drop enough packets to wrap twice
+        _consecutiveDroppedRadioCmds = (_radioMessage.msg.packetNumber + 255) - _lastRadioCmdPacketNum;
+      } else {
+        _consecutiveDroppedRadioCmds = _radioMessage.msg.packetNumber - _lastRadioCmdPacketNum - 1;
+      }
+    }
+    _lastRadioCmdPacketNum = _radioMessage.msg.packetNumber;
 
     // Never leave panic or killed state until the vehicle is reset
     if ((_state != FS_PANIC) && (_state != FS_KILLED)) {
@@ -319,20 +341,18 @@ void QuadcopterLogic::UpdateWarnings(){
     _telWarnings |= TelemetryPacket::WARN_LOW_BATT;
   }
 
-  //update cmd rate estimate:
-  _monitorCmdRate.Update();
-  //warn if we're 10% off.
-  if (_monitorCmdRate.GetLPPeriod()
-      > (1.10f * _monitorCmdRate.GetExpectedPeriod())) {
+  // Warn if we are receiving commands 10% slower or faster than expected
+  if (fabsf(_monitorCmdRate.lpDt - _radioCmdPeriod) > (0.1f * _radioCmdPeriod)) {
     _telWarnings |= TelemetryPacket::WARN_CMD_RATE;
   }
 
-  //onboard timing:
-  _monitorMainLoopFreq.Update();
-  _monitorMainLoopFreq.ResetTimer();
-  //5% off:
-  if (_monitorMainLoopFreq.GetLPPeriod()
-      > 1.05f * _monitorMainLoopFreq.GetExpectedPeriod()) {
+  //check for large groups of dropped packets
+  if (_consecutiveDroppedRadioCmds > 5) {
+    _telWarnings |= TelemetryPacket::WARN_CMD_BATCH_DROP;
+  }
+
+  // Warn if we are running 5% slower or faster than expected
+  if (fabsf(_monitorMainLoopPeriod.lpDt - _onboardPeriod) > (0.05f * _onboardPeriod)) {
     _telWarnings |= TelemetryPacket::WARN_ONBOARD_FREQ;
   }
 
@@ -689,14 +709,14 @@ void QuadcopterLogic::GetTelemetryDataPackets(
 
   // Increment counter for next packet
   _telPacketCounter++;
-  //reset the warnings:
+  // Reset warnings after sending them out
   _telWarnings = 0;
 }
 
 void QuadcopterLogic::PrintStatus() const  //for debugging purposes
 {
-  printf("Quad logic debugging status, over %d cycles (avg dt = %3.5f)\n",
-         _cycleCounter, double(_monitorMainLoopFreq.GetLPPeriod()));
+  printf("Quad logic debugging status, over %d cycles (avg dt = %3.5f, expected dt = %3.5f)\n",
+         _cycleCounter, double(_monitorMainLoopPeriod.lpDt), double(_onboardPeriod));
   printf("Quad type = <%s>\n", QuadcopterConstants::GetNameString(_quadType));
   printf("Vehicle Id = <%d>\n", _myId);
   printf("\tState = ");
@@ -809,6 +829,9 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   printf("\n");
 
   printf("\tNum telemetry sent out: %d\n", _telPacketCounter);
+
+  printf("\tNum consecutively dropped radio commands: %d\n", _consecutiveDroppedRadioCmds);
+  printf("\tRadio command dt = %3.5f (%3.5f expected)\n", double(_monitorCmdRate.lpDt), double(_radioCmdPeriod));
 
   printf("\tDebug variables:\n");
   printf("\t\t[");
