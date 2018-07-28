@@ -276,7 +276,6 @@ void QuadcopterLogic::UpdateEstimator(){
 void QuadcopterLogic::ParseIncomingCommunications(){
   if (_radioMessage.isNew) {
     _radioMessage.isNew = false;
-    _monitorCmdRate.Update();
 
     if (_radioMessage.msg.packetNumber == _lastRadioCmdPacketNum + 1) {
       // No dropped packets since last message
@@ -347,7 +346,9 @@ void QuadcopterLogic::UpdateWarnings(){
   }
 
   //check for large groups of dropped packets
-  if (_consecutiveDroppedRadioCmds > 5) {
+  const int WARN_BATCH_CMD_DROP_NUM = 3;
+  if (_consecutiveDroppedRadioCmds > WARN_BATCH_CMD_DROP_NUM
+      || _timeSinceLastRadioMessage.GetSeconds_f() > WARN_BATCH_CMD_DROP_NUM*_radioCmdPeriod) {
     _telWarnings |= TelemetryPacket::WARN_CMD_BATCH_DROP;
   }
 

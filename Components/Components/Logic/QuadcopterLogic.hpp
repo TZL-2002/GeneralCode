@@ -71,6 +71,7 @@ class QuadcopterLogic {
     _radioMessage.count++;
     _radioMessage.msg = msg;
     _timeSinceLastRadioMessage.Reset();
+    _monitorCmdRate.Update();
   }
 
   void SetGyroCalibration(bool flag) {
