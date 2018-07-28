@@ -13,8 +13,8 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
       _timeSinceLastUwb(timer),
       _timeSinceLastRadioMessage(timer),
       _monitorBattery(timer),
-      _monitorCmdRate(timer, _radioCmdPeriod, 1, _radioCmdPeriod),  // hardcode 50Hz cmd rate, 5Hz cuttoff frq for filter
-      _monitorMainLoopPeriod(timer, onboardLogicPeriod, 50, onboardLogicPeriod),  // 20Hz cuttoff frq for filter
+      _monitorCmdRate(timer, _radioCmdPeriod, 1, _radioCmdPeriod),  // hardcode 1Hz cuttoff frq for filter
+      _monitorMainLoopPeriod(timer, onboardLogicPeriod, 50, onboardLogicPeriod),  // hardcode 50Hz cuttoff frq for filter
       _monitorUWBEstimatorResets(timer),
       _gyrolowpassfilter(),
       _accellowpassfilter() {
