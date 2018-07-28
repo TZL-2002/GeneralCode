@@ -111,8 +111,8 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   _R = Rotationf::FromEulerYPR(_IMU_yaw,_IMU_pitch,_IMU_roll).GetRotationMatrix();
 
   _monitorBattery.criticalBatteryThreshold = consts.lowBatteryThreshold;
-  _monitorBattery.warningBatteryThreshold = 1.05f
-      * _monitorBattery.criticalBatteryThreshold;  //within 5%, hardcoded for now.
+  _monitorBattery.warningBatteryThreshold = 1.1f
+      * _monitorBattery.criticalBatteryThreshold;  //within 10%, hardcoded for now.
 
   float quadArmLength = consts.armLength;
   float propellerThrustFromSpeedSqr = consts.propellerThrustFromSpeedSqr;
@@ -333,10 +333,8 @@ void QuadcopterLogic::UpdateWarnings(){
     _monitorBattery.timeSinceLastWarningBatteryLevel.Reset();
   }
 
-  const float WARNING_WINDOW_TIME = 5.0f;
-  if (_monitorBattery.timeSinceLastWarningBatteryLevel.GetMicroSeconds()
-      < WARNING_WINDOW_TIME) {
-    //Battery low
+  const float WARNING_WINDOW_TIME = 0.5f;
+  if (_monitorBattery.timeSinceLastWarningBatteryLevel.GetSeconds_f() < WARNING_WINDOW_TIME) {
     _telWarnings |= TelemetryPacket::WARN_LOW_BATT;
   }
 
