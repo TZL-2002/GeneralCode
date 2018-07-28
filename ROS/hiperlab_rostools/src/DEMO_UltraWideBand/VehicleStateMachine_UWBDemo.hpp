@@ -118,7 +118,6 @@ class VehicleStateMachine_UWBDemo {
 
   bool _vehicleIsReadyForProgramToExit;
   volatile uint8_t _lastTelWarnings;
-  uint8_t _packetNumber; //Assign a number to each packet we send in order to detect packet loss
 
   struct {
     Vec3d center;

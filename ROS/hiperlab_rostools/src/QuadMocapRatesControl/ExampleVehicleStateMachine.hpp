@@ -82,7 +82,6 @@ class ExampleVehicleStateMachine {
 //state info:
   FlightStage _flightStage, _lastFlightStage;
   std::shared_ptr<Timer> _stageTimer;  //keep track of time we've been in current stage
-  uint8_t _packetNumber; //Assign a number to each packet we send in order to detect packet loss
 
   volatile uint8_t _lastTelWarnings;
 

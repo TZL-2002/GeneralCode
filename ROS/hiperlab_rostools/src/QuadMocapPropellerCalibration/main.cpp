@@ -129,7 +129,6 @@ int main(int argc, char **argv) {
   Timer stageTimer(&timer);  //keep track of time we've been in current stage
   Vec3d initPosition;
   bool shouldQuit = false;
-  uint8_t packetNumber = 0;
 
   while (ros::ok() && !shouldQuit) {
     //Publish estimator data:
@@ -221,8 +220,7 @@ int main(int argc, char **argv) {
           }
         }
 
-        RadioTypes::RadioMessageDecoded::CreateIdleCommand(packetNumber++, 0,
-                                                           rawMsg);
+        RadioTypes::RadioMessageDecoded::CreateIdleCommand(0, rawMsg);
 
         cmdMsg.debugtype = RadioTypes::idleCommand;
         break;
@@ -262,7 +260,7 @@ int main(int argc, char **argv) {
               (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
 
           //Publish the commands:
-          RadioTypes::RadioMessageDecoded::CreateRatesCommand(packetNumber++, 0,
+          RadioTypes::RadioMessageDecoded::CreateRatesCommand(0,
                                                               float(cmdThrust),
                                                               Vec3f(cmdAngVel),
                                                               rawMsg);
@@ -297,7 +295,7 @@ int main(int argc, char **argv) {
               (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
 
           //Publish the commands:
-          RadioTypes::RadioMessageDecoded::CreateRatesCommand(packetNumber++, 0,
+          RadioTypes::RadioMessageDecoded::CreateRatesCommand(0,
                                                               float(cmdThrust),
                                                               Vec3f(cmdAngVel),
                                                               rawMsg);
@@ -380,7 +378,7 @@ int main(int argc, char **argv) {
           if (shouldCalibrate) {
             flags = RadioTypes::ReservedFlags::calibrateMotors;
           }
-          RadioTypes::RadioMessageDecoded::CreateRatesCommand(packetNumber++, flags,
+          RadioTypes::RadioMessageDecoded::CreateRatesCommand(flags,
                                                               float(cmdThrust),
                                                               Vec3f(cmdAngVel),
                                                               rawMsg);
@@ -426,7 +424,7 @@ int main(int argc, char **argv) {
               (estState.att * Vec3d(0, 0, 1) * cmdThrust - Vec3d(0, 0, 9.81)));
 
           //Publish the commands:
-          RadioTypes::RadioMessageDecoded::CreateRatesCommand(packetNumber++, 0,
+          RadioTypes::RadioMessageDecoded::CreateRatesCommand(0,
                                                               float(cmdThrust),
                                                               Vec3f(cmdAngVel),
                                                               rawMsg);
@@ -448,8 +446,7 @@ int main(int argc, char **argv) {
           est->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
 
           //Publish the commands:
-          RadioTypes::RadioMessageDecoded::CreateIdleCommand(packetNumber++, 0,
-                                                             rawMsg);
+          RadioTypes::RadioMessageDecoded::CreateIdleCommand(0, rawMsg);
 
           cmdMsg.debugtype = RadioTypes::idleCommand;
         }
@@ -466,8 +463,8 @@ int main(int argc, char **argv) {
                << safetyNet.GetStatusString() << ">.\n";
         }
 
-        RadioTypes::RadioMessageDecoded::CreateKillOneCommand(0, rawMsg);
-        cmdMsg.debugtype = RadioTypes::emergencyKillOne;
+        RadioTypes::RadioMessageDecoded::CreateKillCommand(0, rawMsg);
+        cmdMsg.debugtype = RadioTypes::emergencyKill;
         break;
 
     }

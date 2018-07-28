@@ -68,7 +68,7 @@ int main(void) {
   //Mocap system:
   double const periodMocapSystem = 1.0 / 200.0;  //[s] time between mocap measurments
   double const periodOffboardMainLoop = 1.0 / 50.0;  //[s] time between offboard main loop runs
-  double const periodOnboardLogic = 1.0 / 500.0; //[s] time between onboard logic runs
+  double const periodOnboardLogic = 1.0 / 500.0;  //[s] time between onboard logic runs
 
   double const timeDelayOffboardControlLoopTrue = 0.03;  //[s] TODO: we should measure this!
   double const timeDelayOffboardControlLoopEstimate = 0.03;  //[s]
@@ -139,7 +139,8 @@ int main(void) {
   const float posControl_damping = 0.7f;
   ctrlPos.SetParameters(posControl_natFreq, posControl_damping);
   ctrl.SetParameters(vehConsts.posControl_natFreq, vehConsts.posControl_damping,
-                     vehConsts.attControl_timeConst_xy, vehConsts.attControl_timeConst_z);
+                     vehConsts.attControl_timeConst_xy,
+                     vehConsts.attControl_timeConst_z);
 
   controllerType = CTRL_OFFBOARD_RATES;
 //  controllerType = CTRL_OFFBOARD_ACCELERATION;
@@ -173,8 +174,6 @@ int main(void) {
   for (int i = 0; i < 4; i++) {
     lastRadioCommand[i] = 0;
   }
-  uint8_t packetNum = 0; // Will rollover from 255 to 0
-
   while (t.GetSeconds<double>() < endTime) {
     quad->Run();
     uwbNetwork->Run();
@@ -213,8 +212,7 @@ int main(void) {
                  Vec3d(0, 0, 0), Vec3d(0, 0, 0), desYawAngleDeg * M_PI / 180.0,
                  cmdAngVel, cmdThrust);
 
-        RadioTypes::RadioMessageDecoded::CreateRatesCommand(packetNum++,
-                                                            flags,
+        RadioTypes::RadioMessageDecoded::CreateRatesCommand(flags,
                                                             float(cmdThrust),
                                                             Vec3f(cmdAngVel),
                                                             rawMsg.raw);
@@ -258,17 +256,19 @@ int main(void) {
         }
 
         float const desYawRate = yawError / timeConstYaw;
+        uint8_t flags = 0;
 
         //Publish the commands:
-        RadioTypes::RadioMessageDecoded::CreateAccelerationCommand(vehicleId, 0,
+        RadioTypes::RadioMessageDecoded::CreateAccelerationCommand(flags,
                                                                    cmdAccYawed,
                                                                    desYawRate,
                                                                    rawMsg.raw);
       } else if (controllerType == CTRL_ONBOARD_UWB) {
-        RadioTypes::RadioMessageDecoded::CreatePositionCommand(vehicleId, 0,
+        uint8_t flags = 0;
+        RadioTypes::RadioMessageDecoded::CreatePositionCommand(flags,
                                                                desiredPosition,
-                                                               Vec3d(0,0,0), //zero velocity
-                                                               Vec3d(0,0,0), //zero acceleration
+                                                               Vec3d(0, 0, 0),  //zero velocity
+                                                               Vec3d(0, 0, 0),  //zero acceleration
                                                                rawMsg.raw);
       }
 

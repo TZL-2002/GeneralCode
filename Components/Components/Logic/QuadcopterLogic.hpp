@@ -384,8 +384,6 @@ class QuadcopterLogic {
   uint8_t _myId;  //each vehicle should have a unique identifier.
 
   uint32_t _telPacketCounter;
-  uint32_t _consecutiveDroppedRadioCmds;
-  uint8_t _lastRadioCmdPacketNum;
 
   // low pass filter
   LowPassFilterSecondOrder<float, Vec3f> _gyrolowpassfilter;

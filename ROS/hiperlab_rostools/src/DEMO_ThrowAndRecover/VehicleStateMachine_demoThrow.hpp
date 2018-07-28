@@ -97,7 +97,6 @@ class VehicleStateMachine_demoThrow {
 //state info:
   FlightStage _flightStage, _lastFlightStage;
   std::shared_ptr<Timer> _stageTimer;  //keep track of time we've been in current stage
-  uint8_t _packetNumber; //Assign a number to each packet we send in order to detect packet loss
 
   Vec3d _throwReturnPos, _throwRecoverPos;
   Vec3d _lastCmdPosition, _stageStartCmdPos;
