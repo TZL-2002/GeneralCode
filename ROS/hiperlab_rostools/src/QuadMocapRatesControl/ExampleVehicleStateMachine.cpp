@@ -74,10 +74,12 @@ void ExampleVehicleStateMachine::Initialize(int id, std::string name,
 
   // Initialize control parameters
   Onboard::QuadcopterConstants::QuadcopterType quadcopterType =
-        Onboard::QuadcopterConstants::GetVehicleTypeFromID(_id);
+      Onboard::QuadcopterConstants::GetVehicleTypeFromID(_id);
   Onboard::QuadcopterConstants vehConsts(quadcopterType);
-  _ctrl->SetParameters(vehConsts.posControl_natFreq, vehConsts.posControl_damping,
-                     vehConsts.attControl_timeConst_xy, vehConsts.attControl_timeConst_z);
+  _ctrl->SetParameters(vehConsts.posControl_natFreq,
+                       vehConsts.posControl_damping,
+                       vehConsts.attControl_timeConst_xy,
+                       vehConsts.attControl_timeConst_z);
 
   cout << _name << "Created.\n";
 }
@@ -129,10 +131,12 @@ void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
           frac = 1.0;
         }
         Vec3d cmdPos = (1 - frac) * _initPosition + frac * _desiredPosition;
-        cmdMsg = RunControllerAndUpdateEstimator(estState, cmdPos, Vec3d(0, 0, 0), Vec3d(0, 0, 0));
+        cmdMsg = RunControllerAndUpdateEstimator(estState, cmdPos,
+                                                 Vec3d(0, 0, 0),
+                                                 Vec3d(0, 0, 0));
       }
 
-      if(HaveLowBattery()){
+      if (HaveLowBattery()) {
         printf("LOW BATTERY!\n");
         _flightStage = StageLanding;
       }
@@ -147,12 +151,13 @@ void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
         _flightStage = StageEmergency;
       }
 
-      if(HaveLowBattery()){
+      if (HaveLowBattery()) {
         printf("LOW BATTERY!\n");
         _flightStage = StageLanding;
       }
 
-      cmdMsg = RunControllerAndUpdateEstimator(estState, _desiredPosition, Vec3d(0, 0, 0), Vec3d(0, 0, 0));
+      cmdMsg = RunControllerAndUpdateEstimator(estState, _desiredPosition,
+                                               Vec3d(0, 0, 0), Vec3d(0, 0, 0));
 
       if (shouldStop) {
         _flightStage = StageLanding;
@@ -175,7 +180,9 @@ void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
         if (cmdPos.z < 0) {
           _flightStage = StageComplete;
         }
-        cmdMsg = RunControllerAndUpdateEstimator(estState, cmdPos, Vec3d(0, 0, -LANDING_SPEED), Vec3d(0, 0, 0));
+        cmdMsg = RunControllerAndUpdateEstimator(estState, cmdPos,
+                                                 Vec3d(0, 0, -LANDING_SPEED),
+                                                 Vec3d(0, 0, 0));
       }
       break;
 
@@ -188,8 +195,9 @@ void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
         _est->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
 
         //Publish the commands:
-        RadioTypes::RadioMessageDecoded::CreateIdleCommand(_id, 0, rawMsg);
-        for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
+        RadioTypes::RadioMessageDecoded::CreateIdleCommand(0, rawMsg);
+        for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE;
+            i++) {
           cmdMsg.raw[i] = rawMsg[i];
         }
         cmdMsg.debugtype = RadioTypes::idleCommand;
@@ -208,22 +216,23 @@ void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
              << _safetyNet->GetStatusString() << ">.\n";
       }
 
-      RadioTypes::RadioMessageDecoded::CreateKillOneCommand(_id, 0, rawMsg);
-      for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
+      RadioTypes::RadioMessageDecoded::CreateKillCommand(0, rawMsg);
+      for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE;
+          i++) {
         cmdMsg.raw[i] = rawMsg[i];
       }
-      cmdMsg.debugtype = RadioTypes::emergencyKillOne;
+      cmdMsg.debugtype = RadioTypes::emergencyKill;
       break;
   }
 
   cmdMsg.header.stamp = ros::Time::now();
-  cmdMsg.vehicleID = _id;
 
   _pubCmd->publish(cmdMsg);
 
 }
 
-void ExampleVehicleStateMachine::PublishEstimate(MocapStateEstimator::MocapEstimatedState estState){
+void ExampleVehicleStateMachine::PublishEstimate(
+    MocapStateEstimator::MocapEstimatedState estState) {
   // Publish the current state estimate
 
   hiperlab_rostools::estimator_output estOutMsg;
@@ -255,14 +264,13 @@ void ExampleVehicleStateMachine::PublishEstimate(MocapStateEstimator::MocapEstim
 }
 
 hiperlab_rostools::radio_command ExampleVehicleStateMachine::RunControllerAndUpdateEstimator(
-                                  MocapStateEstimator::MocapEstimatedState estState,
-                                  Vec3d desPos, Vec3d desVel, Vec3d desAcc) {
+    MocapStateEstimator::MocapEstimatedState estState, Vec3d desPos,
+    Vec3d desVel, Vec3d desAcc) {
   // Run the rates controller
   Vec3d cmdAngVel;
   double cmdThrust;
-  _ctrl->Run(estState.pos, estState.vel, estState.att, desPos,
-             desVel, desAcc, _desiredYawAngle, cmdAngVel,
-             cmdThrust);
+  _ctrl->Run(estState.pos, estState.vel, estState.att, desPos, desVel, desAcc,
+             _desiredYawAngle, cmdAngVel, cmdThrust);
 
   //Tell the estimator:
   _est->SetPredictedValues(
@@ -271,10 +279,8 @@ hiperlab_rostools::radio_command ExampleVehicleStateMachine::RunControllerAndUpd
 
   //Create and return the radio command
   uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
-  RadioTypes::RadioMessageDecoded::CreateRatesCommand(_id, 0,
-                                                      float(cmdThrust),
-                                                      Vec3f(cmdAngVel),
-                                                      rawMsg);
+  RadioTypes::RadioMessageDecoded::CreateRatesCommand(0, float(cmdThrust),
+                                                      Vec3f(cmdAngVel), rawMsg);
   hiperlab_rostools::radio_command cmdMsg;
   for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
     cmdMsg.raw[i] = rawMsg[i];

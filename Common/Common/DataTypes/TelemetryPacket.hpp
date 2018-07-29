@@ -23,7 +23,7 @@ enum TelemetryWarnings {
   WARN_CMD_RATE = 0x02,  //not receiving commands at the expected rate
   WARN_UWB_RESET = 0x04,  //recent onboard estimator reset
   WARN_ONBOARD_FREQ = 0x08,  //Cannot execute the main loop as fast as planned
-  WARN_RESERVED_5 = 0x10,  //for future use (general use)
+  WARN_CMD_BATCH_DROP = 0x10,  //dropping packets in large batches
   WARN_RESERVED_6 = 0x20,  //for future use
   WARN_RESERVED_CUSTOM_1 = 0x40,  //Never assigned in the main branch, feel free to use for anything
   WARN_RESERVED_CUSTOM_2 = 0x80,  //Never assigned in the main branch, feel free to use for anything

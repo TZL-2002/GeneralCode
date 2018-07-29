@@ -25,7 +25,9 @@ using namespace std;
 
 mutex cmdRadioChannelMutex;  //protect against concurrency problems
 
-struct SimVehicle {
+
+class SimVehicle {
+ public:
   struct {
     shared_ptr<
         Simulation::CommunicationsDelay<
@@ -40,28 +42,20 @@ struct SimVehicle {
 
   shared_ptr<Simulation::SimulationObject6DOF> vehicle;
   int *tmp;
-};
 
-std::vector<shared_ptr<SimVehicle> > vehicles;
-
-void callbackRadioCmd(const hiperlab_rostools::radio_command& msg) {
-  for (auto v : vehicles) {
-    if (v->id != msg.vehicleID) {
-      continue;
-    }
-
-    //this is ours:
+  void callbackRadioCmd(const hiperlab_rostools::radio_command& msg) {
     std::lock_guard<std::mutex> guard(cmdRadioChannelMutex);
     //todo: should be a nicer way to do this, using e.g. memcpy...
     RadioTypes::RadioMessageDecoded::RawMessage rawMsg;
     for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
       rawMsg.raw[i] = msg.raw[i];
     }
-    v->cmdRadioChannel.queue->AddMessage(rawMsg);
-    break;
+    cmdRadioChannel.queue->AddMessage(rawMsg);
+    return;
   }
-  return;
-}
+};
+
+std::vector<shared_ptr<SimVehicle> > vehicles;
 
 template<typename Real>
 string toCSV(const Vec3<Real> v) {
@@ -100,7 +94,7 @@ int main(int argc, char **argv) {
     v->subRadioCmd.reset(
         new ros::Subscriber(
             n.subscribe("radio_command" + std::to_string(vehicleId), 1,
-                        callbackRadioCmd)));
+                        &SimVehicle::callbackRadioCmd, v.get())));
 
     v->pubSimTruth.reset(
         new ros::Publisher(
@@ -238,11 +232,6 @@ int main(int argc, char **argv) {
     v->vehicle->AddUWBRadioTarget(r4->GetId(), r4->GetPosition());
   }
 
-//where we want the quadcopter to fly to:
-  Vec3d desPos(0, 0, 1.5);
-  double posAmpl = 1.0;  //[m]
-  double posFreq = 0.0;  //[rad/s]
-
   cout << "Starting simulation\n";
   Timer t(&simTimer);
   double timePrintNextInfo = 0;
@@ -257,7 +246,6 @@ int main(int argc, char **argv) {
   while (ros::ok()) {
     ros::spinOnce();
     //want to fly a sinusoid:
-    desPos.x = posAmpl * sin(posFreq * t.GetSeconds<double>());
     for (auto v : vehicles) {
       v->vehicle->Run();
     }

@@ -92,7 +92,13 @@ static bool verbose = false;
 static HardwareTimer hwtimer;
 
 Onboard::QuadcopterLogic logic(&hwtimer, 1.0f / float(ONBOARD_FREQUENCY));
+float telemetryPeriod = 5 * (1.0f / float(ONBOARD_FREQUENCY)); // Send telemetry at 1/5 the rate of the logic
 int quadType = 0;
+
+// Measures loop time (should be 1/ONBOARD_FREQUENCY)
+perf_counter_t perf_timer_obLoop = perf_alloc(PC_ELAPSED, "quad_logic_loop");
+// Measures time it takes to run logic (should be significantly less than 1/ONBOARD_FREQUENCY)
+perf_counter_t perf_timer_obLogic = perf_alloc(PC_ELAPSED, "quad_logic_run");
 
 void OnTimer(void* p) {
   sem_t* _sem = (sem_t*) p;
@@ -105,11 +111,12 @@ void OnTimer(void* p) {
 static void usage() {
   printf("usage:\n");
   printf(
-      "Normal operation: quad {start|stop|status|test|setQuadType|setVehicleId|resetPropCalib}\n");
+      "Normal operation: quad {start|stop|status|test|setVehicleId|resetPropCalib}\n");
   printf("To print ranging results, use `quad start v`\n");
   printf("\tTest modes:\n");
   printf("\t`quad test thrust 0.5` -> Test thrust = 0.5 weight\n");
   printf("\n");
+  printf("To change the quad type, change GetVehicleTypeFromID() in QuadcopterConstants.hpp\n");
   return;
 }
 
@@ -190,9 +197,6 @@ int logicThread(int argc, char *argv[]) {
   const hrt_abstime updatePeriod = 1000000 / ONBOARD_FREQUENCY;
   hrt_call_every(&ol_tick_call, updatePeriod, updatePeriod, &OnTimer, &_sem);
 
-  perf_counter_t perf_timer_obLogic;
-  perf_timer_obLogic = perf_alloc(PC_ELAPSED, "quad_logic_run");
-
   //Load the accelerometer corrections:
   struct {
     Vec3f b;
@@ -265,6 +269,7 @@ int logicThread(int argc, char *argv[]) {
   bool updated;
 
 // Telemetry
+  Timer telemetryTimer(&hwtimer); // Governs how often we send back telemetry packets
   TelemetryPacket::data_packet_t dataPacket1, dataPacket2;
 
   /* Check syslink_ready here since syslink publishes ready status on startup,
@@ -280,6 +285,8 @@ int logicThread(int argc, char *argv[]) {
   unsigned loopCounter = 0;  // for LEDs
   thread_running = true;
   while (thread_running) {
+
+    perf_begin(perf_timer_obLoop);
     sem_wait(&_sem);
     perf_begin(perf_timer_obLogic);
 
@@ -364,9 +371,6 @@ int logicThread(int argc, char *argv[]) {
 
     rangingRequest.desiredResponderId = logic.GetNextUWBRangingTarget();
 
-    // Telemetry
-    logic.GetTelemetryDataPackets(dataPacket1, dataPacket2);
-
     //do the uORB stuff
     bool orbErr = false;
     orbErr |= orb_publish(ORB_ID(actuator_direct), orb_pub_actuatorCmds,
@@ -380,7 +384,11 @@ int logicThread(int argc, char *argv[]) {
       orb_copy(ORB_ID(radio_send_ready), orb_sub_radioSendReady, &rsReady);
       syslink_ready = rsReady.is_ready;
     }
-    if (syslink_ready) {
+    if (syslink_ready and telemetryTimer.GetSeconds_f() > telemetryPeriod) {
+      telemetryTimer.AdjustTimeBySeconds(-telemetryPeriod);
+      // assemble the telemetry
+      logic.GetTelemetryDataPackets(dataPacket1, dataPacket2);
+
       /* numPackets = number of packets to be grouped together in a single transmission
        For the telemetry, we send two packets. The first contains imu data (accel and gyro)
        and the second contains estimator states. Packets are grouped together to ensure that
@@ -471,6 +479,7 @@ int logicThread(int argc, char *argv[]) {
     }
 
     perf_end(perf_timer_obLogic);
+    perf_end(perf_timer_obLoop);
   }
 
   hrt_cancel(&ol_tick_call);
@@ -540,8 +549,9 @@ int quad_main(int argc, char *argv[]) {
     logic.Initialise(Onboard::QuadcopterConstants::QuadcopterType(quadType),
                      vehId);
 
-    daemon_task = px4_task_spawn_cmd("logic_quad", SCHED_DEFAULT,
-    SCHED_PRIORITY_DEFAULT,
+    // Set priority to 180 so that logic is higher priority than other processes
+    // This allows the logic to run more consistently at 0.002s per loop
+    daemon_task = px4_task_spawn_cmd("logic_quad", SCHED_DEFAULT, SCHED_PRIORITY_MAX - 20,
                                      4096, logicThread, (char * const *) NULL);
 
     printf("Started\n");
@@ -619,45 +629,6 @@ int quad_main(int argc, char *argv[]) {
     }
   }
 
-  if (!strcmp(argv[1], "setQuadType")) {
-    if (argc >= 3) {
-      int quadTypeIn = atoi(argv[2]);
-      if ((quadTypeIn >= 0)
-          && (quadTypeIn < int(Onboard::QuadcopterConstants::QC_TYPE_COUNT))) {
-        //valid argument
-        printf(
-            "setting quad type to %s\n",
-            Onboard::QuadcopterConstants::GetNameString(
-                Onboard::QuadcopterConstants::QuadcopterType(quadTypeIn)));
-
-        if (param_set(param_find("QUADCOPTER_TYPE"), &quadTypeIn)) {
-          printf("Failed to set <QUADCOPTER_TYPE>\n");
-        } else {
-          printf("Param set: QUADCOPTER_TYPE to %d\n", quadTypeIn);
-          printf("Now you *MUST* run `param save` to store the params onboard,"
-              "and you *MUST* update GetVehicleTypeFromID() in QuadcopterConstants.hpp"
-              "to notify the offboard controller.\n");
-        }
-        return 0;
-      } else {
-        printf("Invalid type\n");
-      }
-    } else {
-      printf("Too few arguments\n");
-    }
-
-    printf("e.g. quad setQuadType 7\n");
-    printf("Options are:\n");
-    for (int i = 0; i < int(Onboard::QuadcopterConstants::QC_TYPE_COUNT); i++) {
-      printf(
-          "\t%d -> %s\n",
-          i,
-          Onboard::QuadcopterConstants::GetNameString(
-              Onboard::QuadcopterConstants::QuadcopterType(i)));
-    }
-    return -1;
-  }
-
   if (!strcmp(argv[1], "setVehicleId")) {
     if (argc >= 3) {
       int vehIdIn = atoi(argv[2]);
@@ -665,22 +636,35 @@ int quad_main(int argc, char *argv[]) {
         //valid argument
         printf("setting vehicle ID to %d\n", vehIdIn);
 
+        //set the quadType based on vehicle ID
+        int quadTypeIn = Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehIdIn);
+        printf("setting quad type to %s\n",
+                Onboard::QuadcopterConstants::GetNameString(
+                    Onboard::QuadcopterConstants::QuadcopterType(quadTypeIn)));
+
         if (param_set(param_find("VEHICLE_ID"), &vehIdIn)) {
           printf("Failed to set <VEHICLE_ID>\n");
-        } else {
-          printf("Param set: VEHICLE_ID to %d\n", vehIdIn);
-          printf("Now you *MUST* run `param save` to store the params\n");
+          return -1;
         }
+
+        if (param_set(param_find("QUADCOPTER_TYPE"), &quadTypeIn)) {
+          printf("Failed to set <QUADCOPTER_TYPE>\n");
+          return -1;
+        }
+
+        printf("Param set: VEHICLE_ID to %d\n", vehIdIn);
+        printf("Param set: QUADCOPTER_TYPE to %d\n", quadTypeIn);
+        printf("Now you *MUST* run `param save` to store the params\n");
+
         return 0;
       } else {
         printf("Invalid type\n");
       }
     } else {
       printf("Too few arguments\n");
+      printf("e.g. quad vehIdIn 7\n");
+      return -1;
     }
-
-    printf("e.g. quad vehIdIn 7\n");
-    return -1;
   }
 
   if (!strcmp(argv[1], "resetPropCalib")) {

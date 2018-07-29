@@ -277,12 +277,13 @@ int main(int argc, char *argv[]) {
   printf("----------------------------------------\n");
 
   while (ros::ok()) {
-    res = poll(fds, nfds, 50);
+    res = poll(fds, nfds, 1);
     if (res < 0) {
       // Error
       continue;
-    } else if (res == 0 && !latestRadioCmdMessage.isNew) {
-      // timeout
+    } else if (res == 0 //timeout
+        && !latestRadioCmdMessage.isNew //no new ros msg
+        ) {
       cfradio_notify(&radio);
       continue;
     }

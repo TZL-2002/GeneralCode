@@ -65,6 +65,9 @@ float period = 1000000/PWM_RATE; // PWM period in us
 
 float ESCspeedToPWMConsts[2];
 
+perf_counter_t perf_timer_loop_esc; //Times how long loop takes to run
+perf_counter_t perf_timer_run_esc; //Times how long it takes esc_motors logic to run
+
 static void usage() {
   printf("usage:\n");
   printf("Normal operation: esc_motors {start|stop|status}\n");
@@ -171,6 +174,9 @@ int testESCMotors(float desiredSpeed[4]) {
 int esc_motors_thread(int argc, char *argv[]) {
   orb_sub_actuator_direct = orb_subscribe(ORB_ID(actuator_direct));
 
+  perf_timer_loop_esc = perf_alloc(PC_ELAPSED, "esc_motors_loop");
+  perf_timer_run_esc = perf_alloc(PC_ELAPSED, "esc_motors_run");
+
   if (orb_sub_actuator_direct <= 0) {
     printf("Error in orb_sub_actuator_direct  = %d\n", orb_sub_actuator_direct);
     return -1;
@@ -201,7 +207,9 @@ int esc_motors_thread(int argc, char *argv[]) {
   const unsigned MOTOR_TIMEOUT_ms = 50;  //if we don't receive a command every this often, kill motors.
 
   while (thread_running) {
+    perf_begin(perf_timer_loop_esc);
     int poll_ret = px4_poll(fds, 1, MOTOR_TIMEOUT_ms);
+    perf_begin(perf_timer_run_esc);
     if (poll_ret == 0) {
       numESCTimeouts++;
       if (motorsOff) {
@@ -247,8 +255,8 @@ int esc_motors_thread(int argc, char *argv[]) {
         }
       }
     }
-
-    usleep(updatePeriod_us);  //TODO THis isn't very nice, there will be jitter between logic creating motor commands, and them beign executed.
+    perf_end(perf_timer_run_esc);
+    perf_end(perf_timer_loop_esc);
   }
 
   //Make sure we exit with motors off:
@@ -321,7 +329,7 @@ int esc_motors_main(int argc, char *argv[]) {
     thread_running = true;
 
     daemon_task = px4_task_spawn_cmd(
-        "esc_motors", SCHED_DEFAULT, SCHED_PRIORITY_DEFAULT + 5, 2000,
+        "esc_motors", SCHED_DEFAULT, SCHED_PRIORITY_MAX - 10, 2000,
         esc_motors_thread,
         (argv) ? (char * const *) &argv[2] : (char * const *) NULL);
 

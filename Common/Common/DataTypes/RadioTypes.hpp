@@ -16,8 +16,8 @@ namespace RadioTypes {
 
 enum Type {
   invalid = 0,
-  emergencyKillAll = 1,
-  emergencyKillOne = 2,
+  reserved_future = 1,//replace this next time we make larger changes here...
+  emergencyKill = 2,
   positionCommand = 3,
   externalAccelerationCmd = 4,
   externalRatesCmd = 5,
@@ -34,8 +34,8 @@ struct RadioMessageDecoded {
  public:
   enum {
     IDX_TYPE = 0,
-    IDX_TARGET_ID = IDX_TYPE + 1,
-    IDX_FLAGS = IDX_TARGET_ID + 1,
+    IDX_RESERVED = IDX_TYPE + 1,  //For future use
+    IDX_FLAGS = IDX_RESERVED + 1,
     IDX_FLOATS = IDX_FLAGS + 1,
     RADIO_FLOAT_ENCODED_SIZE = 2,  //number of bytes we use to encode a float
     RADIO_FLOAT_ENCODED_MAX = 1 << (RADIO_FLOAT_ENCODED_SIZE * 8),
@@ -112,58 +112,49 @@ struct RadioMessageDecoded {
   RadioMessageDecoded() {
     type = invalid;
     flags = 0;
-    targetId = 0;
   }
 
-  static inline void CreateKillOneCommand(uint8_t const targetId,
-                                          uint8_t const flags,
-                                          uint8_t rawOut[RAW_PACKET_SIZE]) {
-    rawOut[IDX_TYPE] = emergencyKillOne;
-    rawOut[IDX_TARGET_ID] = targetId;
+  static inline void CreateKillCommand(uint8_t const flags,
+                                       uint8_t rawOut[RAW_PACKET_SIZE]) {
+    rawOut[IDX_TYPE] = emergencyKill;
+    rawOut[IDX_RESERVED] = 0;  //just a placeholder
     rawOut[IDX_FLAGS] = flags;
   }
 
-  static inline void CreateKillAllCommand(uint8_t const flags,
-                                          uint8_t rawOut[RAW_PACKET_SIZE]) {
-    rawOut[IDX_TYPE] = emergencyKillAll;
-    rawOut[IDX_TARGET_ID] = 0;  //goes to all vehicles anyway
-    rawOut[IDX_FLAGS] = flags;
-  }
-
-  static inline void CreateIdleCommand(uint8_t const targetId,
-                                       uint8_t const flags,
+  static inline void CreateIdleCommand(uint8_t const flags,
                                        uint8_t rawOut[RAW_PACKET_SIZE]) {
     rawOut[IDX_TYPE] = idleCommand;
-    rawOut[IDX_TARGET_ID] = targetId;
+    rawOut[IDX_RESERVED] = 0;  //just a placeholder
     rawOut[IDX_FLAGS] = flags;
   }
 
-  static inline void CreatePositionCommand(uint8_t const targetId,
-                                           uint8_t const flags,
+  static inline void CreatePositionCommand(uint8_t const flags,
                                            Vec3f const desPos,
                                            Vec3f const desVel,
                                            Vec3f const desAcc,
                                            uint8_t rawOut[RAW_PACKET_SIZE]) {
     rawOut[IDX_TYPE] = positionCommand;
-    rawOut[IDX_TARGET_ID] = targetId;
+    rawOut[IDX_RESERVED] = 0;  //just a placeholder
     rawOut[IDX_FLAGS] = flags;
     for (int i = 0; i < 3; i++) {
       encodeToRadioByte(desPos[i], MAX_VAL_CMD_POS,
-                        IDX_FLOATS + (I_POS + i) * RADIO_FLOAT_ENCODED_SIZE, rawOut);
+                        IDX_FLOATS + (I_POS + i) * RADIO_FLOAT_ENCODED_SIZE,
+                        rawOut);
       encodeToRadioByte(desVel[i], MAX_VAL_CMD_VEL,
-                        IDX_FLOATS + (I_VEL + i) * RADIO_FLOAT_ENCODED_SIZE, rawOut);
+                        IDX_FLOATS + (I_VEL + i) * RADIO_FLOAT_ENCODED_SIZE,
+                        rawOut);
       encodeToRadioByte(desAcc[i], MAX_VAL_CMD_ACCELERATION,
-                        IDX_FLOATS + (I_ACC + i) * RADIO_FLOAT_ENCODED_SIZE, rawOut);
+                        IDX_FLOATS + (I_ACC + i) * RADIO_FLOAT_ENCODED_SIZE,
+                        rawOut);
     }
   }
 
-  static inline void CreateRatesCommand(uint8_t const targetId,
-                                        uint8_t const flags,
+  static inline void CreateRatesCommand(uint8_t const flags,
                                         float const desTotalThrust,
                                         Vec3f const desAngVel,
                                         uint8_t rawOut[RAW_PACKET_SIZE]) {
     rawOut[IDX_TYPE] = externalRatesCmd;
-    rawOut[IDX_TARGET_ID] = targetId;
+    rawOut[IDX_RESERVED] = 0;  //just a placeholder
     rawOut[IDX_FLAGS] = flags;
     encodeToRadioByte(desTotalThrust, MAX_VAL_CMD_THRUST, IDX_FLOATS, rawOut);
     for (int i = 0; i < 3; i++) {
@@ -174,10 +165,10 @@ struct RadioMessageDecoded {
   }
 
   static inline void CreateAccelerationCommand(
-      uint8_t const targetId, uint8_t const flags, Vec3f const acc,
-      float const yawRate, uint8_t rawOut[RAW_PACKET_SIZE]) {
+      uint8_t const flags, Vec3f const acc, float const yawRate,
+      uint8_t rawOut[RAW_PACKET_SIZE]) {
     rawOut[IDX_TYPE] = externalAccelerationCmd;
-    rawOut[IDX_TARGET_ID] = targetId;
+    rawOut[IDX_RESERVED] = 0;  //just a placeholder
     rawOut[IDX_FLAGS] = flags;
     encodeToRadioByte(acc.x, MAX_VAL_CMD_ACCELERATION,
                       IDX_FLOATS + 0 * RADIO_FLOAT_ENCODED_SIZE, rawOut);
@@ -191,23 +182,23 @@ struct RadioMessageDecoded {
 
   inline RadioMessageDecoded(uint8_t const raw[RAW_PACKET_SIZE]) {
     type = raw[IDX_TYPE];
-    targetId = raw[IDX_TARGET_ID];
     flags = raw[IDX_FLAGS];
 
     //scale message:
     switch (type) {
       case positionCommand:
-        for (int i = I_POS; i < I_POS+3; i++) {
+        for (int i = I_POS; i < I_POS + 3; i++) {
           floats[i] = decodeFromRadioBytes(
               raw, IDX_FLOATS + i * RADIO_FLOAT_ENCODED_SIZE, MAX_VAL_CMD_POS);
         }
-        for (int i = I_VEL; i < I_VEL+3; i++) {
+        for (int i = I_VEL; i < I_VEL + 3; i++) {
           floats[i] = decodeFromRadioBytes(
               raw, IDX_FLOATS + i * RADIO_FLOAT_ENCODED_SIZE, MAX_VAL_CMD_VEL);
         }
-        for (int i = I_ACC; i < I_ACC+3; i++) {
+        for (int i = I_ACC; i < I_ACC + 3; i++) {
           floats[i] = decodeFromRadioBytes(
-              raw, IDX_FLOATS + i * RADIO_FLOAT_ENCODED_SIZE, MAX_VAL_CMD_ACCELERATION);
+              raw, IDX_FLOATS + i * RADIO_FLOAT_ENCODED_SIZE,
+              MAX_VAL_CMD_ACCELERATION);
         }
         break;
 
@@ -243,7 +234,6 @@ struct RadioMessageDecoded {
   }
 
   uint8_t type;
-  uint8_t targetId;
   uint8_t flags;
   float floats[NUM_RADIO_FLOAT_FIELDS];
  private:
