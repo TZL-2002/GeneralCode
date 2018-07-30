@@ -311,12 +311,12 @@ void QuadcopterLogic::UpdateWarnings() {
     _monitorBattery.timeSinceLastNonCriticalBattery.Reset();
   }
 
-  if (_battMeas.voltage <= _monitorBattery.warningBatteryThreshold) {
+  if (_battMeas.voltage > _monitorBattery.warningBatteryThreshold) {
     _monitorBattery.timeSinceLastWarningBatteryLevel.Reset();
   }
 
   const float WARNING_WINDOW_TIME = 0.5f;
-  if (_monitorBattery.timeSinceLastWarningBatteryLevel.GetSeconds_f() < WARNING_WINDOW_TIME) {
+  if (_monitorBattery.timeSinceLastWarningBatteryLevel.GetSeconds_f() > WARNING_WINDOW_TIME) {
     _telWarnings |= TelemetryPacket::WARN_LOW_BATT;
   }
 
