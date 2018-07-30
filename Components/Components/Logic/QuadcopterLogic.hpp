@@ -338,14 +338,15 @@ class QuadcopterLogic {
   struct MonitorBattery {
     MonitorBattery(BaseTimer* const timeIn)
         : timeSinceLastNonCriticalBattery(timeIn),
-          timeSinceLastWarningBatteryLevel(timeIn),
+          timeSinceLastNonWarningBatteryLevel(timeIn),
           criticalBatteryThreshold(1e3f),
           warningBatteryThreshold(1e3f) {
       //nothing here.
     }
-    Timer timeSinceLastNonCriticalBattery, timeSinceLastWarningBatteryLevel;
+    Timer timeSinceLastNonCriticalBattery, timeSinceLastNonWarningBatteryLevel ;
     float criticalBatteryThreshold;  // the critical value below which the battery voltage shouldn't drop
     float warningBatteryThreshold;  //at which point we raise the telemetry flag.
+    const float LOW_BATT_TIMEOUT = 0.2; // the length of time we should wait before sending a low battery warning or panic [s]
   };
 
   MonitorBattery _monitorBattery;

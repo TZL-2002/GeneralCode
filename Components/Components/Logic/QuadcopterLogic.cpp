@@ -312,11 +312,10 @@ void QuadcopterLogic::UpdateWarnings() {
   }
 
   if (_battMeas.voltage > _monitorBattery.warningBatteryThreshold) {
-    _monitorBattery.timeSinceLastWarningBatteryLevel.Reset();
+    _monitorBattery.timeSinceLastNonWarningBatteryLevel.Reset();
   }
 
-  const float WARNING_WINDOW_TIME = 0.5f;
-  if (_monitorBattery.timeSinceLastWarningBatteryLevel.GetSeconds_f() > WARNING_WINDOW_TIME) {
+  if (_monitorBattery.timeSinceLastNonWarningBatteryLevel.GetSeconds_f() > _monitorBattery.LOW_BATT_TIMEOUT) {
     _telWarnings |= TelemetryPacket::WARN_LOW_BATT;
   }
 
@@ -344,6 +343,7 @@ void QuadcopterLogic::UpdateWarnings() {
     _monitorUWBEstimatorResets.timeSinceLast.Reset();
   }
 
+  const float WARNING_WINDOW_TIME = 0.02; // Send reset signal for 10 cycles to ensure warning is received
   if (_monitorUWBEstimatorResets.timeSinceLast.GetSeconds_f()
       < WARNING_WINDOW_TIME) {
     _telWarnings |= TelemetryPacket::WARN_UWB_RESET;
@@ -392,9 +392,8 @@ void QuadcopterLogic::CheckPanicReasons() {
       unsafeReason = PANIC_RADIO_CMD_TIMEOUT;
     }
 
-    unsigned const LOW_BATT_TIMEOUT = 200 * 1000;
-    if (_monitorBattery.timeSinceLastNonCriticalBattery.GetMicroSeconds()
-        > LOW_BATT_TIMEOUT) {
+    if (_monitorBattery.timeSinceLastNonCriticalBattery.GetSeconds_f()
+        > _monitorBattery.LOW_BATT_TIMEOUT) {
       //Battery too low
       unsafeReason = PANIC_LOW_BATTERY;
     }
