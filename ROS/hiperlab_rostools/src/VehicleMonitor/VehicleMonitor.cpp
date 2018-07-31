@@ -153,8 +153,8 @@ bool VehicleMonitor::RunAndPrint() {
     if (_lastTelWarnings & TelemetryPacket::WARN_ONBOARD_FREQ) {
       printf(" WARN_ONBOARD_FREQ");
     }
-    if (_lastTelWarnings & TelemetryPacket::WARN_RESERVED_5) {
-      printf(" WARN_RESERVED_5");
+    if (_lastTelWarnings & TelemetryPacket::WARN_CMD_BATCH_DROP) {
+      printf(" WARN_CMD_BATCH_DROP");
     }
     if (_lastTelWarnings & TelemetryPacket::WARN_RESERVED_6) {
       printf(" WARN_RESERVED_6");

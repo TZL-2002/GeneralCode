@@ -97,8 +97,7 @@ int main(int argc, char **argv) {
     uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
     hiperlab_rostools::radio_command cmdMsg;
     cmdMsg.header.stamp = ros::Time::now();
-    cmdMsg.vehicleID = vehicleId;
-    RadioTypes::RadioMessageDecoded::CreateIdleCommand(vehicleId, 0, rawMsg);
+    RadioTypes::RadioMessageDecoded::CreateIdleCommand(0, rawMsg);
     for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
       cmdMsg.raw[i] = rawMsg[i];
     }
@@ -176,9 +175,8 @@ int main(int argc, char **argv) {
     //Publish the commands:
     hiperlab_rostools::radio_command cmdMsg;
     cmdMsg.header.stamp = ros::Time::now();
-    cmdMsg.vehicleID = vehicleId;
     uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
-    RadioTypes::RadioMessageDecoded::CreateAccelerationCommand(vehicleId, 0,
+    RadioTypes::RadioMessageDecoded::CreateAccelerationCommand(0,
                                                                cmdAccYawed,
                                                                desYawRate,
                                                                rawMsg);
@@ -191,9 +189,8 @@ int main(int argc, char **argv) {
     if (!safetyNet.GetIsSafe()) {
       printf("Unsafe conditions! Net state = <%s>\n",
              safetyNet.GetStatusString().c_str());
-      RadioTypes::RadioMessageDecoded::CreateKillOneCommand(vehicleId, 0,
-                                                            rawMsg);
-      cmdMsg.debugtype = RadioTypes::emergencyKillOne;
+      RadioTypes::RadioMessageDecoded::CreateKillCommand(0, rawMsg);
+      cmdMsg.debugtype = RadioTypes::emergencyKill;
     }
     for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
       cmdMsg.raw[i] = rawMsg[i];

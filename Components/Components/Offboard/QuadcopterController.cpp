@@ -5,23 +5,7 @@ using namespace Offboard;
 QuadcopterController::QuadcopterController() {
   _minVerticalProperAcceleration = 0.5 * 9.81;  //we can fall at ~ 0.5*gravity
   _maxProperAcc = 20;
-}
-
-void QuadcopterController::SetMinMaxAcceleration(
-    const double minVerticalProperAcc, const double maxProperAcc) {
-
-  _minVerticalProperAcceleration = minVerticalProperAcc;
-  _maxProperAcc = maxProperAcc;
-
-}
-
-void QuadcopterController::SetParameters(
-    const double posControl_natFreq, const double posControl_damping,
-    const double attControl_timeConst_xy, const double attControl_timeConst_z) {
-
-  _posCtrl.SetParameters(posControl_natFreq, posControl_damping);
-  _attCtr.SetParameters(attControl_timeConst_xy, attControl_timeConst_z);
-
+  _minThrustCorrectionFactor = 0.80;
 }
 
 void QuadcopterController::Run(Vec3d const curPos, Vec3d const curVel,
@@ -51,12 +35,11 @@ void QuadcopterController::Run(Vec3d const curPos, Vec3d const curVel,
   float const normCmdProperAcc = cmdProperAcc.GetNorm2();
   Vec3f const cmdThrustDir = cmdProperAcc / normCmdProperAcc;
 
-  //this ensures that we always produce the required z-acceleration (up to some maximum)
-  float const MIN_THRUST_CORR_FAC = 0.80f;
+  //Make sure we produce the required z-acceleration (up to some maximum)
   float const thrustCorrFactor = (Rotationf(curAtt) * Vec3f(0, 0, 1)).z;
   float const thrustCorrFactorSaturated =
-      thrustCorrFactor < MIN_THRUST_CORR_FAC ?
-          MIN_THRUST_CORR_FAC : thrustCorrFactor;
+      thrustCorrFactor < _minThrustCorrectionFactor ?
+          _minThrustCorrectionFactor : thrustCorrFactor;
   outCmdThrust = double(normCmdProperAcc / thrustCorrFactorSaturated);
 
   //Construct the attitude that would match this desired thrust direction

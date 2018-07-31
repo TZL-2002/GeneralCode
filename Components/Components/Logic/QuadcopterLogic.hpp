@@ -71,6 +71,7 @@ class QuadcopterLogic {
     _radioMessage.count++;
     _radioMessage.msg = msg;
     _timeSinceLastRadioMessage.Reset();
+    _monitorCmdRate.Update();
   }
 
   void SetGyroCalibration(bool flag) {
@@ -203,6 +204,11 @@ class QuadcopterLogic {
 
  protected:
 
+  virtual void UpdateEstimator();
+  virtual void ParseIncomingCommunications();
+  virtual void UpdateWarnings();
+  virtual void CheckPanicReasons();
+
   // Override these functions in the child logic class to implement different controllers
   virtual void RunControllerExternalAcceleration();
   virtual void RunControllerExternalRatesControl();
@@ -230,6 +236,7 @@ class QuadcopterLogic {
 
   unsigned _cycleCounter;  //how many times has Run() been called?
   const float _onboardPeriod;  //expected time between calls to Run() [s]
+  const float _radioCmdPeriod; //expected time between radio commands [s]
 
   QuadcopterConstants::QuadcopterType _quadType;
   //controllers
@@ -343,31 +350,24 @@ class QuadcopterLogic {
 
   MonitorBattery _monitorBattery;
 
-  struct MonitorRate {
-    MonitorRate(BaseTimer* const timeIn, float expectedDtIn)
-        : timeSinceLast(timeIn),
-          lpConst(0.01f),
-          lpDt(expectedDtIn),  //hardcode 50Hz for now
-          expectedDt(expectedDtIn) {
-      //nothing here.
+  struct MonitorSimplePeriod{
+    MonitorSimplePeriod(BaseTimer* const timeIn, float samplePeriod, float cuttoffFrq, float expectedDtIn)
+      : timeSinceLast(timeIn) {
+      filter.Initialise(samplePeriod, cuttoffFrq, expectedDtIn);
+      lpDt = expectedDtIn;
     }
-
-    inline void Update() {
-      lpDt *= (1 - lpConst);
-      lpDt += lpConst * timeSinceLast.GetSeconds_f();
+    void Update() {
+      float dt = timeSinceLast.GetSeconds_f();
+      lpDt = filter.Apply(dt);
+      timeSinceLast.AdjustTimeBySeconds(-dt);
     }
-    inline void ResetTimer(){
-      timeSinceLast.Reset();
-    }
-    //we use this to check that the commands are coming in at the right rate
+    volatile float lpDt;
+   private:
+    LowPassFilterFirstOrder<float, float> filter;
     Timer timeSinceLast;
-    float lpConst;
-    float lpDt;
-    float expectedDt;
   };
-
-  MonitorRate _monitorCmdRate;
-  MonitorRate _monitorMainLoopFreq;
+  MonitorSimplePeriod _monitorCmdRate;
+  MonitorSimplePeriod _monitorMainLoopPeriod;
 
   struct MonitorUWBEstimatorResets {
     MonitorUWBEstimatorResets(BaseTimer* const timeIn)

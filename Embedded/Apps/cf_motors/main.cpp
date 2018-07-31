@@ -59,6 +59,9 @@ using namespace Onboard;
 
 float CFspeedToPWMConsts[3][2];
 
+perf_counter_t perf_timer_loop; //Times how long loop takes to run
+perf_counter_t perf_timer_run; //Times how long it takes cf_motors logic to run
+
 // timer_index_of_motor[i] returns the timer index of ith motor
 // timers are defined in timer_io_channels in /PX4-firmware/src/drivers/boards/crazyflie/crazyflie_timer_config.c
 static int timer_index_of_motor[4] = {0,3,1,2};
@@ -176,6 +179,9 @@ int cf_motors_thread(int argc, char *argv[]) {
   orb_sub_actuator_direct = orb_subscribe(ORB_ID(actuator_direct));
   orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
 
+  perf_timer_loop = perf_alloc(PC_ELAPSED, "cf_motors_loop");
+  perf_timer_run = perf_alloc(PC_ELAPSED, "cf_motors_run");
+
   if (orb_sub_actuator_direct <= 0) {
     printf("Error in orb_sub_actuator_direct  = %d\n", orb_sub_actuator_direct);
     return -1;
@@ -208,7 +214,9 @@ int cf_motors_thread(int argc, char *argv[]) {
   const unsigned MOTOR_TIMEOUT_ms = 50;  //if we don't receive a command every this often, kill motors.
 
   while (thread_running) {
+    perf_begin(perf_timer_loop);
     int poll_ret = px4_poll(fds, 1, MOTOR_TIMEOUT_ms);
+    perf_begin(perf_timer_run);
     if (poll_ret == 0) {
       numTimeouts++;
       if (motorsOff) {
@@ -263,8 +271,8 @@ int cf_motors_thread(int argc, char *argv[]) {
         }
       }
     }
-
-    usleep(updatePeriod_us);  //TODO THis isn't very nice, there will be jitter between logic creating motor commands, and them beign executed.
+    perf_end(perf_timer_run);
+    perf_end(perf_timer_loop);
   }
 
   //Make sure we exit with motors off:
@@ -340,7 +348,7 @@ int cf_motors_main(int argc, char *argv[]) {
     thread_running = true;
 
     daemon_task = px4_task_spawn_cmd(
-        "cf_motors", SCHED_DEFAULT, SCHED_PRIORITY_DEFAULT + 5, 2000,
+        "cf_motors", SCHED_DEFAULT, SCHED_PRIORITY_MAX - 10, 2000,
         cf_motors_thread,
         (argv) ? (char * const *) &argv[2] : (char * const *) NULL);
 
