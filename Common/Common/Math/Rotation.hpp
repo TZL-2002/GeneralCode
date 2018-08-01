@@ -12,8 +12,6 @@
  * BEWARE: Everyone defines rotations differently, take care when interpreting the internals, or
  * using it. Construct some test cases and make sure the numbers make sense.
  *
- * How to integrate (p,q,r) body rates: NOTE THE MINUS!
- *  rotAfter = Rotationd::FromRotationVector(-Vec3d(p,q,r)*dt)*rotBefore;
  */
 
 #pragma once
