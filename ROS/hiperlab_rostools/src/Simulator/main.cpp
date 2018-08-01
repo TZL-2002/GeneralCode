@@ -41,7 +41,6 @@ class SimVehicle {
   int id;
 
   shared_ptr<Simulation::SimulationObject6DOF> vehicle;
-  int *tmp;
 
   void callbackRadioCmd(const hiperlab_rostools::radio_command& msg) {
     std::lock_guard<std::mutex> guard(cmdRadioChannelMutex);
@@ -170,8 +169,6 @@ int main(int argc, char **argv) {
                                    propTorqueFromSpeedSqr, motorTimeConst,
                                    motorInertia, linDragCoeffB, v->id,
                                    quadcopterType, 1.0 / frequencySimulation));
-
-    v->tmp = new int(5);
 
     //create an initial error:
     double maxDistAlongAxis = 1.5;
