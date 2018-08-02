@@ -21,9 +21,16 @@ QuadEvaluatorStateMachine::QuadEvaluatorStateMachine() {
     _positionAverager[i].Reset();
     _motorForceAverager[i].Reset();
   }
+
+  _avgRateGyro.Reset();
+  _avgAcc.Reset();
+
   _lastTelForces[0] = _lastTelForces[1] = _lastTelForces[2] =
       _lastTelForces[3] = 0;
   _lastMocapPos = Vec3d(0, 0, 0);
+
+  _lastTelRateGyro = Vec3d(0, 0, 0);
+  _lastTelAcc = Vec3d(0, 0, 0);
 
   _flightAvgPeriodCounter = 0;
 
@@ -48,6 +55,9 @@ void QuadEvaluatorStateMachine::CallbackTelemetry(
   _lastTelForces[1] = msg.motorForces[1];
   _lastTelForces[2] = msg.motorForces[2];
   _lastTelForces[3] = msg.motorForces[3];
+  _lastTelRateGyro = Vec3d(msg.rateGyro[0], msg.rateGyro[1], msg.rateGyro[2]);
+  _lastTelAcc = Vec3d(msg.accelerometer[0], msg.accelerometer[1],
+                      msg.accelerometer[2]);
 }
 
 void QuadEvaluatorStateMachine::Initialize(int id, std::string name,
@@ -205,15 +215,16 @@ void QuadEvaluatorStateMachine::Run(bool shouldStart, bool shouldStop) {
           _flightAvgPeriodCounter * (M_PI / 2));
 
       _motorForceAverager[_flightAvgPeriodCounter].Update(_lastTelForces);
-      _positionAverager[_flightAvgPeriodCounter].Update(_lastMocapPos);
+      _positionAverager[_flightAvgPeriodCounter].Update(_lastMocapPos-_desiredPosition);
+
+      _avgAcc.Update(_lastTelAcc);
+      _avgRateGyro.Update(_lastTelRateGyro);
 
       if (shouldStop) {
         _flightStage = StageLanding;
       }
 
       if (_stageTimer->GetSeconds_d() > _timeAverage) {
-        _motorForceAverager[_flightAvgPeriodCounter].Stop();
-        _positionAverager[_flightAvgPeriodCounter].Stop();
         _flightAvgPeriodCounter++;
         if (_flightAvgPeriodCounter > 3) {
           _flightStage = StageLanding;
@@ -354,6 +365,13 @@ hiperlab_rostools::radio_command QuadEvaluatorStateMachine::RunControllerAndUpda
 }
 
 void QuadEvaluatorStateMachine::PrintResults() {
+  for (unsigned i = 0; i < 4; i++) {
+    _motorForceAverager[i].Stop();
+    _positionAverager[i].Stop();
+  }
+  _avgRateGyro.Stop();
+  _avgAcc.Stop();
+
   printf("\n\n");
   printf(" ++------------++\n");
   printf(" ++------------++\n");
@@ -371,15 +389,31 @@ void QuadEvaluatorStateMachine::PrintResults() {
     printf("\t%5.3f\n", _motorForceAverager[i].avg_f3);
   }
   printf("\n");
+
   printf("Position tracking error [m].\n");
   printf(
-      "  Should be very similar across runs. Does error rotate with vehicle?\n");
+      "  Should be very similar across runs (and, small, ideally). Does error rotate with vehicle?\n");
   for (unsigned i = 0; i < 4; i++) {
     printf("%d: ", int(i));
-    printf("\t%5.3f,", _positionAverager[i].avgEstPos.x);
-    printf("\t%5.3f,", _positionAverager[i].avgEstPos.y);
-    printf("\t%5.3f,", _positionAverager[i].avgEstPos.z);
-    printf("\t||.||=%5.3f\n", _positionAverager[i].avgEstPos.GetNorm2());
+    printf("\t%5.3f,", _positionAverager[i].avgVal.x);
+    printf("\t%5.3f,", _positionAverager[i].avgVal.y);
+    printf("\t%5.3f,", _positionAverager[i].avgVal.z);
+    printf("\t||.||=%5.3f\n", _positionAverager[i].avgVal.GetNorm2());
   }
+  printf("\n");
+
+  printf("IMU averages:\n");
+  printf("  Rate gyro (should be zero) [rad/s]: ");
+  printf("\t%5.3f,", _avgRateGyro.avgVal.x);
+  printf("\t%5.3f,", _avgRateGyro.avgVal.y);
+  printf("\t%5.3f,", _avgRateGyro.avgVal.z);
+  printf("\t||.||=%5.3f\n", _avgRateGyro.avgVal.GetNorm2());
+  printf("  Acc (should be (0,0,9.81)) [m/s**2]: ");
+  printf("\t%5.3f,", _avgAcc.avgVal.x);
+  printf("\t%5.3f,", _avgAcc.avgVal.y);
+  printf("\t%5.3f,", _avgAcc.avgVal.z);
+  printf("\t||.||=%5.3f\n", _avgAcc.avgVal.GetNorm2());
+  printf("\n");
+
   printf("\n\n\n");
 }

@@ -111,26 +111,30 @@ class QuadEvaluatorStateMachine {
     double avg_f0, avg_f1, avg_f2, avg_f3;
   } _motorForceAverager[4];
 
-  struct {
+  struct Vec3dAverager {
     void Reset() {
-      sumEstPos = Vec3d(0, 0, 0);
-      avgEstPos = Vec3d(0, 0, 0);
+      sumVals = Vec3d(0, 0, 0);
+      avgVal = Vec3d(0, 0, 0);
       numCounts = 0;
     }
     void Stop() {
-      avgEstPos = sumEstPos / numCounts;
+      avgVal = sumVals / numCounts;
     }
     void Update(Vec3d pos) {
-      sumEstPos += pos;
+      sumVals += pos;
       numCounts++;
     }
-    Vec3d sumEstPos;
-    Vec3d avgEstPos;
+    Vec3d sumVals;
+    Vec3d avgVal;
     unsigned numCounts;
-  } _positionAverager[4];
+  };
+
+  Vec3dAverager _positionAverager[4];
+  Vec3dAverager _avgRateGyro, _avgAcc;
 
   double _lastTelForces[4];
   Vec3d _lastMocapPos;
+  Vec3d _lastTelRateGyro, _lastTelAcc;
 
   unsigned _flightAvgPeriodCounter;
   double _timeSettle, _timeAverage;
