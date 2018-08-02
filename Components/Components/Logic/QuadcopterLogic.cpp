@@ -304,6 +304,13 @@ void QuadcopterLogic::ParseIncomingCommunications() {
 }
 
 void QuadcopterLogic::UpdateWarnings() {
+  //For warnings & safety checks:
+  bool motorsAreRunning = false;
+  for (int i = 0; i < 4; i++) {
+    if (_desMotorSpeeds[i] > 0) {
+      motorsAreRunning = true;
+    }
+  }
 
   // Update battery measurement data
   _battMeas.isNew = false;
@@ -315,9 +322,12 @@ void QuadcopterLogic::UpdateWarnings() {
     _monitorBattery.timeSinceLastNonWarningBatteryLevel.Reset();
   }
 
-  if (_monitorBattery.timeSinceLastNonWarningBatteryLevel.GetSeconds_f()
-      > _monitorBattery.LOW_BATT_TIMEOUT) {
-    _monitorBattery.haveHadLowBattery = true;
+  if (motorsAreRunning) {
+    //low battery only checked when motors are running (avoid, e.g., startup)
+    if (_monitorBattery.timeSinceLastNonWarningBatteryLevel.GetSeconds_f()
+        > _monitorBattery.LOW_BATT_TIMEOUT) {
+      _monitorBattery.haveHadLowBattery = true;
+    }
   }
 
   if (_monitorBattery.haveHadLowBattery) {
