@@ -236,7 +236,7 @@ class QuadcopterLogic {
 
   unsigned _cycleCounter;  //how many times has Run() been called?
   const float _onboardPeriod;  //expected time between calls to Run() [s]
-  const float _radioCmdPeriod; //expected time between radio commands [s]
+  const float _radioCmdPeriod;  //expected time between radio commands [s]
 
   QuadcopterConstants::QuadcopterType _quadType;
   //controllers
@@ -255,10 +255,10 @@ class QuadcopterLogic {
   float _desMotorForcesForTelemetry[4];  //[N]
   float _mass;  //[kg]
 
-  float _IMU_yaw; //[rad]
+  float _IMU_yaw;  //[rad]
   float _IMU_pitch;
   float _IMU_roll;
-  Matrix<float, 3, 3> _R; // Rotation matrix corresponding to IMU's rotation
+  Matrix<float, 3, 3> _R;  // Rotation matrix corresponding to IMU's rotation
 
   struct {
     bool isNew;
@@ -340,20 +340,23 @@ class QuadcopterLogic {
         : timeSinceLastNonCriticalBattery(timeIn),
           timeSinceLastNonWarningBatteryLevel(timeIn),
           criticalBatteryThreshold(1e3f),
-          warningBatteryThreshold(1e3f) {
+          warningBatteryThreshold(1e3f),
+          haveHadLowBattery(false) {
       //nothing here.
     }
-    Timer timeSinceLastNonCriticalBattery, timeSinceLastNonWarningBatteryLevel ;
+    Timer timeSinceLastNonCriticalBattery, timeSinceLastNonWarningBatteryLevel;
     float criticalBatteryThreshold;  // the critical value below which the battery voltage shouldn't drop
     float warningBatteryThreshold;  //at which point we raise the telemetry flag.
-    const float LOW_BATT_TIMEOUT = 0.2; // the length of time we should wait before sending a low battery warning or panic [s]
+    const float LOW_BATT_TIMEOUT = 0.2;  // the length of time we should wait before sending a low battery warning or panic [s]
+    bool haveHadLowBattery;  //set to true if the low battery monitor triggers (and then latches)
   };
 
   MonitorBattery _monitorBattery;
 
-  struct MonitorSimplePeriod{
-    MonitorSimplePeriod(BaseTimer* const timeIn, float samplePeriod, float cuttoffFrq, float expectedDtIn)
-      : timeSinceLast(timeIn) {
+  struct MonitorSimplePeriod {
+    MonitorSimplePeriod(BaseTimer* const timeIn, float samplePeriod,
+                        float cuttoffFrq, float expectedDtIn)
+        : timeSinceLast(timeIn) {
       filter.Initialise(samplePeriod, cuttoffFrq, expectedDtIn);
       lpDt = expectedDtIn;
     }

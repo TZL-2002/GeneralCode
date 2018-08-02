@@ -315,7 +315,12 @@ void QuadcopterLogic::UpdateWarnings() {
     _monitorBattery.timeSinceLastNonWarningBatteryLevel.Reset();
   }
 
-  if (_monitorBattery.timeSinceLastNonWarningBatteryLevel.GetSeconds_f() > _monitorBattery.LOW_BATT_TIMEOUT) {
+  if (_monitorBattery.timeSinceLastNonWarningBatteryLevel.GetSeconds_f()
+      > _monitorBattery.LOW_BATT_TIMEOUT) {
+    _monitorBattery.haveHadLowBattery = true;
+  }
+
+  if (_monitorBattery.haveHadLowBattery) {
     _telWarnings |= TelemetryPacket::WARN_LOW_BATT;
   }
 
@@ -343,9 +348,9 @@ void QuadcopterLogic::UpdateWarnings() {
     _monitorUWBEstimatorResets.timeSinceLast.Reset();
   }
 
-  const float WARNING_WINDOW_TIME = 0.02f; // Send reset signal for 10 cycles to ensure warning is received
+  const float WARNING_WINDOW_TIME_EST_RESET = 0.02f;  // Send reset signal for 10 cycles to ensure warning is received
   if (_monitorUWBEstimatorResets.timeSinceLast.GetSeconds_f()
-      < WARNING_WINDOW_TIME) {
+      < WARNING_WINDOW_TIME_EST_RESET) {
     _telWarnings |= TelemetryPacket::WARN_UWB_RESET;
   }
 }
@@ -693,11 +698,7 @@ void QuadcopterLogic::GetTelemetryDataPackets(
   _telPacketCounter++;
 
   // Reset warnings after sending them out
-  // Low battery warning stays latched instead of being reset
-  _telWarnings &= ~(TelemetryPacket::WARN_CMD_RATE);
-  _telWarnings &= ~(TelemetryPacket::WARN_CMD_BATCH_DROP);
-  _telWarnings &= ~(TelemetryPacket::WARN_ONBOARD_FREQ);
-  _telWarnings &= ~(TelemetryPacket::WARN_UWB_RESET);
+  _telWarnings = 0;
 }
 
 void QuadcopterLogic::PrintStatus() const  //for debugging purposes
