@@ -69,7 +69,7 @@ Quadcopter_T<logicType>::Quadcopter_T(
 
   //TODO: Battery simulation to be done.
   Onboard::QuadcopterConstants consts(quadcopterType);
-  _battVoltage = consts.lowBatteryThreshold + 0.5;
+  _battVoltage = 1.2*consts.lowBatteryThreshold;
   _battCurrent = -1.0;
 
   _IMU_yaw = consts.IMU_yaw;

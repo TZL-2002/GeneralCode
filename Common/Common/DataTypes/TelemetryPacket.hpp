@@ -19,7 +19,7 @@ enum PacketType {
 
 //warnings that the vehicle can report. Each is a bit (8 options)
 enum TelemetryWarnings {
-  WARN_LOW_BATT = 0x01,  //battery soon will be low
+  WARN_LOW_BATT = 0x01,  //battery has been seen to be low at least once
   WARN_CMD_RATE = 0x02,  //not receiving commands at the expected rate
   WARN_UWB_RESET = 0x04,  //recent onboard estimator reset
   WARN_ONBOARD_FREQ = 0x08,  //Cannot execute the main loop as fast as planned
