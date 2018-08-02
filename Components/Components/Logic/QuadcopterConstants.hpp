@@ -214,6 +214,10 @@ class QuadcopterConstants {
     return;
   }
 
+  static char const* GetNameStringFromID(unsigned id) {
+    return GetNameString(GetVehicleTypeFromID(id));
+  }
+
   static char const* GetNameString(QuadcopterType t) {
     switch (t) {
       case QC_TYPE_CF_STANDARD:

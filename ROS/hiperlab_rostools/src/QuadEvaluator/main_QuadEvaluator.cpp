@@ -49,6 +49,8 @@ int main(int argc, char **argv) {
     }
   }
 
+  printf("Vehicle ID = %d (%s)\n", int(vehicleId), Onboard::QuadcopterConstants::GetNameStringFromID(vehicleId));
+
   ros::NodeHandle n;
   ros::Subscriber subJoystick = n.subscribe("joystick_values", 1,
                                             callback_joystick);
