@@ -25,7 +25,6 @@ using namespace std;
 
 mutex cmdRadioChannelMutex;  //protect against concurrency problems
 
-
 class SimVehicle {
  public:
   struct {
@@ -162,8 +161,7 @@ int main(int argc, char **argv) {
                                 vehConsts.linDragCoeffBz);
 
     v->vehicle.reset(
-        new Simulation::Quadcopter(&simTimer,
-                                   mass, inertiaMatrix, armLength,
+        new Simulation::Quadcopter(&simTimer, mass, inertiaMatrix, armLength,
                                    centreOfMassError, motorMinSpeed,
                                    motorMaxSpeed, propThrustFromSpeedSqr,
                                    propTorqueFromSpeedSqr, motorTimeConst,
@@ -184,8 +182,9 @@ int main(int argc, char **argv) {
     Rotationd const initErrAtt = Rotationd::FromEulerYPR(0 * M_PI / 180.0,
                                                          0 * M_PI / 180.0, 0);
 
-    cout << "Adding vehicle #" << int(v->id) << "at <" << toCSV(initErrPos)
-         << ">\n";
+    cout << "Adding vehicle # " << int(v->id) << " ("
+         << Onboard::QuadcopterConstants::GetNameString(quadcopterType)
+         << ") at <" << toCSV(initErrPos) << ">\n";
     v->vehicle->SetPosition(initErrPos);
     v->vehicle->SetAttitude(initErrAtt);
 
@@ -254,7 +253,7 @@ int main(int argc, char **argv) {
            << "s; ";
       for (auto v : vehicles) {
         cout << "(" << v->id << ") pos = <" << toCSV(v->vehicle->GetPosition())
-            << ">";
+             << ">";
       }
       cout << "\n";
     }
