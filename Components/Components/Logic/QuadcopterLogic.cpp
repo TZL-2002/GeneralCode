@@ -112,7 +112,7 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
       .GetRotationMatrix();
 
   _battThresholdCriticalVoltage = consts.lowBatteryThreshold;
-  _battThresholdWarningVoltage = 1.1f * _battThresholdCriticalVoltage;  //within 10%, hardcoded for now.
+  _battThresholdWarningVoltage = 1.05f * _battThresholdCriticalVoltage;  //within 10%, hardcoded for now.
 
   float quadArmLength = consts.armLength;
   float propellerThrustFromSpeedSqr = consts.propellerThrustFromSpeedSqr;
