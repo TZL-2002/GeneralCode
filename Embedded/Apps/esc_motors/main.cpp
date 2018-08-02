@@ -68,6 +68,10 @@ float ESCspeedToPWMConsts[2];
 perf_counter_t perf_timer_loop_esc; //Times how long loop takes to run
 perf_counter_t perf_timer_run_esc; //Times how long it takes esc_motors logic to run
 
+// timer_index_of_motor[i] returns the timer index of ith motor
+// timers generate PWM and are defined in timer_io_channels in /PX4-firmware/src/drivers/boards/crazyflie/crazyflie_timer_config.c
+static int timer_index_of_motor[4] = {0,3,1,2};
+
 static void usage() {
   printf("usage:\n");
   printf("Normal operation: esc_motors {start|stop|status}\n");
@@ -128,7 +132,7 @@ int testESCMotors(float desiredSpeed[4]) {
   while(t.GetSeconds<float>() < 2.5f){
     // Send idle commands for 2 seconds
     for (int i = 0; i < 4; i++) {
-      ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(0));
+      ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]), pwm_value_from_speed(0));
     }
     usleep(updatePeriod_us);
   }
@@ -144,11 +148,11 @@ int testESCMotors(float desiredSpeed[4]) {
     }
 
     for (int i = 0; i < 4; i++) {
-      int ret = ioctl(fd, PWM_SERVO_SET(i),
+      int ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]),
                       pwm_value_from_speed(desiredSpeed[i]));
 
       if (ret != OK) {
-        err(1, "PWM_SERVO_SET(%d) = %d (%.3f)", i,
+        err(1, "PWM_SERVO_SET(timer_index_of_motor[%d]) = %d (%.3f)", i,
             pwm_value_from_speed(desiredSpeed[i]),
             double(desiredSpeed[i]));
       }
@@ -159,10 +163,10 @@ int testESCMotors(float desiredSpeed[4]) {
 
   //Make sure we exit with motors off:
   for (int i = 0; i < 4; i++) {
-    int ret = ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(0));
+    int ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]), pwm_value_from_speed(0));
 
     if (ret != OK) {
-      err(1, "PWM_SERVO_SET(%d)", i);
+      err(1, "PWM_SERVO_SET(timer_index_of_motor[%d])", i);
     }
   }
 
@@ -247,10 +251,10 @@ int esc_motors_thread(int argc, char *argv[]) {
         }
 
         int const pwmVal = pwm_value_from_speed(actuatorCmds.values[i]);
-        int ret = ioctl(fd, PWM_SERVO_SET(i), pwmVal);
+        int ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]), pwmVal);
 
         if (ret != OK) {
-          err(1, "PWM_SERVO_SET(%d) = %d (%.3f)", i, pwmVal,
+          err(1, "PWM_SERVO_SET(timer_index_of_motor[%d]) = %d (%.3f)", i, pwmVal,
               double(actuatorCmds.values[i]));
         }
       }
@@ -261,10 +265,10 @@ int esc_motors_thread(int argc, char *argv[]) {
 
   //Make sure we exit with motors off:
   for (int i = 0; i < 4; i++) {
-    int ret = ioctl(fd, PWM_SERVO_SET(i), pwm_value_from_speed(0));
+    int ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]), pwm_value_from_speed(0));
 
     if (ret != OK) {
-      err(1, "PWM_SERVO_SET(%d)", i);
+      err(1, "PWM_SERVO_SET(timer_index_of_motor[%d])", i);
     }
   }
 

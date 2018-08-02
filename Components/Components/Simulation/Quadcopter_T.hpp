@@ -20,12 +20,6 @@ namespace Simulation {
 template <class logicType>
 class Quadcopter_T : public SimulationObject6DOF {
  public:
-  enum {
-    MOTOR_FR = 0,  //front
-    MOTOR_LE = 1,  //left
-    MOTOR_RE = 2,  //rear
-    MOTOR_RI = 3,  //right
-  };
 
   Quadcopter_T(BaseTimer* const masterTimer, double mass,
              Eigen::Matrix<double, 3, 3> inertiaMatrix, double armLength,

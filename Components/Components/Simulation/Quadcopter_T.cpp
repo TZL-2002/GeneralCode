@@ -30,42 +30,36 @@ Quadcopter_T<logicType>::Quadcopter_T(
       _onboardLogicPeriod(onboardLogicPeriod) {
 
   // Create the motors
-  //NOTE: the order you add must match the IDs used by the motors app, i.e. the first motor
-  // must receive command [0], etc.
   //For the crazyflie, we have:
-  //  motorID_FrRi = 0;
-  //  motorID_ReLe = 1;
-  //  motorID_FrLe = 2;
-  //  motorID_ReRi = 3;
 
   /*
    *       x
    *       ^
-   *   2   |    0
+   *   3   |    0
    *       |
    * y<----+-----
    *       |
-   *   1   |    3
+   *   2   |    1
    */
 
   Vec3d const spinDir(0, 0, 1);
-  //FrRi
+  //Front right
   AddMotor(armLength / sqrt(2) * Vec3d(+1, -1, 0) + centreOfMassError, +spinDir,
            Motor::PROP_CLOCKWISE, motorMinSpeed, motorMaxSpeed,
            propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
            motorInertia);
-  //ReLe
+  //Rear right
+  AddMotor(armLength / sqrt(2) * Vec3d(-1, -1, 0) + centreOfMassError, -spinDir,
+           Motor::PROP_COUNTERCLOCKWISE, motorMinSpeed, motorMaxSpeed,
+           propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
+           motorInertia);
+  //Rear left
   AddMotor(armLength / sqrt(2) * Vec3d(-1, +1, 0) + centreOfMassError, +spinDir,
            Motor::PROP_CLOCKWISE, motorMinSpeed, motorMaxSpeed,
            propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
            motorInertia);
-  //FrLe
+  //Front left
   AddMotor(armLength / sqrt(2) * Vec3d(+1, +1, 0) + centreOfMassError, -spinDir,
-           Motor::PROP_COUNTERCLOCKWISE, motorMinSpeed, motorMaxSpeed,
-           propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
-           motorInertia);
-  //ReRi
-  AddMotor(armLength / sqrt(2) * Vec3d(-1, -1, 0) + centreOfMassError, -spinDir,
            Motor::PROP_COUNTERCLOCKWISE, motorMinSpeed, motorMaxSpeed,
            propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
            motorInertia);
