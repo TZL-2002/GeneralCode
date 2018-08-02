@@ -28,15 +28,16 @@ class QuadcopterLogic {
   void SetBatteryMeasurement(float voltage, float current) {
     _battMeas.isNew = true;
     _battMeas.count++;
-    _battMeas.voltage = voltage;
-    _battMeas.current = current;
+    _battMeas.voltageRaw = voltage;
+    _battMeas.currentRaw = current;
+    _battMeas.voltageFiltered = _battVoltageLowPass.Apply(voltage);
   }
 
   void SetIMUMeasurementRateGyro(float x, float y, float z) {
     _imuRateGyro.isNew = true;
     _imuRateGyro.count++;
     _imuRateGyro.rawMeas = _R * Vec3f(x, y, z);
-    _imuRateGyro.filteredMeas = _gyrolowpassfilter.Apply(
+    _imuRateGyro.filteredMeas = _rateGyroLowPass.Apply(
         _imuRateGyro.rawMeas - _gyroCalibrationBias);
   }
 
@@ -44,7 +45,7 @@ class QuadcopterLogic {
     _imuAccelerometer.isNew = true;
     _imuAccelerometer.count++;
     _imuAccelerometer.rawMeas = _R * Vec3f(x, y, z);
-    _imuAccelerometer.filteredMeas = _accellowpassfilter.Apply(
+    _imuAccelerometer.filteredMeas = _accelerometerLowPass.Apply(
         _imuAccelerometer.rawMeas);
   }
 
@@ -263,8 +264,10 @@ class QuadcopterLogic {
   struct {
     bool isNew;
     unsigned count;
-    float voltage;
-    float current;
+    float voltageRaw;
+    float currentRaw;
+
+    float voltageFiltered;
   } _battMeas;
 
   struct Vec3fMeas {
@@ -335,24 +338,6 @@ class QuadcopterLogic {
 
   uint8_t _telWarnings;
 
-  struct MonitorBattery {
-    MonitorBattery(BaseTimer* const timeIn)
-        : timeSinceLastNonCriticalBattery(timeIn),
-          timeSinceLastNonWarningBatteryLevel(timeIn),
-          criticalBatteryThreshold(1e3f),
-          warningBatteryThreshold(1e3f),
-          haveHadLowBattery(false) {
-      //nothing here.
-    }
-    Timer timeSinceLastNonCriticalBattery, timeSinceLastNonWarningBatteryLevel;
-    float criticalBatteryThreshold;  // the critical value below which the battery voltage shouldn't drop
-    float warningBatteryThreshold;  //at which point we raise the telemetry flag.
-    const float LOW_BATT_TIMEOUT = 0.2;  // the length of time we should wait before sending a low battery warning or panic [s]
-    bool haveHadLowBattery;  //set to true if the low battery monitor triggers (and then latches)
-  };
-
-  MonitorBattery _monitorBattery;
-
   struct MonitorSimplePeriod {
     MonitorSimplePeriod(BaseTimer* const timeIn, float samplePeriod,
                         float cuttoffFrq, float expectedDtIn)
@@ -389,9 +374,14 @@ class QuadcopterLogic {
 
   uint32_t _telPacketCounter;
 
-  // low pass filter
-  LowPassFilterSecondOrder<float, Vec3f> _gyrolowpassfilter;
-  LowPassFilterSecondOrder<float, Vec3f> _accellowpassfilter;
+  // IMU low pass filters
+  LowPassFilterSecondOrder<float, Vec3f> _rateGyroLowPass;
+  LowPassFilterSecondOrder<float, Vec3f> _accelerometerLowPass;
+
+  //Battery monitor stuff
+  float _battThresholdCriticalVoltage;  // the critical value below which the battery voltage shouldn't drop
+  float _battThresholdWarningVoltage;  //at which point we raise the telemetry flag.
+  LowPassFilterSecondOrder<float, float> _battVoltageLowPass;
 };
 
 }  // namespace Onboard
