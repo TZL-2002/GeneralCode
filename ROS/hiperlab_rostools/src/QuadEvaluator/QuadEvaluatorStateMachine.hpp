@@ -62,6 +62,10 @@ class QuadEvaluatorStateMachine {
     _safetyNet->SetUnsafe();
   }
 
+  void SetMass(double m){
+    _mass = m;
+  }
+
   void PrintResults();
 
  private:
@@ -88,6 +92,10 @@ class QuadEvaluatorStateMachine {
   Vec3d _desiredPosition;
   bool _vehicleIsReadyForProgramToExit;
 
+  enum{
+    NUM_YAW_ANGLES = 5,
+  };
+
   struct {
     void Reset() {
       sum_f0 = sum_f1 = sum_f2 = sum_f3 = 0;
@@ -98,6 +106,7 @@ class QuadEvaluatorStateMachine {
       avg_f1 = sum_f1 / numCounts;
       avg_f2 = sum_f2 / numCounts;
       avg_f3 = sum_f3 / numCounts;
+      printf("%d,",int(numCounts));
     }
     void Update(double f[4]) {
       sum_f0 += f[0];
@@ -109,7 +118,7 @@ class QuadEvaluatorStateMachine {
     double sum_f0, sum_f1, sum_f2, sum_f3;
     unsigned numCounts;
     double avg_f0, avg_f1, avg_f2, avg_f3;
-  } _motorForceAverager[4];
+  } _motorForceAverager[NUM_YAW_ANGLES];
 
   struct Vec3dAverager {
     void Reset() {
@@ -119,6 +128,7 @@ class QuadEvaluatorStateMachine {
     }
     void Stop() {
       avgVal = sumVals / numCounts;
+      printf("%d,",int(numCounts));
     }
     void Update(Vec3d pos) {
       sumVals += pos;
@@ -129,15 +139,18 @@ class QuadEvaluatorStateMachine {
     unsigned numCounts;
   };
 
-  Vec3dAverager _positionAverager[4];
+  Vec3dAverager _avgPosMeas[NUM_YAW_ANGLES];
+  Vec3dAverager _avgAttMeas[NUM_YAW_ANGLES];
+  Vec3dAverager _positionAverager[NUM_YAW_ANGLES];
   Vec3dAverager _avgRateGyro, _avgAcc;
 
   double _lastTelForces[4];
-  Vec3d _lastMocapPos;
+  Vec3d _lastMocapPos, _lastMocapAtt;
   Vec3d _lastTelRateGyro, _lastTelAcc;
 
   unsigned _flightAvgPeriodCounter;
   double _timeSettle, _timeAverage;
+  double _mass;
 };
 
 }  // namespace Offboard

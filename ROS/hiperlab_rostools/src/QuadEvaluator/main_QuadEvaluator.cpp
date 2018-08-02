@@ -4,6 +4,7 @@
 #include "ros/ros.h"
 
 #include "QuadEvaluatorStateMachine.hpp"
+#include "Components/Logic/QuadcopterConstants.hpp"
 
 using namespace Offboard;
 using namespace std;
@@ -56,6 +57,9 @@ int main(int argc, char **argv) {
 
   QuadEvaluatorStateMachine veh;
   veh.Initialize(vehicleId, "rates vehicle", n, &timer, systemLatencyTime);
+
+  double mass = Onboard::QuadcopterConstants(Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehicleId)).mass;
+  veh.SetMass(mass);
 
   Vec3d desiredPosition(0, 0, 2.0);
   double desiredYawAngle = 0 * M_PI / 180.0;

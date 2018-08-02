@@ -5,6 +5,7 @@
  * Effectively, centralized hard-coding.
  */
 
+#pragma once
 #include "Common/Math/Matrix.hpp"
 
 namespace Onboard {
