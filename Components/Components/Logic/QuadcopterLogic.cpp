@@ -12,12 +12,13 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
       _kf(timer),
       _timeSinceLastUwb(timer),
       _timeSinceLastRadioMessage(timer),
-      _monitorBattery(timer),
       _monitorCmdRate(timer, _radioCmdPeriod, 1, _radioCmdPeriod),  // hardcode 1 rad/s cuttoff frq for filter
       _monitorMainLoopPeriod(timer, onboardLogicPeriod, 50, onboardLogicPeriod),  // hardcode 50 rad/s cuttoff frq for filter
       _monitorUWBEstimatorResets(timer),
-      _gyrolowpassfilter(),
-      _accellowpassfilter() {
+      _rateGyroLowPass(),
+      _accelerometerLowPass(),
+      _battThresholdCriticalVoltage(1e3f),
+      _battThresholdWarningVoltage(1e3f) {
 
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = 0;
@@ -28,8 +29,8 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
 
   _battMeas.isNew = false;
   _battMeas.count = 0;
-  _battMeas.voltage = 0;
-  _battMeas.current = 0;
+  _battMeas.voltageRaw = 0;
+  _battMeas.currentRaw = 0;
 
   _imuRateGyro.isNew = false;
   _imuRateGyro.count = 0;
@@ -55,7 +56,7 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
   _testMotorsOn = false;
   _testMotorsThrustFrac = 0;
 
-  _monitorBattery.criticalBatteryThreshold = 0;
+  _battThresholdCriticalVoltage = 0;
 
   _shouldWriteParameters = false;
 
@@ -94,6 +95,7 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
 
   const float lowPassFilter_accel_cutoff = 100.0f;  //[rad/s] well below the control time constants.
   const float lowPassFilter_gyro_cutoff = 200.0f;  //[rad/s] well below the control time constants.
+  const float lowPassFilter_batt_cutoff = 0.5f * float(2 * M_PI);  //cut off at 2Hz.
 
   _myId = vehId;
 
@@ -109,9 +111,8 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   _R = Rotationf::FromEulerYPR(_IMU_yaw, _IMU_pitch, _IMU_roll)
       .GetRotationMatrix();
 
-  _monitorBattery.criticalBatteryThreshold = consts.lowBatteryThreshold;
-  _monitorBattery.warningBatteryThreshold = 1.1f
-      * _monitorBattery.criticalBatteryThreshold;  //within 10%, hardcoded for now.
+  _battThresholdCriticalVoltage = consts.lowBatteryThreshold;
+  _battThresholdWarningVoltage = 1.1f * _battThresholdCriticalVoltage;  //within 10%, hardcoded for now.
 
   float quadArmLength = consts.armLength;
   float propellerThrustFromSpeedSqr = consts.propellerThrustFromSpeedSqr;
@@ -121,14 +122,17 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   float maxThrustPerPropeller = consts.maxThrustPerPropeller;
 
   //note that the filters need a cutoff frequency
-  _accellowpassfilter.Initialise(_onboardPeriod, lowPassFilter_accel_cutoff,
-                                 _imuAccelerometer.rawMeas);
-  _gyrolowpassfilter.Initialise(_onboardPeriod, lowPassFilter_gyro_cutoff,
-                                _imuRateGyro.rawMeas);
+  _accelerometerLowPass.Initialise(_onboardPeriod, lowPassFilter_accel_cutoff,
+                                   _imuAccelerometer.rawMeas);
+  _rateGyroLowPass.Initialise(_onboardPeriod, lowPassFilter_gyro_cutoff,
+                              _imuRateGyro.rawMeas);
 
-  _imuAccelerometer.filteredMeas = _accellowpassfilter.Apply(
+  _battVoltageLowPass.Initialise(_onboardPeriod, lowPassFilter_batt_cutoff,
+                                 consts.lowBatteryThreshold * 1.2f);  //init at 20% above min value
+
+  _imuAccelerometer.filteredMeas = _accelerometerLowPass.Apply(
       _imuAccelerometer.rawMeas);
-  _imuRateGyro.filteredMeas = _gyrolowpassfilter.Apply(_imuRateGyro.rawMeas);
+  _imuRateGyro.filteredMeas = _rateGyroLowPass.Apply(_imuRateGyro.rawMeas);
 
   _posCtrl.SetParameters(consts.posControl_natFreq, consts.posControl_damping);
   _attCtr.SetParameters(consts.attControl_timeConst_xy,
@@ -297,33 +301,10 @@ void QuadcopterLogic::ParseIncomingCommunications() {
 }
 
 void QuadcopterLogic::UpdateWarnings() {
-  //For warnings & safety checks:
-  bool motorsAreRunning = false;
-  for (int i = 0; i < 4; i++) {
-    if (_desMotorSpeeds[i] > 0) {
-      motorsAreRunning = true;
-    }
-  }
-
   // Update battery measurement data
   _battMeas.isNew = false;
-  if (_battMeas.voltage > _monitorBattery.criticalBatteryThreshold) {
-    _monitorBattery.timeSinceLastNonCriticalBattery.Reset();
-  }
 
-  if (_battMeas.voltage > _monitorBattery.warningBatteryThreshold) {
-    _monitorBattery.timeSinceLastNonWarningBatteryLevel.Reset();
-  }
-
-  if (motorsAreRunning) {
-    //low battery only checked when motors are running (avoid, e.g., startup)
-    if (_monitorBattery.timeSinceLastNonWarningBatteryLevel.GetSeconds_f()
-        > _monitorBattery.LOW_BATT_TIMEOUT) {
-      _monitorBattery.haveHadLowBattery = true;
-    }
-  }
-
-  if (_monitorBattery.haveHadLowBattery) {
+  if (_battMeas.voltageFiltered <= _battThresholdWarningVoltage) {
     _telWarnings |= TelemetryPacket::WARN_LOW_BATT;
   }
 
@@ -400,8 +381,7 @@ void QuadcopterLogic::CheckPanicReasons() {
       unsafeReason = PANIC_RADIO_CMD_TIMEOUT;
     }
 
-    if (_monitorBattery.timeSinceLastNonCriticalBattery.GetSeconds_f()
-        > _monitorBattery.LOW_BATT_TIMEOUT) {
+    if (_battMeas.voltageFiltered <= _battThresholdCriticalVoltage) {
       //Battery too low
       unsafeReason = PANIC_LOW_BATTERY;
     }
@@ -670,7 +650,7 @@ void QuadcopterLogic::GetTelemetryDataPackets(
   telemetryPacket.position[1] = _kf.GetPosition().y;
   telemetryPacket.position[2] = _kf.GetPosition().z;
 
-  telemetryPacket.battVoltage = _battMeas.voltage;
+  telemetryPacket.battVoltage = _battMeas.voltageRaw;
 
   EncodeTelemetryPacket(telemetryPacket, dataPacket1);
 
@@ -738,8 +718,9 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
   printf("\n");
 
   printf("\tBattery:\n");
-  printf("\t\tnum meas = %d, last = [%.3fV, %.3fA]\n", _battMeas.count,
-         double(_battMeas.voltage), double(_battMeas.current));
+  printf("\t\tnum meas = %d, last = [(%.3fV) %.3fV, %.3fA]\n", _battMeas.count,
+         double(_battMeas.voltageFiltered), double(_battMeas.voltageRaw),
+         double(_battMeas.currentRaw));
   printf("\tAccelerometer:\n");
   printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)m/s**2\n",
          _imuAccelerometer.count, double(_imuAccelerometer.filteredMeas.x),
