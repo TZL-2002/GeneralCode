@@ -202,7 +202,7 @@ int main(int argc, char **argv) {
             flightStage = StageTakeoff;
           }
         }
-        //don't send anything in this state.
+        RadioTypes::RadioMessageDecoded::CreateIdleCommand(0, rawMsg);
         break;
 
       case StageWaitForJoysticStart:
