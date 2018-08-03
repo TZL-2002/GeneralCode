@@ -18,6 +18,37 @@
 
 namespace Offboard {
 
+struct Statistics {
+  void Reset() {
+    _sumVals = 0;
+    _sumValsSqr = 0;
+    _numCounts = 0;
+  }
+  void Update(double in) {
+    _sumVals += in;
+    _sumValsSqr += in * in;
+    _numCounts++;
+  }
+  double GetMean() {
+    return _sumVals / _numCounts;
+  }
+  double GetVariance() {
+    return (_sumValsSqr - _numCounts * GetMean() * GetMean()) / (_numCounts - 1);
+  }
+  double GetStdDev() {
+    return sqrt(GetVariance());
+  }
+  void PrintStats() {
+    printf("%+5.3f", GetMean());
+    printf("+/-(");
+    printf("%5.3f", GetStdDev());
+    printf(")");
+  }
+ private:
+  double _sumVals, _sumValsSqr;
+  unsigned _numCounts;
+};
+
 class QuadEvaluatorStateMachine {
  public:
   enum FlightStage {
@@ -62,7 +93,7 @@ class QuadEvaluatorStateMachine {
     _safetyNet->SetUnsafe();
   }
 
-  void SetMass(double m){
+  void SetMass(double m) {
     _mass = m;
   }
 
@@ -92,63 +123,21 @@ class QuadEvaluatorStateMachine {
   Vec3d _desiredPosition;
   bool _vehicleIsReadyForProgramToExit;
 
-  enum{
+  enum {
     NUM_YAW_ANGLES = 5,
   };
 
-  struct {
-    void Reset() {
-      sum_f0 = sum_f1 = sum_f2 = sum_f3 = 0;
-      numCounts = 0;
-    }
-    void Stop() {
-      avg_f0 = sum_f0 / numCounts;
-      avg_f1 = sum_f1 / numCounts;
-      avg_f2 = sum_f2 / numCounts;
-      avg_f3 = sum_f3 / numCounts;
-      printf("%d,",int(numCounts));
-    }
-    void Update(double f[4]) {
-      sum_f0 += f[0];
-      sum_f1 += f[1];
-      sum_f2 += f[2];
-      sum_f3 += f[3];
-      numCounts++;
-    }
-    double sum_f0, sum_f1, sum_f2, sum_f3;
-    unsigned numCounts;
-    double avg_f0, avg_f1, avg_f2, avg_f3;
-  } _motorForceAverager[NUM_YAW_ANGLES];
-
-  struct Vec3dAverager {
-    void Reset() {
-      sumVals = Vec3d(0, 0, 0);
-      avgVal = Vec3d(0, 0, 0);
-      numCounts = 0;
-    }
-    void Stop() {
-      avgVal = sumVals / numCounts;
-      printf("%d,",int(numCounts));
-    }
-    void Update(Vec3d pos) {
-      sumVals += pos;
-      numCounts++;
-    }
-    Vec3d sumVals;
-    Vec3d avgVal;
-    unsigned numCounts;
-  };
-
-  Vec3dAverager _avgPosMeas[NUM_YAW_ANGLES];
-  Vec3dAverager _avgAttMeas[NUM_YAW_ANGLES];
-  Vec3dAverager _positionAverager[NUM_YAW_ANGLES];
-  Vec3dAverager _avgRateGyro, _avgAcc;
+  Statistics _avgForce[4][NUM_YAW_ANGLES];
+  Statistics _avgPos[3][NUM_YAW_ANGLES];
+  Statistics _avgAtt[3][NUM_YAW_ANGLES];
+  Statistics _avgRateGyro[3];
+  Statistics _avgAcc[3];
 
   double _lastTelForces[4];
   Vec3d _lastMocapPos, _lastMocapAtt;
   Vec3d _lastTelRateGyro, _lastTelAcc;
 
-  unsigned _flightAvgPeriodCounter;
+  unsigned _avgCntr;
   double _timeSettle, _timeAverage;
   double _mass;
 };

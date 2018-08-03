@@ -18,13 +18,20 @@ QuadEvaluatorStateMachine::QuadEvaluatorStateMachine() {
   _lastTelWarnings = 0;
 
   for (unsigned i = 0; i < NUM_YAW_ANGLES; i++) {
-    _avgPosMeas[i].Reset();
-    _avgAttMeas[i].Reset();
-    _motorForceAverager[i].Reset();
+    for (unsigned m = 0; m < 4; m++) {
+      _avgForce[m][i].Reset();
+    }
+
+    for (unsigned m = 0; m < 3; m++) {
+      _avgPos[m][i].Reset();
+      _avgAtt[m][i].Reset();
+    }
   }
 
-  _avgRateGyro.Reset();
-  _avgAcc.Reset();
+  for (unsigned m = 0; m < 3; m++) {
+    _avgRateGyro[m].Reset();
+    _avgAcc[m].Reset();
+  }
 
   _lastTelForces[0] = _lastTelForces[1] = _lastTelForces[2] =
       _lastTelForces[3] = 0;
@@ -33,7 +40,7 @@ QuadEvaluatorStateMachine::QuadEvaluatorStateMachine() {
   _lastTelRateGyro = Vec3d(0, 0, 0);
   _lastTelAcc = Vec3d(0, 0, 0);
 
-  _flightAvgPeriodCounter = 0;
+  _avgCntr = 0;
 
   _timeSettle = 5.0;
   _timeAverage = 5.0;
@@ -186,9 +193,9 @@ void QuadEvaluatorStateMachine::Run(bool shouldStart, bool shouldStop) {
         _flightStage = StageLanding;
       }
 
-      cmdMsg = RunControllerAndUpdateEstimator(
-          estState, _desiredPosition, Vec3d(0, 0, 0), Vec3d(0, 0, 0),
-          _flightAvgPeriodCounter * (M_PI / 2));
+      cmdMsg = RunControllerAndUpdateEstimator(estState, _desiredPosition,
+                                               Vec3d(0, 0, 0), Vec3d(0, 0, 0),
+                                               _avgCntr * (M_PI / 2));
 
       if (shouldStop) {
         _flightStage = StageLanding;
@@ -201,8 +208,7 @@ void QuadEvaluatorStateMachine::Run(bool shouldStart, bool shouldStop) {
 
     case StageRunAveraging:
       if (stageChange) {
-        cout << _name << "Entering averaging stage #"
-             << int(_flightAvgPeriodCounter) << ".\n";
+        cout << _name << "Entering averaging stage #" << int(_avgCntr) << ".\n";
       }
 
       if (!_safetyNet->GetIsSafe()) {
@@ -214,25 +220,29 @@ void QuadEvaluatorStateMachine::Run(bool shouldStart, bool shouldStop) {
         _flightStage = StageLanding;
       }
 
-      cmdMsg = RunControllerAndUpdateEstimator(
-          estState, _desiredPosition, Vec3d(0, 0, 0), Vec3d(0, 0, 0),
-          _flightAvgPeriodCounter * (M_PI / 2));
+      cmdMsg = RunControllerAndUpdateEstimator(estState, _desiredPosition,
+                                               Vec3d(0, 0, 0), Vec3d(0, 0, 0),
+                                               _avgCntr * (M_PI / 2));
 
-      _motorForceAverager[_flightAvgPeriodCounter].Update(_lastTelForces);
-      _avgPosMeas[_flightAvgPeriodCounter].Update(
-          _lastMocapPos - _desiredPosition);
-      _avgAttMeas[_flightAvgPeriodCounter].Update(_lastMocapAtt);
+      for (unsigned mot = 0; mot < 4; mot++) {
+        double const expForce = _mass * 9.81 / 4;
+        _avgForce[mot][_avgCntr].Update(_lastTelForces[mot] / expForce);
+      }
 
-      _avgAcc.Update(_lastTelAcc);
-      _avgRateGyro.Update(_lastTelRateGyro);
+      for (unsigned ax = 0; ax < 3; ax++) {
+        _avgPos[ax][_avgCntr].Update((_lastMocapPos - _desiredPosition)[ax]);
+        _avgAtt[ax][_avgCntr].Update(_lastMocapAtt[ax] * 180 / M_PI);
+        _avgAcc[ax].Update(_lastTelAcc[ax]);
+        _avgRateGyro[ax].Update(_lastTelRateGyro[ax]);
+      }
 
       if (shouldStop) {
         _flightStage = StageLanding;
       }
 
       if (_stageTimer->GetSeconds_d() > _timeAverage) {
-        _flightAvgPeriodCounter++;
-        if (_flightAvgPeriodCounter >= NUM_YAW_ANGLES) {
+        _avgCntr++;
+        if (_avgCntr >= NUM_YAW_ANGLES) {
           _flightStage = StageLanding;
         } else {
           _flightStage = StageSettle;
@@ -371,14 +381,6 @@ hiperlab_rostools::radio_command QuadEvaluatorStateMachine::RunControllerAndUpda
 }
 
 void QuadEvaluatorStateMachine::PrintResults() {
-  printf("counts:");
-  for (unsigned i = 0; i < NUM_YAW_ANGLES; i++) {
-    _motorForceAverager[i].Stop();
-    _avgPosMeas[i].Stop();
-    _avgAttMeas[i].Stop();
-  }
-  _avgRateGyro.Stop();
-  _avgAcc.Stop();
 
   printf("\n\n");
   printf(" ++------------++\n");
@@ -387,16 +389,17 @@ void QuadEvaluatorStateMachine::PrintResults() {
   printf(" ++------------++\n");
   printf(" ++------------++\n");
   printf("\n");
+  printf("Format is to print: MEAN+/-(1-STDDEV)\n");
   printf(
       "Motor calibration: average forces [-] over multiple runs, divided by exp. force. \n");
   printf("  Should be very similar (both across runs, and accross motors).\n");
-  double expForce = _mass * 9.81 / 4;
   for (unsigned i = 0; i < NUM_YAW_ANGLES; i++) {
     printf("%d: ", int(i));
-    printf("\t%5.3f,", _motorForceAverager[i].avg_f0 / expForce);
-    printf("\t%5.3f,", _motorForceAverager[i].avg_f1 / expForce);
-    printf("\t%5.3f,", _motorForceAverager[i].avg_f2 / expForce);
-    printf("\t%5.3f\n", _motorForceAverager[i].avg_f3 / expForce);
+    for (unsigned mot = 0; mot < 4; mot++) {
+      _avgForce[mot][i].PrintStats();
+      printf("\t");
+    }
+    printf("\n");
   }
   printf("\n");
 
@@ -405,35 +408,42 @@ void QuadEvaluatorStateMachine::PrintResults() {
       "  Should be very similar across runs (and, small, ideally). Does error rotate with vehicle?\n");
   for (unsigned i = 0; i < NUM_YAW_ANGLES; i++) {
     printf("%d: ", int(i));
-    printf("\t%5.3f,", _avgPosMeas[i].avgVal.x);
-    printf("\t%5.3f,", _avgPosMeas[i].avgVal.y);
-    printf("\t%5.3f,", _avgPosMeas[i].avgVal.z);
-    printf("\t||.||=%5.3f\n", _avgPosMeas[i].avgVal.GetNorm2());
+    for (unsigned ax = 0; ax < 3; ax++) {
+      _avgPos[ax][i].PrintStats();
+      printf("\t");
+    }
+    printf(
+        "\t||.||=%5.3f\n",
+        Vec3d(_avgPos[0][i].GetMean(), _avgPos[1][i].GetMean(),
+              _avgPos[2][i].GetMean()).GetNorm2());
   }
-  printf("\n");
+  printf("\n\n");
 
   printf("Attitude [deg].\n");
   printf("  roll/pitch should be zero. Does error rotate with vehicle?\n");
   for (unsigned i = 0; i < NUM_YAW_ANGLES; i++) {
     printf("%d: ", int(i));
-    printf("\tY=%5.3f,", _avgAttMeas[i].avgVal.x * 180 / M_PI);
-    printf("\tP=%5.3f,", _avgAttMeas[i].avgVal.y * 180 / M_PI);
-    printf("\tR=%5.3f\n", _avgAttMeas[i].avgVal.z * 180 / M_PI);
+    for (unsigned ax = 0; ax < 3; ax++) {
+      _avgAtt[ax][i].PrintStats();
+      printf("\t");
+    }
+    printf("\n");
   }
   printf("\n");
 
   printf("IMU averages:\n");
   printf("  Rate gyro (should be zero) [rad/s]: ");
-  printf("\t%5.3f,", _avgRateGyro.avgVal.x);
-  printf("\t%5.3f,", _avgRateGyro.avgVal.y);
-  printf("\t%5.3f,", _avgRateGyro.avgVal.z);
-  printf("\t||.||=%5.3f\n", _avgRateGyro.avgVal.GetNorm2());
-  printf("  Acc (should be (0,0,9.81)) [m/s**2]: ");
-  printf("\t%5.3f,", _avgAcc.avgVal.x);
-  printf("\t%5.3f,", _avgAcc.avgVal.y);
-  printf("\t%5.3f,", _avgAcc.avgVal.z);
-  printf("\t||.||=%5.3f\n", _avgAcc.avgVal.GetNorm2());
+  for (unsigned ax = 0; ax < 3; ax++) {
+    _avgRateGyro[ax].PrintStats();
+    printf("\t");
+  }
   printf("\n");
-
-  printf("\n\n\n");
+  printf("  Acc (should be (0,0,9.81)) [m/s**2]: ");
+  for (unsigned ax = 0; ax < 3; ax++) {
+    _avgAcc[ax].PrintStats();
+    printf("\t");
+  }
+  printf("\n");
+  printf("=====================================================\n");
 }
+
