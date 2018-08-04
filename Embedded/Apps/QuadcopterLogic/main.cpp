@@ -511,16 +511,12 @@ int quad_main(int argc, char *argv[]) {
       }
     }
 
-    if (0 != param_get(param_find("QUADCOPTER_TYPE"), &quadType)) {
-      printf("Failed to get param <QUADCOPTER_TYPE>\n");
-      quadType = 0;
-    }
-
     int vehId = 0;
     if (0 != param_get(param_find("VEHICLE_ID"), &vehId)) {
       printf("Failed to get param <VEHICLE_ID>\n");
       vehId = 0;
     }
+    quadType = Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehId);
 
     //Read the propeller correction factors:
     float propCorr0, propCorr1, propCorr2, propCorr3;
@@ -636,24 +632,26 @@ int quad_main(int argc, char *argv[]) {
         //valid argument
         printf("setting vehicle ID to %d\n", vehIdIn);
 
-        //set the quadType based on vehicle ID
-        int quadTypeIn = Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehIdIn);
-        printf("setting quad type to %s\n",
-                Onboard::QuadcopterConstants::GetNameString(
-                    Onboard::QuadcopterConstants::QuadcopterType(quadTypeIn)));
-
         if (param_set(param_find("VEHICLE_ID"), &vehIdIn)) {
           printf("Failed to set <VEHICLE_ID>\n");
           return -1;
         }
 
-        if (param_set(param_find("QUADCOPTER_TYPE"), &quadTypeIn)) {
-          printf("Failed to set <QUADCOPTER_TYPE>\n");
+        // Get the quadType from the vehicle ID
+        Onboard::QuadcopterConstants::QuadcopterType quadTypeIn =
+            Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehIdIn);
+        // Get the motor type based on quadType
+        int usesESCs = Onboard::QuadcopterConstants(quadTypeIn).usesESCs;
+
+        if (param_set(param_find("USES_ESCS"), &usesESCs)) {
+          printf("Failed to set <USES_ESCS>\n");
           return -1;
         }
 
         printf("Param set: VEHICLE_ID to %d\n", vehIdIn);
-        printf("Param set: QUADCOPTER_TYPE to %d\n", quadTypeIn);
+        printf("Param set: USES_ESCS to %d\n", usesESCs);
+        printf("QuadcopterType = %s\n",
+               Onboard::QuadcopterConstants::GetNameString(quadTypeIn));
         printf("Now you *MUST* run `param save` to store the params\n");
 
         return 0;
