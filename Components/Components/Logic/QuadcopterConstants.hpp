@@ -22,6 +22,11 @@ class QuadcopterConstants {
     QC_TYPE_COUNT,  //number of different types
   };
 
+  enum MotorType {
+    CF_BRUSHED_MOTORS = 0, // Starts cf_motors
+    ESC_MOTORS = 1, // Starts esc_motors
+  };
+
   QuadcopterConstants(QuadcopterType t) {
 
     //default control parameters:
@@ -56,7 +61,7 @@ class QuadcopterConstants {
         propellerTorqueFromThrust = 0.0006;  //[N.m/N]
         prop0SpinDir = 1;  //prop zero spins upwards
 
-        usesESCs = false;
+        motorType = CF_BRUSHED_MOTORS;
         CFspeedToPWMConsts[0][0] = -86.19993685f;
         CFspeedToPWMConsts[0][1] = 22.87189816f;
         CFspeedToPWMConsts[1][0] = 0.30208677f;
@@ -91,7 +96,7 @@ class QuadcopterConstants {
         propellerTorqueFromThrust = 0.001;  //??? [N.m/N]
         prop0SpinDir = 1;  //prop zero spins upwards
 
-        usesESCs = false;
+        motorType = CF_BRUSHED_MOTORS;
         CFspeedToPWMConsts[0][0] = -379.31113434f;
         CFspeedToPWMConsts[0][1] = 84.84738207f;
         CFspeedToPWMConsts[1][0] = 0.65309704f;
@@ -126,7 +131,7 @@ class QuadcopterConstants {
         maxThrustPerPropeller = 0;
         prop0SpinDir = 0;
 
-        usesESCs = false;
+        motorType = CF_BRUSHED_MOTORS;
         CFspeedToPWMConsts[0][0] = 0.0f;
         CFspeedToPWMConsts[0][1] = 0.0f;
         CFspeedToPWMConsts[1][0] = 1.0f;
@@ -157,7 +162,7 @@ class QuadcopterConstants {
         propellerTorqueFromThrust = 0.0140f;  // [N.m/N]
         prop0SpinDir = 1;  //prop zero spins upwards
 
-        usesESCs = true;
+        motorType = ESC_MOTORS;
         ESCspeedToPWMConsts[0] = 972.0f;
         ESCspeedToPWMConsts[1] = 0.742f;
         motorMaxSpeed = GetMaxESCSpeedFromPWMConsts(ESCspeedToPWMConsts);
@@ -195,7 +200,7 @@ class QuadcopterConstants {
         maxThrustPerPropeller = 0;
         prop0SpinDir = 0;
 
-        usesESCs = false;
+        motorType = CF_BRUSHED_MOTORS;
         CFspeedToPWMConsts[0][0] = 0;
         CFspeedToPWMConsts[0][1] = 0;
         CFspeedToPWMConsts[1][0] = 0;
@@ -278,7 +283,7 @@ class QuadcopterConstants {
   // motorInertia is the inertia of the combined motor rotor and propeller
   float motorTimeConst, motorInertia, motorMinSpeed, motorMaxSpeed; // Units in [s], [kg*m**2], [rad/s], [rad/s]
 
-  bool usesESCs; // True if vehicle uses ESCs
+  MotorType motorType; // Chooses which embedded motor app to run (cf_motors or esc_motors)
   // Constants mapping desired crazyflie motor speed and current battery level to PWM (used by cf_motors)
   float CFspeedToPWMConsts[3][2];
   // Constants mapping desired ESC motor speed and current battery level to PWM (used by esc_motors)

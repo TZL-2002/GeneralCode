@@ -641,15 +641,15 @@ int quad_main(int argc, char *argv[]) {
         Onboard::QuadcopterConstants::QuadcopterType quadTypeIn =
             Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehIdIn);
         // Get the motor type based on quadType
-        int usesESCs = Onboard::QuadcopterConstants(quadTypeIn).usesESCs;
+        int motorType = Onboard::QuadcopterConstants(quadTypeIn).motorType;
 
-        if (param_set(param_find("USES_ESCS"), &usesESCs)) {
-          printf("Failed to set <USES_ESCS>\n");
+        if (param_set(param_find("MOTOR_TYPE"), &motorType)) {
+          printf("Failed to set <MOTOR_TYPE>\n");
           return -1;
         }
 
         printf("Param set: VEHICLE_ID to %d\n", vehIdIn);
-        printf("Param set: USES_ESCS to %d\n", usesESCs);
+        printf("Param set: MOTOR_TYPE to %d\n", motorType);
         printf("QuadcopterType = %s\n",
                Onboard::QuadcopterConstants::GetNameString(quadTypeIn));
         printf("Now you *MUST* run `param save` to store the params\n");
