@@ -298,11 +298,12 @@ int cf_motors_main(int argc, char *argv[]) {
     return -1;
   }
 
-  int currentQuadType = QuadcopterConstants::QC_TYPE_INVALID;
-  if (0 != param_get(param_find("QUADCOPTER_TYPE"), &currentQuadType)) {
-    printf("Failed to get param <QUADCOPTER_TYPE>\n");
-    currentQuadType = QuadcopterConstants::QC_TYPE_INVALID;
+  int vehId = 0;
+  if (0 != param_get(param_find("VEHICLE_ID"), &vehId)) {
+    printf("Failed to get param <VEHICLE_ID>\n");
+    vehId = 0;
   }
+  int currentQuadType = Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehId);
   QuadcopterConstants consts(static_cast<QuadcopterConstants::QuadcopterType>(currentQuadType));
   for(int i = 0; i < 3; i++) {
     for(int j = 0; j < 2; j++) {
