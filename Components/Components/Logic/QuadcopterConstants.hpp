@@ -243,14 +243,10 @@ class QuadcopterConstants {
   }
 
   static QuadcopterType GetVehicleTypeFromID(unsigned int id) {
-    // This function maps each vehicle ID to the quadcopter type as
-    // defined by QUADCOPTER_TYPE onboard the crazyflie. You MUST
-    // update this function when you change QUADCOPTER_TYPE onboard
-    // in order to notify the offboard controller of the type of vehicle
-    // you are flying.
-
+    // This function maps each vehicle ID to the quadcopter type
     // When updating this function, also update the wiki page here:
     // https://github.com/muellerlab/wiki/wiki/Vehicle-IDs
+
     switch(id) {
       case 3:
       case 4:
