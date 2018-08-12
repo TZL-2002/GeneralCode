@@ -16,10 +16,10 @@ class LowPassFilterFirstOrder {
     // empty here
   }
 
-  void Initialise(TYPE_RATE samplingPeriod, TYPE_RATE cutoffFrequency__rad_per_s,
-                  TYPE_SAMPLE initValue) {
+  void Initialise(TYPE_RATE samplingPeriod,
+                  TYPE_RATE cutoffFrequency__rad_per_s, TYPE_SAMPLE initValue) {
     _previousValue = initValue;
-    _coefficient = exp(-samplingPeriod * cutoffFrequency__rad_per_s); //note: this will be very slow on the microcontroller, due to double-precision exp call. However, since we're likely only calling this once, it's not so bad.
+    _coefficient = exp(-samplingPeriod * cutoffFrequency__rad_per_s);  //note: this will be very slow on the microcontroller, due to double-precision exp call. However, since we're likely only calling this once, it's not so bad.
   }
 
   TYPE_SAMPLE Apply(TYPE_SAMPLE input) {
@@ -36,6 +36,10 @@ class LowPassFilterFirstOrder {
     _previousValue = output;
 
     return output;
+  }
+
+  TYPE_SAMPLE GetValue() const {
+    return _previousValue;
   }
 
  private:

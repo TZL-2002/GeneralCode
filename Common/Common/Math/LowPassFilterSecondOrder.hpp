@@ -20,8 +20,8 @@ class LowPassFilterSecondOrder {
     _b2 = 0;
   }
 
-  void Initialise(TYPE_RATE samplingPeriod, TYPE_RATE cutoffFrequency__rad_per_s,
-                  TYPE_SAMPLE initValue) {
+  void Initialise(TYPE_RATE samplingPeriod,
+                  TYPE_RATE cutoffFrequency__rad_per_s, TYPE_SAMPLE initValue) {
     //short-hand
     TYPE_RATE const dt = samplingPeriod;
     TYPE_RATE const wc = cutoffFrequency__rad_per_s;
@@ -51,6 +51,10 @@ class LowPassFilterSecondOrder {
     _ym1 = output;
 
     return output;
+  }
+
+  TYPE_SAMPLE GetValue() const {
+    return _ym1;
   }
 
  private:
