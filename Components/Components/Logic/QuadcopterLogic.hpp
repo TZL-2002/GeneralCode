@@ -20,6 +20,9 @@ namespace Onboard {
 class QuadcopterLogic {
  public:
   QuadcopterLogic(BaseTimer* const timer, float onboardLogicPeriod);
+  virtual ~QuadcopterLogic() {
+
+  }
 
   void Initialise(QuadcopterConstants::QuadcopterType type, uint8_t vehId);
 
@@ -37,16 +40,21 @@ class QuadcopterLogic {
     _imuRateGyro.isNew = true;
     _imuRateGyro.count++;
     _imuRateGyro.rawMeas = _R * Vec3f(x, y, z);
-    _imuRateGyro.filteredMeas = _rateGyroLowPass.Apply(
-        _imuRateGyro.rawMeas - _gyroCalibrationBias);
+    _imuRateGyro.lowPass.Apply(_imuRateGyro.rawMeas - _gyroCalibrationBias);
   }
 
   void SetIMUMeasurementAccelerometer(float x, float y, float z) {
     _imuAccelerometer.isNew = true;
     _imuAccelerometer.count++;
     _imuAccelerometer.rawMeas = _R * Vec3f(x, y, z);
-    _imuAccelerometer.filteredMeas = _accelerometerLowPass.Apply(
-        _imuAccelerometer.rawMeas);
+    _imuAccelerometer.lowPass.Apply(_imuAccelerometer.rawMeas);
+  }
+
+  void SetIMUMeasurementTemperature(float temperature) {
+    _imuTemperature.isNew = true;
+    _imuTemperature.count++;
+    _imuTemperature.rawMeas = temperature;
+    _imuTemperature.lowPass.Apply(_imuTemperature.rawMeas);
   }
 
   void SetUWBMeasurement(float const range, uint8_t const responderId,
@@ -270,14 +278,16 @@ class QuadcopterLogic {
     float voltageFiltered;
   } _battMeas;
 
-  struct Vec3fMeas {
+  template<typename T>
+  struct RawMeasContainer {
     bool isNew;
     unsigned count;
-    Vec3f rawMeas;
-    Vec3f filteredMeas;
+    T rawMeas;
+    LowPassFilterSecondOrder<float, T> lowPass;
   };
 
-  Vec3fMeas _imuRateGyro, _imuAccelerometer;  //imu measurements
+  RawMeasContainer<Vec3f> _imuRateGyro, _imuAccelerometer;  //imu measurements
+  RawMeasContainer<float> _imuTemperature;
 
   struct {
     bool isNew;
@@ -373,10 +383,6 @@ class QuadcopterLogic {
   uint8_t _myId;  //each vehicle should have a unique identifier.
 
   uint32_t _telPacketCounter;
-
-  // IMU low pass filters
-  LowPassFilterSecondOrder<float, Vec3f> _rateGyroLowPass;
-  LowPassFilterSecondOrder<float, Vec3f> _accelerometerLowPass;
 
   //Battery monitor stuff
   float _battThresholdCriticalVoltage;  // the critical value below which the battery voltage shouldn't drop

@@ -312,6 +312,7 @@ int logicThread(int argc, char *argv[]) {
           (1 / accCorr.k.x) * (acc.x - accCorr.b.x),
           (1 / accCorr.k.y) * (acc.y - accCorr.b.y),
           (1 / accCorr.k.z) * (acc.z - accCorr.b.z));
+      logic.SetIMUMeasurementTemperature(acc.temperature);
     }
 
     updated = false;

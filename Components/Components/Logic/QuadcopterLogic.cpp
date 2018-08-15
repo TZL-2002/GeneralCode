@@ -15,8 +15,6 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
       _monitorCmdRate(timer, _radioCmdPeriod, 1, _radioCmdPeriod),  // hardcode 1 rad/s cuttoff frq for filter
       _monitorMainLoopPeriod(timer, onboardLogicPeriod, 50, onboardLogicPeriod),  // hardcode 50 rad/s cuttoff frq for filter
       _monitorUWBEstimatorResets(timer),
-      _rateGyroLowPass(),
-      _accelerometerLowPass(),
       _battThresholdCriticalVoltage(1e3f),
       _battThresholdWarningVoltage(1e3f) {
 
@@ -39,6 +37,10 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
   _imuAccelerometer.isNew = false;
   _imuAccelerometer.count = 0;
   _imuAccelerometer.rawMeas = Vec3f(0, 0, 0);
+
+  _imuTemperature.isNew = false;
+  _imuTemperature.count = 0;
+  _imuTemperature.rawMeas = 25;  //[C]
 
   _radioMessage.isNew = false;
   _radioMessage.count = 0;
@@ -96,6 +98,7 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   const float lowPassFilter_accel_cutoff = 100.0f;  //[rad/s] well below the control time constants.
   const float lowPassFilter_gyro_cutoff = 200.0f;  //[rad/s] well below the control time constants.
   const float lowPassFilter_batt_cutoff = 0.5f * float(2 * M_PI);  //cut off at 2Hz.
+  const float lowPassFilter_temp_cutoff = 0.5f * float(2 * M_PI);  //cut off at 2Hz.
 
   _myId = vehId;
 
@@ -122,17 +125,16 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   float maxThrustPerPropeller = consts.maxThrustPerPropeller;
 
   //note that the filters need a cutoff frequency
-  _accelerometerLowPass.Initialise(_onboardPeriod, lowPassFilter_accel_cutoff,
-                                   _imuAccelerometer.rawMeas);
-  _rateGyroLowPass.Initialise(_onboardPeriod, lowPassFilter_gyro_cutoff,
-                              _imuRateGyro.rawMeas);
+  _imuAccelerometer.lowPass.Initialise(_onboardPeriod,
+                                       lowPassFilter_accel_cutoff,
+                                       _imuAccelerometer.rawMeas);
+  _imuRateGyro.lowPass.Initialise(_onboardPeriod, lowPassFilter_gyro_cutoff,
+                                  _imuRateGyro.rawMeas);
+  _imuTemperature.lowPass.Initialise(_onboardPeriod, lowPassFilter_temp_cutoff,
+                                     _imuTemperature.rawMeas);
 
   _battVoltageLowPass.Initialise(_onboardPeriod, lowPassFilter_batt_cutoff,
                                  consts.lowBatteryThreshold * 1.2f);  //init at 20% above min value
-
-  _imuAccelerometer.filteredMeas = _accelerometerLowPass.Apply(
-      _imuAccelerometer.rawMeas);
-  _imuRateGyro.filteredMeas = _rateGyroLowPass.Apply(_imuRateGyro.rawMeas);
 
   _posCtrl.SetParameters(consts.posControl_natFreq, consts.posControl_damping);
   _attCtr.SetParameters(consts.attControl_timeConst_xy,
@@ -168,6 +170,9 @@ void QuadcopterLogic::Run() {
   ParseIncomingCommunications();  // Sets _state depending on which type of radio command we receive
   UpdateWarnings();  // Will send warnings over telemetry if something is wrong
   CheckPanicReasons();  // Will set _state to FS_PANIC if we fail a safety check
+
+  //Temporary: output temperature to _debug. Feel free to remove:
+  _debug[0] = _imuTemperature.lowPass.GetValue();
 
   //If we're running a motor test:
   if (_testMotorsOn) {
@@ -213,7 +218,8 @@ void QuadcopterLogic::Run() {
 void QuadcopterLogic::UpdateEstimator() {
   if (_imuRateGyro.isNew && _imuAccelerometer.isNew) {
 
-    _kf.Predict(_imuRateGyro.filteredMeas, _imuAccelerometer.filteredMeas);
+    _kf.Predict(_imuRateGyro.lowPass.GetValue(),
+                _imuAccelerometer.lowPass.GetValue());
 
     if (_gyroCalibrationEnabled) {
       // use raw measurement for bias calculation
@@ -227,7 +233,7 @@ void QuadcopterLogic::UpdateEstimator() {
 
   _shouldStartNewUWBConversation = false;
   //ugly HACK to get comms started
-  // TODO: How do we resolve this in a nicer way?  
+  // TODO: How do we resolve this in a nicer way?
   if (_cycleCounter == 100) {
     //force the first message
     _shouldStartNewUWBConversation = true;
@@ -260,13 +266,6 @@ void QuadcopterLogic::UpdateEstimator() {
         _kf.UpdateWithRangeMeasurement(targetPos, _uwbRangeMeas.range);
       }
     }
-  }
-
-  for (unsigned i = 0; i < NUM_DEBUG_VARS; i++) {
-    if (i >= _numRangingTargets) {
-      break;
-    }
-    _debug[i] = _rangingTargets[i].lastMeas;
   }
 }
 
@@ -633,14 +632,14 @@ void QuadcopterLogic::GetTelemetryDataPackets(
   telemetryPacket.type = TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT1;
   telemetryPacket.packetNumber = _telPacketCounter % 256;  //mod to fit in uint8
 
-  telemetryPacket.accel[0] = _imuAccelerometer.filteredMeas.x;
-  telemetryPacket.accel[1] = _imuAccelerometer.filteredMeas.y;
-  telemetryPacket.accel[2] = _imuAccelerometer.filteredMeas.z;
+  telemetryPacket.accel[0] = _imuAccelerometer.lowPass.GetValue().x;
+  telemetryPacket.accel[1] = _imuAccelerometer.lowPass.GetValue().y;
+  telemetryPacket.accel[2] = _imuAccelerometer.lowPass.GetValue().z;
 
   //use the bias corrected value:
-  telemetryPacket.gyro[0] = _imuRateGyro.filteredMeas.x;
-  telemetryPacket.gyro[1] = _imuRateGyro.filteredMeas.y;
-  telemetryPacket.gyro[2] = _imuRateGyro.filteredMeas.z;
+  telemetryPacket.gyro[0] = _imuRateGyro.lowPass.GetValue().x;
+  telemetryPacket.gyro[1] = _imuRateGyro.lowPass.GetValue().y;
+  telemetryPacket.gyro[2] = _imuRateGyro.lowPass.GetValue().z;
 
   for (int i = 0; i < 4; i++) {
     telemetryPacket.motorForces[i] = _desMotorForcesForTelemetry[i];
@@ -723,18 +722,22 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
          double(_battMeas.currentRaw));
   printf("\tAccelerometer:\n");
   printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)m/s**2\n",
-         _imuAccelerometer.count, double(_imuAccelerometer.filteredMeas.x),
-         double(_imuAccelerometer.filteredMeas.y),
-         double(_imuAccelerometer.filteredMeas.z));
+         _imuAccelerometer.count,
+         double(_imuAccelerometer.lowPass.GetValue().x),
+         double(_imuAccelerometer.lowPass.GetValue().y),
+         double(_imuAccelerometer.lowPass.GetValue().z));
+  printf("\tTemperature:\n");
+  printf("\t\tnum meas = %d, last = %.3fdeg C\n", _imuTemperature.count,
+         double(_imuTemperature.lowPass.GetValue()));
   printf("\tRate gyro (raw):\n");
   printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)rad/s\n",
          _imuRateGyro.count, double(_imuRateGyro.rawMeas.x),
          double(_imuRateGyro.rawMeas.y), double(_imuRateGyro.rawMeas.z));
   printf("\tRate gyro (corr):\n");
   printf("\t\tnum meas = %d, last = (%.3f, %.3f, %.3f)rad/s\n",
-         _imuRateGyro.count, double(_imuRateGyro.filteredMeas.x),
-         double(_imuRateGyro.filteredMeas.y),
-         double(_imuRateGyro.filteredMeas.z));
+         _imuRateGyro.count, double(_imuRateGyro.lowPass.GetValue().x),
+         double(_imuRateGyro.lowPass.GetValue().y),
+         double(_imuRateGyro.lowPass.GetValue().z));
   if (_uwbRangeMeas.count) {
     printf("\tUWB ranges:\n");
     printf("\t\tnum meas = %d, last id = %d, range = %.3fm\n",

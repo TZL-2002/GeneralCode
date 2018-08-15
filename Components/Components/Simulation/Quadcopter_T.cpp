@@ -5,7 +5,7 @@ using namespace Simulation;
 double const ACCELEROMETER_NOISE_STD_DEV = 0.2;
 double const RATE_GYRO_NOISE_STD_DEV = 0.1;
 
-template <class logicType>
+template<class logicType>
 Quadcopter_T<logicType>::Quadcopter_T(
     BaseTimer* const masterTimer, double mass,
     Eigen::Matrix<double, 3, 3> inertiaMatrix, double armLength,
@@ -69,18 +69,20 @@ Quadcopter_T<logicType>::Quadcopter_T(
 
   //TODO: Battery simulation to be done.
   Onboard::QuadcopterConstants consts(quadcopterType);
-  _battVoltage = 1.2*consts.lowBatteryThreshold;
+  _battVoltage = 1.2 * consts.lowBatteryThreshold;
   _battCurrent = -1.0;
 
   _IMU_yaw = consts.IMU_yaw;
   _IMU_pitch = consts.IMU_pitch;
   _IMU_roll = consts.IMU_roll;
-  _R_inverse = Rotationf::FromEulerYPR(_IMU_yaw,_IMU_pitch,_IMU_roll).Inverse().GetRotationMatrix();
+  _R_inverse =
+      Rotationf::FromEulerYPR(_IMU_yaw, _IMU_pitch, _IMU_roll).Inverse()
+          .GetRotationMatrix();
 
   _logic.Initialise(quadcopterType, id);
 }
 
-template <class logicType>
+template<class logicType>
 void Quadcopter_T<logicType>::Run() {
   const double dt = _integrationTimer.GetSeconds<double>();
   if (dt < 1e-6) {
@@ -101,20 +103,21 @@ void Quadcopter_T<logicType>::Run() {
     totalTorque_b += m->GetTorque();
   }
 
-  totalTorque_b += _att.Inverse()*_externalTorque;
+  totalTorque_b += _att.Inverse() * _externalTorque;
 
   //add noise
   //TODO FIXME
   //totalForce_b +=
   //totalTorque_b +=
 
-  Vec3d angMomentum = _inertiaMatrix*_angVel;
+  Vec3d angMomentum = _inertiaMatrix * _angVel;
 
   for (auto m = _motors.begin(); m != _motors.end(); m++) {
     angMomentum += m->GetAngularMomentum();
   }
 
-  Vec3d angAcceleration = _inertiaMatrixInv*(totalTorque_b - _angVel.Cross(angMomentum));
+  Vec3d angAcceleration = _inertiaMatrixInv
+      * (totalTorque_b - _angVel.Cross(angMomentum));
 
   // drag force
   Rotationd R_wb = _att;
@@ -153,14 +156,14 @@ void Quadcopter_T<logicType>::Run() {
   _angVel = newangVel;
 
   //Run the onboard logic:
-  if(_timerOnboardLogic.GetSeconds<double>() > _onboardLogicPeriod) {
+  if (_timerOnboardLogic.GetSeconds<double>() > _onboardLogicPeriod) {
     _timerOnboardLogic.AdjustTimeBySeconds(-_onboardLogicPeriod);
 
     //TODO: worry about timing for these sensors (should they really be updating every loop?)
     _logic.SetBatteryMeasurement(_battVoltage, _battCurrent);
 
     Vec3f rateGyroMeas(_angVel);  // TODO + noise, scaling error, biases
-    rateGyroMeas = _R_inverse*rateGyroMeas; // Rotate IMU measurements based on IMU orientation
+    rateGyroMeas = _R_inverse * rateGyroMeas;  // Rotate IMU measurements based on IMU orientation
     rateGyroMeas += Vec3f(float(_normalDistribution(_generator)),
                           float(_normalDistribution(_generator)),
                           float(_normalDistribution(_generator)))
@@ -169,12 +172,15 @@ void Quadcopter_T<logicType>::Run() {
                                      rateGyroMeas.z);
 
     Vec3f accMeas = Vec3f(_att.Inverse() * (acc + Vec3d(0, 0, 9.81)));  // TODO + noise, scaling error, biases
-    accMeas = _R_inverse*accMeas; // Rotate IMU measurements based on IMU orientation
+    accMeas = _R_inverse * accMeas;  // Rotate IMU measurements based on IMU orientation
     accMeas += Vec3f(float(_normalDistribution(_generator)),
                      float(_normalDistribution(_generator)),
                      float(_normalDistribution(_generator)))
         * float(_stdDevAccNoise);
     _logic.SetIMUMeasurementAccelerometer(accMeas.x, accMeas.y, accMeas.z);
+
+    float const TEMP_MEAS = 25;  //made up temperature for simulation
+    _logic.SetIMUMeasurementTemperature(TEMP_MEAS);
 
     _logic.Run();
     //output the motor forces:
@@ -196,4 +202,4 @@ void Quadcopter_T<logicType>::Run() {
   return;
 }
 
-template class Quadcopter_T<Onboard::QuadcopterLogic>;
+template class Quadcopter_T<Onboard::QuadcopterLogic> ;
