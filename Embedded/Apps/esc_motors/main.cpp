@@ -42,7 +42,7 @@ extern "C" __EXPORT int esc_motors_main(int argc, char *argv[]);
 int testESCMotors(float desiredSpeed[4]);
 int esc_motors_thread(int argc, char *argv[]);
 int pwm_value_from_speed(const float speed);
-int invert_and_scale_pwm_value(float pwmUninverted);
+
 
 const unsigned LOOP_FREQUENCY = 1000;  //Hz
 const uint32_t updatePeriod_us = 1000000 / LOOP_FREQUENCY;
@@ -59,6 +59,7 @@ const int ESC_PERIOD_MIN = 1000;
 const int ESC_PERIOD_MAX = 2000;
 
 using namespace Onboard;
+int currentQuadType = QuadcopterConstants::QC_TYPE_INVALID;
 
 int PWM_RATE = 396; // Used for ESC control only (Hz)
 float period = 1000000/PWM_RATE; // PWM period in us
@@ -100,13 +101,13 @@ int pwm_value_from_speed(const float speed) {
   }
 
   // We must scale the value sent to ioctl due to the fact that the clock frequency is scaled
-  return invert_and_scale_pwm_value(desPWM);
-}
-
-int invert_and_scale_pwm_value(float desPWM){
-  // Because a high motor signal pulls the line low, invert the signal
-  // We need to do this because of the pullup resistor added in place of the CF motors
-  return (int)(period - desPWM)*TIM_SCALE;
+  if (currentQuadType == QuadcopterConstants::QC_TYPE_CF_LARGEQUAD) {
+    // Because a high motor signal pulls the line low, invert the signal
+    // We need to do this because of the pullup resistor added in place of the CF motors
+    return (int)(period - desPWM)*TIM_SCALE;
+  } else {
+    return (int)(desPWM)*TIM_SCALE;
+  }
 }
 
 int testESCMotors(float desiredSpeed[4]) {
@@ -291,7 +292,7 @@ int esc_motors_main(int argc, char *argv[]) {
     printf("Failed to get param <VEHICLE_ID>\n");
     vehId = 0;
   }
-  int currentQuadType = Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehId);
+  currentQuadType = Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehId);
   QuadcopterConstants consts(static_cast<QuadcopterConstants::QuadcopterType>(currentQuadType));
   ESCspeedToPWMConsts[0] = consts.ESCspeedToPWMConsts[0];
   ESCspeedToPWMConsts[1] = consts.ESCspeedToPWMConsts[1];

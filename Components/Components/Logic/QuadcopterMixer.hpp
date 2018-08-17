@@ -17,7 +17,6 @@ namespace Onboard {
 //  motor 1 is at (x,y) = l*(-sqrt(2), -sqrt(2))
 //  motor 2 is at (x,y) = l*(-sqrt(2), +sqrt(2))
 //  motor 3 is at (x,y) = l*(+sqrt(2), +sqrt(2))
-
 class QuadcopterMixer {
  public:
   //prop0SpinDir is +1 if the prop FR spins upwards
@@ -25,7 +24,9 @@ class QuadcopterMixer {
       : _d(0),
         _kt(0),
         _kf(0) {
+    _minThrustPerPropeller = 0.0f;
     _maxThrustPerPropeller = 1000000.0f;  //just a very large number
+    _maxCmdTotalThrust = 4 * _maxThrustPerPropeller;
 
     for (int i = 0; i < 4; i++) {
       _corrFac[i] = 1.0f;
@@ -34,11 +35,19 @@ class QuadcopterMixer {
 
   void SetParameters(float armLength, float propellerThrustFromSpeedSqr,
                      float propellerTorqueFromThrust, int prop0SpinDir,
-                     float maxThrustPerPropeller) {
+                     float maxThrustPerPropeller, float minThrustPerPropeller,
+                     float maxCmdTotalThrust = -1.0f) {
     _d = armLength / sqrtf(2.0f);
     _kt = prop0SpinDir * propellerTorqueFromThrust;
     _kf = propellerThrustFromSpeedSqr;
     _maxThrustPerPropeller = maxThrustPerPropeller;
+    _minThrustPerPropeller = minThrustPerPropeller;
+    if (maxCmdTotalThrust < 0) {
+      //default value:
+      _maxCmdTotalThrust = 4 * maxThrustPerPropeller * 0.8f;  //leave at least 20% for attitude control
+    } else {
+      _maxCmdTotalThrust = maxCmdTotalThrust;
+    }
   }
 
   void SetPropellerCorrectionFactors(float factors[4]) {
@@ -51,14 +60,24 @@ class QuadcopterMixer {
     //outF is the output (similar to pass-bz-reference)
 
     //saturate the thrust, if needed
-    float desF = totF > 4*_maxThrustPerPropeller ? 4*_maxThrustPerPropeller : totF;
+    float desF = totF > _maxCmdTotalThrust ? _maxCmdTotalThrust : totF;
 
     outF[0] = (-t.x / _d - t.y / _d - t.z / _kt + desF) / 4.0f;
     outF[1] = (-t.x / _d + t.y / _d + t.z / _kt + desF) / 4.0f;
     outF[2] = (+t.x / _d + t.y / _d - t.z / _kt + desF) / 4.0f;
     outF[3] = (+t.x / _d - t.y / _d + t.z / _kt + desF) / 4.0f;
 
-    //todo: smart saturation?
+    //cap corces:
+    for (int i = 0; i < 4; i++) {
+      if (outF[i] < _minThrustPerPropeller) {
+        outF[i] = _minThrustPerPropeller;
+      } else if (outF[i] > _maxThrustPerPropeller) {
+        outF[i] = _maxThrustPerPropeller;
+      }
+
+    }
+
+    //todo: smarter saturation?
     return;
   }
 
@@ -84,7 +103,8 @@ class QuadcopterMixer {
   float _d;  //distance from COM to propeller centre, in each component (=armlength/sqrt(2))
   float _kt;  //prop torque constant, [N.m/N]
   float _kf;  //prop force constant, [N/(rad/s)**2]
-  float _maxThrustPerPropeller;  // a saturation on the thrust we produce, to ensure we have something left for attitude control.
+  float _maxCmdTotalThrust;  // a saturation on the thrust we produce, to ensure we have something left for attitude control.
+  float _minThrustPerPropeller, _maxThrustPerPropeller;  //limits per-propeller
   float _corrFac[4];  //propeller correction factors, per motor.
 
 };

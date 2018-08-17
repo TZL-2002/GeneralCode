@@ -115,14 +115,12 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
       .GetRotationMatrix();
 
   _battThresholdCriticalVoltage = consts.lowBatteryThreshold;
-  _battThresholdWarningVoltage = 1.05f * _battThresholdCriticalVoltage;  //within 10%, hardcoded for now.
+  _battThresholdWarningVoltage = 1.05f * _battThresholdCriticalVoltage;  //within 5%, hardcoded for now.
 
   float quadArmLength = consts.armLength;
   float propellerThrustFromSpeedSqr = consts.propellerThrustFromSpeedSqr;
   float propellerTorqueFromThrust = consts.propellerTorqueFromThrust;
   int prop0SpinDir = consts.prop0SpinDir;
-
-  float maxThrustPerPropeller = consts.maxThrustPerPropeller;
 
   //note that the filters need a cutoff frequency
   _imuAccelerometer.lowPass.Initialise(_onboardPeriod,
@@ -144,7 +142,8 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
                             consts.inertiaMatrix);
   _mixer.SetParameters(quadArmLength, propellerThrustFromSpeedSqr,
                        propellerTorqueFromThrust, prop0SpinDir,
-                       maxThrustPerPropeller);
+                       consts.maxThrustPerPropeller, consts.minThrustPerPropeller,
+                       consts.maxCmdTotalThrust);
 
   _timer.Reset();
 

@@ -85,10 +85,14 @@ void VehicleStateMachine_demoThrow::Initialize(int id, std::string name,
 
   // Initialize control parameters
   Onboard::QuadcopterConstants::QuadcopterType quadcopterType =
-        Onboard::QuadcopterConstants::GetVehicleTypeFromID(_id);
+      Onboard::QuadcopterConstants::GetVehicleTypeFromID(_id);
   Onboard::QuadcopterConstants vehConsts(quadcopterType);
-  _ctrl->SetParameters(vehConsts.posControl_natFreq, vehConsts.posControl_damping,
-                     vehConsts.attControl_timeConst_xy, vehConsts.attControl_timeConst_z);
+  _ctrl->SetParameters(vehConsts.posControl_natFreq,
+                       vehConsts.posControl_damping,
+                       vehConsts.attControl_timeConst_xy,
+                       vehConsts.attControl_timeConst_z);
+
+  _ctrl->SetMinMaxAcceleration(-2 * 9.81, 2 * 9.81);
 
   cout << _name << "Created.\n";
 }
@@ -154,7 +158,7 @@ void VehicleStateMachine_demoThrow::Run(bool shouldStart, bool shouldStop) {
         cout << "Hit red button to stop program & exit.\n";
       }
 
-      if(HaveLowBattery()){
+      if (HaveLowBattery()) {
         printf("LOW BATTERY!\n");
         _flightStage = StageComplete;
       }
@@ -201,7 +205,7 @@ void VehicleStateMachine_demoThrow::Run(bool shouldStart, bool shouldStop) {
         _flightStage = StageEmergency;
       }
 
-      if(HaveLowBattery()){
+      if (HaveLowBattery()) {
         printf("LOW BATTERY!\n");
         _flightStage = StageLanding;
       }
@@ -259,7 +263,7 @@ void VehicleStateMachine_demoThrow::Run(bool shouldStart, bool shouldStop) {
         _flightStage = StageEmergency;
       }
 
-      if(HaveLowBattery()){
+      if (HaveLowBattery()) {
         printf("LOW BATTERY!\n");
         _flightStage = StageLanding;
       }

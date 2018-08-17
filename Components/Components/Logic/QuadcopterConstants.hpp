@@ -19,12 +19,13 @@ class QuadcopterConstants {
     QC_TYPE_CF_BIGMOTORSPROPS = 2,
     QC_TYPE_CF_FEEDTHROUGH = 3,
     QC_TYPE_CF_LARGEQUAD = 4,
+    QC_TYPE_CF_MINIQUAD = 5,
     QC_TYPE_COUNT,  //number of different types
   };
 
   enum MotorType {
-    CF_BRUSHED_MOTORS = 0, // Starts cf_motors
-    ESC_MOTORS = 1, // Starts esc_motors
+    CF_BRUSHED_MOTORS = 0,  // Starts cf_motors
+    ESC_MOTORS = 1,  // Starts esc_motors
   };
 
   QuadcopterConstants(QuadcopterType t) {
@@ -41,10 +42,13 @@ class QuadcopterConstants {
     motorTimeConst = 0;
     motorInertia = 0;
     motorMinSpeed = 0;
-    motorMaxSpeed = 10000; // Faster than the props will ever spin, basically no limit
+    motorMaxSpeed = 10000;  // Faster than the props will ever spin, basically no limit
+
+    minThrustPerPropeller = 0.0f;
+    maxCmdTotalThrust = -1;  //-1 means that it will be computed in the mixer
 
     float const perCellLowVoltage = 3.0f;  //[V]
-    lowBatteryThreshold  = 0.0f;//invalid
+    lowBatteryThreshold = 0.0f;  //invalid
 
     switch (t) {
       case QC_TYPE_CF_STANDARD:
@@ -69,16 +73,18 @@ class QuadcopterConstants {
         CFspeedToPWMConsts[2][0] = -1.59346434e-05f;
         CFspeedToPWMConsts[2][1] = 1.53209239e-05f;
         motorMaxSpeed = GetMaxCFSpeedFromPWMConsts(CFspeedToPWMConsts);
-        maxThrustPerPropeller = propellerThrustFromSpeedSqr*powf(motorMaxSpeed,2);
+        maxThrustPerPropeller = propellerThrustFromSpeedSqr
+            * powf(motorMaxSpeed, 2);
+        maxCmdTotalThrust = 0.9f * maxThrustPerPropeller * 4;
 
         angVelControl_timeConst_xy = 0.04f;
         attControl_timeConst_xy = 0.40f;
 
-        lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo
+        lowBatteryThreshold = 1 * perCellLowVoltage;  //1 cell lipo
 
-        linDragCoeffBx = 0.0f; // [N/(m/s)] todo
-        linDragCoeffBy = 0.0f; // [N/(m/s)] todo
-        linDragCoeffBz = 0.0f; // [N/(m/s)] todo
+        linDragCoeffBx = 0.0f;  // [N/(m/s)] todo
+        linDragCoeffBy = 0.0f;  // [N/(m/s)] todo
+        linDragCoeffBz = 0.0f;  // [N/(m/s)] todo
 
         valid = true;
         break;
@@ -104,13 +110,15 @@ class QuadcopterConstants {
         CFspeedToPWMConsts[2][0] = -1.34462353e-04f;
         CFspeedToPWMConsts[2][1] = 3.57662798e-05f;
         motorMaxSpeed = GetMaxCFSpeedFromPWMConsts(CFspeedToPWMConsts);
-        maxThrustPerPropeller = propellerThrustFromSpeedSqr*powf(motorMaxSpeed,2);
+        maxThrustPerPropeller = propellerThrustFromSpeedSqr
+            * powf(motorMaxSpeed, 2);
+        maxCmdTotalThrust = 0.8f * maxThrustPerPropeller * 4;
 
-        lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo
+        lowBatteryThreshold = 1 * perCellLowVoltage;  //1 cell lipo
 
-        linDragCoeffBx = 0.0206185f; // [N/(m/s)]
-        linDragCoeffBy = 0.0216621f; // [N/(m/s)]
-        linDragCoeffBz = 0.0f; // [N/(m/s)] todo
+        linDragCoeffBx = 0.0206185f;  // [N/(m/s)]
+        linDragCoeffBy = 0.0216621f;  // [N/(m/s)]
+        linDragCoeffBz = 0.0f;  // [N/(m/s)] todo
 
         valid = true;
         break;
@@ -139,16 +147,16 @@ class QuadcopterConstants {
         CFspeedToPWMConsts[2][0] = 0.0f;
         CFspeedToPWMConsts[2][1] = 0.0f;
 
-        lowBatteryThreshold = 1*perCellLowVoltage; //1 cell lipo (?)
+        lowBatteryThreshold = 1 * perCellLowVoltage;  //1 cell lipo (?)
 
-        linDragCoeffBx = 0.0f; // [N/(m/s)]
-        linDragCoeffBy = 0.0f; // [N/(m/s)]
-        linDragCoeffBz = 0.0f; // [N/(m/s)]
+        linDragCoeffBx = 0.0f;  // [N/(m/s)]
+        linDragCoeffBy = 0.0f;  // [N/(m/s)]
+        linDragCoeffBz = 0.0f;  // [N/(m/s)]
 
         break;
       case QC_TYPE_CF_LARGEQUAD:
-        mass = 0.695; // [kg]
-        inertia_xx = 0.004406f; // Measured from CAD, [kg*m^2]
+        mass = 0.695;  // [kg]
+        inertia_xx = 0.004406f;  // Measured from CAD, [kg*m^2]
         inertia_zz = 0.008611f;
         armLength = 0.166f;
 
@@ -166,9 +174,10 @@ class QuadcopterConstants {
         ESCspeedToPWMConsts[0] = 972.0f;
         ESCspeedToPWMConsts[1] = 0.742f;
         motorMaxSpeed = GetMaxESCSpeedFromPWMConsts(ESCspeedToPWMConsts);
-        maxThrustPerPropeller = propellerThrustFromSpeedSqr*powf(motorMaxSpeed,2);
+        maxThrustPerPropeller = propellerThrustFromSpeedSqr
+            * powf(motorMaxSpeed, 2);
 
-        lowBatteryThreshold = 3*perCellLowVoltage; //3 cell lipo
+        lowBatteryThreshold = 3 * perCellLowVoltage;  //3 cell lipo
 
         // LQR attitude control gains computed by Nathan
         // These values should probably be tuned
@@ -178,12 +187,52 @@ class QuadcopterConstants {
         attControl_timeConst_z = 0.5089f;
 
         // Measured by Andrea
-        linDragCoeffBx = 0.1286181f; // [N/(m/s)]
-        linDragCoeffBy = 0.1286181f; // [N/(m/s)]
-        linDragCoeffBz = 0.1286181f; // [N/(m/s)]
+        linDragCoeffBx = 0.1286181f;  // [N/(m/s)]
+        linDragCoeffBy = 0.1286181f;  // [N/(m/s)]
+        linDragCoeffBz = 0.1286181f;  // [N/(m/s)]
 
         valid = true;
         break;
+      case QC_TYPE_CF_MINIQUAD:
+        mass = 0.137;  // [kg]
+        inertia_xx = 92.7e-6f;  // Measured from CAD, [kg*m^2]
+        inertia_zz = 167.57e-6f;
+        armLength = 65e-3f;  //[m]
+
+        IMU_yaw = 0;   //[rad]
+        IMU_pitch = 0;
+        IMU_roll = 0;
+
+        // Measured using test stand. Speeds measured with optical tachometer.
+        propellerThrustFromSpeedSqr = 4.32e-8f;  //[N/(rad/s)**2]
+        propellerTorqueFromThrust = 0.00808f;  // [N.m/N]
+        prop0SpinDir = 1;  //prop zero spins upwards
+
+        ESCspeedToPWMConsts[0] = 999.0f;
+        ESCspeedToPWMConsts[1] = 0.14f;
+        motorMaxSpeed = GetMaxESCSpeedFromPWMConsts(ESCspeedToPWMConsts);
+        maxThrustPerPropeller = propellerThrustFromSpeedSqr
+            * powf(motorMaxSpeed, 2);
+        minThrustPerPropeller = 0.03f;  //[N], 1/10 of hover thrust
+        maxCmdTotalThrust = 0.7f * (maxThrustPerPropeller * 4);
+
+        lowBatteryThreshold = 1 * perCellLowVoltage;  //2 cell lipo with voltage sensing taking half of voltage
+
+        posControl_natFreq = 2.0f;  //3.0f;
+        posControl_damping = 0.7f;
+
+        angVelControl_timeConst_xy = 0.04f;  // can be tightened to 0.03
+        attControl_timeConst_xy = angVelControl_timeConst_xy * 2;
+        angVelControl_timeConst_z = angVelControl_timeConst_xy * 5;  //0.15f;
+        attControl_timeConst_z = angVelControl_timeConst_z * 2;
+
+        linDragCoeffBx = 0.0f;  // [N/(m/s)]
+        linDragCoeffBy = 0.0f;  // [N/(m/s)]
+        linDragCoeffBz = 0.0f;  // [N/(m/s)]
+
+        valid = true;
+        break;
+
       default:
         valid = false;
         mass = 1;
@@ -216,9 +265,9 @@ class QuadcopterConstants {
         break;
     }
 
-    inertiaMatrix(0,0) = inertia_xx;
-    inertiaMatrix(1,1) = inertia_xx;
-    inertiaMatrix(2,2) = inertia_zz;
+    inertiaMatrix(0, 0) = inertia_xx;
+    inertiaMatrix(1, 1) = inertia_xx;
+    inertiaMatrix(2, 2) = inertia_zz;
 
     return;
   }
@@ -235,6 +284,8 @@ class QuadcopterConstants {
         return "QC_TYPE_CF_BIGMOTORSPROPS";
       case QC_TYPE_CF_LARGEQUAD:
         return "QC_TYPE_CF_LARGEQUAD";
+      case QC_TYPE_CF_MINIQUAD:
+        return "QC_TYPE_CF_MINIQUAD";
       case QC_TYPE_CF_FEEDTHROUGH:
         return "QC_TYPE_CF_FEEDTHROUGH";
       default:
@@ -247,7 +298,7 @@ class QuadcopterConstants {
     // When updating this function, also update the wiki page here:
     // https://github.com/muellerlab/wiki/wiki/Vehicle-IDs
 
-    switch(id) {
+    switch (id) {
       case 3:
       case 4:
       case 10:
@@ -264,22 +315,27 @@ class QuadcopterConstants {
         return QC_TYPE_CF_BIGMOTORSPROPS;
       case 13:
       case 14:
-      case 16:
         return QC_TYPE_CF_LARGEQUAD;
+      case 16:
+      case 21:
+      case 26:
+        return QC_TYPE_CF_MINIQUAD;
       default:
         return QC_TYPE_INVALID;
     }
   }
 
   float mass, inertia_xx, inertia_zz, armLength;
-  float propellerThrustFromSpeedSqr, propellerTorqueFromThrust, maxThrustPerPropeller;
+  float propellerThrustFromSpeedSqr, propellerTorqueFromThrust,
+      maxThrustPerPropeller, minThrustPerPropeller;
+  float maxCmdTotalThrust;  //effectively, how much margin to leave for attitude control. See the Mixer.
   int prop0SpinDir;
   float linDragCoeffBx, linDragCoeffBy, linDragCoeffBz;
 
   // motorInertia is the inertia of the combined motor rotor and propeller
-  float motorTimeConst, motorInertia, motorMinSpeed, motorMaxSpeed; // Units in [s], [kg*m**2], [rad/s], [rad/s]
+  float motorTimeConst, motorInertia, motorMinSpeed, motorMaxSpeed;  // Units in [s], [kg*m**2], [rad/s], [rad/s]
 
-  MotorType motorType; // Chooses which embedded motor app to run (cf_motors or esc_motors)
+  MotorType motorType;  // Chooses which embedded motor app to run (cf_motors or esc_motors)
   // Constants mapping desired crazyflie motor speed and current battery level to PWM (used by cf_motors)
   float CFspeedToPWMConsts[3][2];
   // Constants mapping desired ESC motor speed and current battery level to PWM (used by esc_motors)
@@ -294,7 +350,7 @@ class QuadcopterConstants {
   float attControl_timeConst_z;
 
   //IMU frame's rotation angles w.r.t. UAV's frame
-  float IMU_yaw; //[rad]
+  float IMU_yaw;  //[rad]
   float IMU_pitch;
   float IMU_roll;
 
@@ -302,7 +358,7 @@ class QuadcopterConstants {
 
   bool valid;
 
-  Matrix<float, 3, 3> inertiaMatrix = ZeroMatrix<float, 3,3>();
+  Matrix<float, 3, 3> inertiaMatrix = ZeroMatrix<float, 3, 3>();
 
  private:
   float GetMaxCFSpeedFromPWMConsts(float CFspeedToPWMConstsIn[3][2]) {
@@ -311,16 +367,20 @@ class QuadcopterConstants {
      * and current battery voltage to the output PWM. The maximum PWM signal we can
      * output is 255 (i.e. full duty cycle). Assume the battery is fully charged.
      */
-    int MAX_PWM = 255; // Corresponds to fully duty cycle
-    float MAX_BATT = 4.1; // Voltage of battery at maximum charge
+    int MAX_PWM = 255;  // Corresponds to fully duty cycle
+    float MAX_BATT = 4.1;  // Voltage of battery at maximum charge
 
-    float k_1 = CFspeedToPWMConstsIn[0][0] + CFspeedToPWMConstsIn[0][1] * MAX_BATT;
-    float k_2 = CFspeedToPWMConstsIn[1][0] + CFspeedToPWMConstsIn[1][1] * MAX_BATT;
-    float k_3 = CFspeedToPWMConstsIn[2][0] + CFspeedToPWMConstsIn[2][1] * MAX_BATT;
+    float k_1 = CFspeedToPWMConstsIn[0][0]
+        + CFspeedToPWMConstsIn[0][1] * MAX_BATT;
+    float k_2 = CFspeedToPWMConstsIn[1][0]
+        + CFspeedToPWMConstsIn[1][1] * MAX_BATT;
+    float k_3 = CFspeedToPWMConstsIn[2][0]
+        + CFspeedToPWMConstsIn[2][1] * MAX_BATT;
 
     // outpwm = int(k_1 + (k_2 + k_3 * speed) * speed);
     // Solve for speed using quadratic formula
-    float maximumMotorSpeed = (-k_2 + sqrtf(powf(k_2,2) - 4*k_3*(k_1 - MAX_PWM)))/(2*k_3);
+    float maximumMotorSpeed = (-k_2
+        + sqrtf(powf(k_2, 2) - 4 * k_3 * (k_1 - MAX_PWM))) / (2 * k_3);
 
     return maximumMotorSpeed;
   }
@@ -331,9 +391,10 @@ class QuadcopterConstants {
      * output signal we can output is 2000, which corresponds to full speed as set
      * in the ESC firmware. Speed to output PWM is a linear mapping.
      */
-    int ESC_PERIOD_MAX = 2000; // Corresponds to fully duty cycle
+    int ESC_PERIOD_MAX = 2000;  // Corresponds to fully duty cycle
 
-    float maximumMotorSpeed = (ESC_PERIOD_MAX - ESCspeedToPWMConstsIn[0])/ESCspeedToPWMConstsIn[1];
+    float maximumMotorSpeed = (ESC_PERIOD_MAX - ESCspeedToPWMConstsIn[0])
+        / ESCspeedToPWMConstsIn[1];
 
     return maximumMotorSpeed;
   }

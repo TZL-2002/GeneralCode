@@ -12,7 +12,7 @@ shared_ptr<MocapStateEstimator> est;
 
 //Definitions:
 double const mainLoopFrequency = 50;  //Hz
-double const systemLatencyTime = 30e-3;  // latency in measurements & commands[s]
+double const systemLatencyTime = 22e-3;  // latency in measurements & commands[s]
 
 Vec3d returnPosition(1.0, 0, 1.5);
 Vec3d recoverPosition(0.0, 0, 3.0);
@@ -54,10 +54,6 @@ int main(int argc, char **argv) {
   VehicleStateMachine_demoThrow veh;
   veh.Initialize(vehicleId, "quad", n, &timer, systemLatencyTime);
 
-  printf("Note that this program sets custom control params!\n");
-  veh.SetControlParams(2.0, 0.707,  //posctrl
-                       0.2, 1,  //att ctrl
-                       0.2 * 9.81, 1.75 * 9.81);  //min, max thrust
   veh.SetSafeCorners(Vec3d(-4, -4, -0.5), Vec3d(4, 4, 7), 1);
 
   double desiredYawAngle = 0 * M_PI / 180.0;

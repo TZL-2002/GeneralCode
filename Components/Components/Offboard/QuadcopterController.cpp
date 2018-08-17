@@ -5,15 +5,17 @@ using namespace Offboard;
 QuadcopterController::QuadcopterController() {
   _minVerticalProperAcceleration = 0.5 * 9.81;  //we can fall at ~ 0.5*gravity
   _maxProperAcc = 20;
-  _minThrustCorrectionFactor = 0.80;
+  _minProperAcc = -1;
 }
 
 void QuadcopterController::Run(Vec3d const curPos, Vec3d const curVel,
-                               Rotationd const curAtt, Vec3d const desPos,
-                               Vec3d const desVel, Vec3d const desAcc,
-                               double const desiredYawAngle,
-                               Vec3d &outCmdAngVel,
-                               double &outCmdThrust) const {
+                                    Rotationd const curAtt, Vec3d const desPos,
+                                    Vec3d const desVel, Vec3d const desAcc,
+                                    double const desiredYawAngle,
+                                    Vec3d &outCmdAngVel,
+                                    double &outCmdThrust) const {
+  Vec3f const e3(0, 0, 1);
+
   //Run the controller
   Vec3f const cmdAcc = _posCtrl.GetDesAcceleration(Vec3f(curPos), Vec3f(curVel),
                                                    Vec3f(desPos), Vec3f(desVel),
@@ -36,16 +38,16 @@ void QuadcopterController::Run(Vec3d const curPos, Vec3d const curVel,
   Vec3f const cmdThrustDir = cmdProperAcc / normCmdProperAcc;
 
   //Make sure we produce the required z-acceleration (up to some maximum)
-  float const thrustCorrFactor = (Rotationf(curAtt) * Vec3f(0, 0, 1)).z;
-  float const thrustCorrFactorSaturated =
-      thrustCorrFactor < _minThrustCorrectionFactor ?
-          _minThrustCorrectionFactor : thrustCorrFactor;
-  outCmdThrust = double(normCmdProperAcc / thrustCorrFactorSaturated);
+  outCmdThrust = normCmdProperAcc
+      * (Rotationf(curAtt) * Vec3f(0, 0, 1)).Dot(cmdThrustDir);
+
+  if (outCmdThrust < _minProperAcc) {
+    outCmdThrust = _minProperAcc;
+  }
 
   //Construct the attitude that would match this desired thrust direction
   Rotationf cmdAtt;
 
-  Vec3f const e3(0, 0, 1);
   const float cosAngle = cmdThrustDir.Dot(e3);
   float angle;
   if (cosAngle >= (1 - 1e-12f)) {

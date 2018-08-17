@@ -20,9 +20,17 @@ class QuadcopterController {
   QuadcopterController();
 
   void SetMinMaxAcceleration(const double minVerticalProperAcc,
-                             const double maxProperAcc) {
+                             const double maxProperAcc,
+                             const double minProperAcc = -1) {
     _minVerticalProperAcceleration = minVerticalProperAcc;
     _maxProperAcc = maxProperAcc;
+    if (minProperAcc < 0) {
+      if (_minVerticalProperAcceleration > 0) {
+        _minProperAcc = _minVerticalProperAcceleration;
+      }
+    } else {
+      _minProperAcc = minProperAcc;
+    }
   }
 
   void SetParameters(const double posControl_natFreq,
@@ -31,10 +39,6 @@ class QuadcopterController {
                      const double attControl_timeConst_z) {
     _posCtrl.SetParameters(posControl_natFreq, posControl_damping);
     _attCtr.SetParameters(attControl_timeConst_xy, attControl_timeConst_z);
-  }
-
-  void SetMinThrustCorrectionFactor(double minThrustCorrectionFactor){
-    _minThrustCorrectionFactor = minThrustCorrectionFactor;
   }
 
   /**! Run full feedback controller.
@@ -58,8 +62,7 @@ class QuadcopterController {
  private:
 
   double _minVerticalProperAcceleration;  //related to the biggest angle that we allow to command [m/s**2]
-  double _maxProperAcc;  //maximum proper acceleration we may command, [m/s**2]
-  double _minThrustCorrectionFactor; //ensures that we always produce the required z-acceleration. Set to 1 for no effect.
+  double _minProperAcc, _maxProperAcc;  //minimum/maximum proper acceleration we may command, [m/s**2]
 };
 
 }
