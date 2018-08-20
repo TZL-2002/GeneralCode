@@ -51,11 +51,13 @@ class SafetyNet {
 
   SafetyNet()
       : _safetyState(),
-        _minCorner(-1.5, -2, -0.5),  //Lab space, approximately
-        _maxCorner(+1, +2, 4),  //Lab space, approximately
-        _minNormalHeight(1.0),  //we're only allowed below this height while pointing upwards
+        _minCorner(-2.4, -3.1, -0.5), // Lab space, approximately
+        _maxCorner(+1.8, +2.4, 4.5), // Lab space, approximately
+        _minNormalHeight(1.0),  // we're only allowed below this height while pointing upwards
         _vehicleNotSeenTimeout(0.5) {
-
+    // min/max corner X-Y values form a box approximately 10cm inside the side walls and vertical net
+    // -X is the back wall and +X is the vertical net
+    // +Z is chosen to be roughly the maximum height the mocap can see. The ceiling is slightly higher
   }
 
   void SetSafeCorners(Vec3d minCorner, Vec3d maxCorner,
