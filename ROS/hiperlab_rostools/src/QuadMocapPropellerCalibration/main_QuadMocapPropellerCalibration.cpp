@@ -30,10 +30,7 @@ double const CALIBRATION_TIME = 10.0;  //[s]
 
 double const CALIB_HEIGHT = 1.25;  // [m]
 
-bool useJoystick = true;
-
 enum FlightStage {
-  StageWaitForEstimatorInit,
   StageWaitForJoysticStart,
   StageTakeoff,
   StageFlight,
@@ -79,13 +76,6 @@ int main(int argc, char **argv) {
 
   ros::init(argc, argv, "quad_mocap_rates_control" + std::to_string(vehicleId));
 
-  for (int i = 2; i < argc; i++) {
-    if (!strcmp(argv[i], "--no-js")) {
-      printf("Disabling joystick use.\n");
-      useJoystick = false;
-    }
-  }
-
   ros::NodeHandle n;
   ros::Subscriber subMocap = n.subscribe(
       "mocap_output" + std::to_string(vehicleId), 1, callback_estimator);
@@ -124,7 +114,29 @@ int main(int argc, char **argv) {
 
   bool firstPanic = true;
 
-  FlightStage flightStage = StageWaitForEstimatorInit;
+  cout << "Waiting for estimator init...\n";
+  while (ros::ok()) {
+    loop_rate.sleep();
+    if (est->GetIsInitialized()) {
+      break;
+    }
+  }
+  cout << "Est initialized.\n";
+
+  cout << "Waiting for joystick start button...\n";
+  while (ros::ok()) {
+    loop_rate.sleep();
+    if (jsButtonStart) {
+      //force to release button:
+      while (jsButtonStart) {
+        loop_rate.sleep();
+      }
+      break;
+    }
+  }
+  cout << "Continuing. Hit start again to take off.\n";
+
+  FlightStage flightStage = StageWaitForJoysticStart;
   FlightStage lastFlightStage = StageComplete;
   Timer stageTimer(&timer);  //keep track of time we've been in current stage
   Vec3d initPosition;
@@ -184,27 +196,6 @@ int main(int argc, char **argv) {
     }
 
     switch (flightStage) {
-      case StageWaitForEstimatorInit:
-        if (stageChange) {
-          cout << "Waiting for estimator initialization, id = [" << est->GetID()
-               << "]...\n";
-        }
-
-        if (est->GetIsInitialized()) {
-          printf("Estimator initialized.");
-          desiredPosition.x = est->GetPrediction(0).pos.x;
-          desiredPosition.y = est->GetPrediction(0).pos.y;
-          cout << "Desired position setpoint = <" << desiredPosition.x << ","
-               << desiredPosition.y << "," << desiredPosition.z << ">\n";
-          if (useJoystick) {
-            flightStage = StageWaitForJoysticStart;
-          } else {
-            flightStage = StageTakeoff;
-          }
-        }
-        RadioTypes::RadioMessageDecoded::CreateIdleCommand(0, rawMsg);
-        break;
-
       case StageWaitForJoysticStart:
         if (stageChange) {
           cout
