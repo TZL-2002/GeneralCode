@@ -202,4 +202,6 @@ void Quadcopter_T<logicType>::Run() {
   return;
 }
 
+namespace Simulation {
 template class Quadcopter_T<Onboard::QuadcopterLogic> ;
+}
