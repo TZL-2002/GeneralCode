@@ -16,6 +16,7 @@
 #include <regex>
 #include <mutex>
 #include <thread>
+#include "Common/Misc/TerminalColors.hpp"
 
 #include "Common/Math/Vec3.hpp"
 #include "Common/Time/Timer.hpp"
@@ -87,7 +88,17 @@ int main(int argc, char **argv) {
   ros::master::V_TopicInfo master_topics;
 
   printf("Using keyboard to emulate joystick. NOT FOR USE IN FLIGHT\n");
-  printf("Start = 's', Green = 'a', Stop = 'b', Blue = 'x', Yellow = 'y'\n");
+  printf("Start = 's', ");
+  TerminalColors::SetTerminalColor(TerminalColors::GREEN);
+  cout << "Green = 'a', ";
+  TerminalColors::SetTerminalColor(TerminalColors::RED);
+  cout << "Stop = 'b', ";
+  TerminalColors::SetTerminalColor(TerminalColors::BLUE);
+  cout << "Blue = 'x', ";
+  TerminalColors::SetTerminalColor(TerminalColors::YELLOW);
+  cout << "Yellow = 'y'\n";
+  TerminalColors::ResetTerminalColor();
+
   printf("This node will NOT publish joystick commands unless a simulator node is running.\n\n");
 
   // get the console in raw mode
