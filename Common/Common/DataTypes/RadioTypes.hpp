@@ -28,6 +28,12 @@ enum Type {
 enum ReservedFlags {
   calibrateMotors = 0x01,
   disableOnboardStateSafetyChecks = 0x02,
+  flagNo3 = 0x04,  //(use as you like)
+  flagNo4 = 0x08,  //(use as you like)
+  flagNo5 = 0x10,  //(use as you like)
+  flagNo6 = 0x20,  //(use as you like)
+  flagNo7 = 0x40,  //(use as you like)
+  flagNo8 = 0x80,  //(use as you like)
 };
 
 struct RadioMessageDecoded {
