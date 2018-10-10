@@ -6,6 +6,7 @@ px4_add_module(
 	COMPILE_FLAGS
         -D_MICROCONTROLLER
 	MAIN quad
+	STACK_MAIN 4000
 	SRCS
 		main.cpp
 	DEPENDS
