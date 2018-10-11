@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD 11)
 #set(CMAKE_VERBOSE_MAKEFILE ON)  #enable this to see exactly which build commands are invoked.
 
 set(CMAKE_CXX_FLAGS "-g -Werror -Wall -Wextra -Wpedantic") #enable all warnings, treat warnings as errors
+#set(CMAKE_CXX_FLAGS "-O3") #enable this for max optimization (faster simulation, e.g.)
 
 find_package(Eigen3 REQUIRED)
 include_directories(${EIGEN3_INCLUDE_DIR})
