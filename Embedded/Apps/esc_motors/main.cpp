@@ -55,7 +55,7 @@ static int orb_sub_actuator_direct = 0;
 static HardwareTimer hwtimer;
 
 // Min and Max PPM widths in us
-const int ESC_PERIOD_MIN = 1000;
+const int ESC_PERIOD_MIN = 950;
 const int ESC_PERIOD_MAX = 2000;
 
 using namespace Onboard;
