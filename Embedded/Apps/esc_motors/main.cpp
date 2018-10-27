@@ -55,7 +55,7 @@ static int orb_sub_actuator_direct = 0;
 static HardwareTimer hwtimer;
 
 // Min and Max PPM widths in us
-const int ESC_PERIOD_MIN = 1000;
+const int ESC_PERIOD_MIN = 950;
 const int ESC_PERIOD_MAX = 2000;
 
 using namespace Onboard;
@@ -130,14 +130,14 @@ int testESCMotors(float desiredSpeed[4]) {
   const float RUN_TIME = 10.0f;
 
   // Wait a couple seconds to arm ESCs
-  while(t.GetSeconds<float>() < 2.5f){
+  while(t.GetSeconds<float>() < 5.0f){
     // Send idle commands for 2 seconds
     for (int i = 0; i < 4; i++) {
       ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]), pwm_value_from_speed(0));
     }
     usleep(updatePeriod_us);
   }
-  t.AdjustTimeBySeconds(-2.5);
+  t.AdjustTimeBySeconds(-5.0);
 
   unsigned const printPeriod_us = 500000;
   unsigned nextPrintTime = 0;
