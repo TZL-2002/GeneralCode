@@ -99,7 +99,6 @@ static HardwareTimer hwtimer;
 
 Onboard::QuadcopterLogic logic(&hwtimer, 1.0f / float(ONBOARD_FREQUENCY));
 float telemetryPeriod = 5 * (1.0f / float(ONBOARD_FREQUENCY)); // Send telemetry at 1/5 the rate of the logic
-//int quadType = 0;
 
 // Measures loop time (should be 1/ONBOARD_FREQUENCY)
 perf_counter_t perf_timer_obLoop = perf_alloc(PC_ELAPSED, "quad_logic_loop");
