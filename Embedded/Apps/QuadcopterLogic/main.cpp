@@ -49,6 +49,8 @@ __END_DECLS
 int fd_adc = -1;
 int const currentSensorChannel = 2; // Pin 1 on crazyflie right header
 int const voltageSensorChannel = 3; // Pin 2 on crazyflie right header
+float voltage_calibration = 0.0073869f;
+int quadType = 0;
 
 float currentMeas(0.0f), voltageMeas(0.0f);
 int GetCurrentMeasurement(void);
@@ -64,13 +66,17 @@ int GetCurrentMeasurement(void) {
     return -1;
   }
   unsigned channels = count / sizeof(data[0]);
+  if (quadType
+      == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_MINIQUAD) {
+    voltage_calibration = 0.002041f;
+  }
 
   for (unsigned j = 0; j < channels; j++) {
     if (currentSensorChannel == data[j].am_channel) {
       currentMeas = float(data[j].am_data) * 0.02230f; // Calibration measurement by Andrea
     }
     if (voltageSensorChannel == data[j].am_channel) {
-      voltageMeas = float(data[j].am_data) * 0.0073869f; // Claibration measurement by Nathan
+      voltageMeas = float(data[j].am_data) * voltage_calibration;  // Claibration measurement by Nathan
     }
   }
   //didn't find the right channel!
@@ -93,7 +99,7 @@ static HardwareTimer hwtimer;
 
 Onboard::QuadcopterLogic logic(&hwtimer, 1.0f / float(ONBOARD_FREQUENCY));
 float telemetryPeriod = 5 * (1.0f / float(ONBOARD_FREQUENCY)); // Send telemetry at 1/5 the rate of the logic
-int quadType = 0;
+//int quadType = 0;
 
 // Measures loop time (should be 1/ONBOARD_FREQUENCY)
 perf_counter_t perf_timer_obLoop = perf_alloc(PC_ELAPSED, "quad_logic_loop");
@@ -296,7 +302,10 @@ int logicThread(int argc, char *argv[]) {
     orb_check(orb_sub_battery, &updated);
     if (updated) {
       orb_copy(ORB_ID(battery_status), orb_sub_battery, &batt);
-      if (quadType == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_LARGEQUAD) {
+      if ((quadType
+          == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_LARGEQUAD)
+          || (quadType
+              == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_MINIQUAD)) {
         GetCurrentMeasurement();
         logic.SetBatteryMeasurement(voltageMeas, currentMeas);
       } else {
