@@ -49,7 +49,7 @@ __END_DECLS
 int fd_adc = -1;
 int const currentSensorChannel = 2; // Pin 1 on crazyflie right header
 int const voltageSensorChannel = 3; // Pin 2 on crazyflie right header
-float voltage_calibration = 0.0073869f;
+float voltage_calibration = 0.0f;
 int quadType = 0;
 
 float currentMeas(0.0f), voltageMeas(0.0f);
@@ -68,8 +68,13 @@ int GetCurrentMeasurement(void) {
   unsigned channels = count / sizeof(data[0]);
   if (quadType
       == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_MINIQUAD) {
-    voltage_calibration = 0.002582f;
+    voltage_calibration = 0.002482f;
   }
+  if (quadType
+      == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_LARGEQUAD) {
+    voltage_calibration = 0.0073869f;
+  }
+
 
   for (unsigned j = 0; j < channels; j++) {
     if (currentSensorChannel == data[j].am_channel) {
