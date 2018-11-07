@@ -47,13 +47,13 @@ __END_DECLS
 #include <drivers/drv_adc.h>
 
 int fd_adc = -1;
-int const currentSensorChannel = 2; // Pin 1 on crazyflie right header
-int const voltageSensorChannel = 3; // Pin 2 on crazyflie right header
+int const currentSensorChannel = 2;  // Pin 1 on crazyflie right header
+int const voltageSensorChannel = 3;  // Pin 2 on crazyflie right header
 
 float currentMeas(0.0f), voltageMeas(0.0f);
 int GetCurrentMeasurement(void);
 int GetCurrentMeasurement(void) {
-  if (fd_adc<=0) {
+  if (fd_adc <= 0) {
     return -1.0f;
   }
 
@@ -67,10 +67,10 @@ int GetCurrentMeasurement(void) {
 
   for (unsigned j = 0; j < channels; j++) {
     if (currentSensorChannel == data[j].am_channel) {
-      currentMeas = float(data[j].am_data) * 0.02230f; // Calibration measurement by Andrea
+      currentMeas = float(data[j].am_data) * 0.02230f;  // Calibration measurement by Andrea
     }
     if (voltageSensorChannel == data[j].am_channel) {
-      voltageMeas = float(data[j].am_data) * 0.0073869f; // Claibration measurement by Nathan
+      voltageMeas = float(data[j].am_data) * 0.0073869f;  // Claibration measurement by Nathan
     }
   }
   //didn't find the right channel!
@@ -92,7 +92,7 @@ static bool verbose = false;
 static HardwareTimer hwtimer;
 
 Onboard::QuadcopterLogic logic(&hwtimer, 1.0f / float(ONBOARD_FREQUENCY));
-float telemetryPeriod = 5 * (1.0f / float(ONBOARD_FREQUENCY)); // Send telemetry at 1/5 the rate of the logic
+float telemetryPeriod = 5 * (1.0f / float(ONBOARD_FREQUENCY));  // Send telemetry at 1/5 the rate of the logic
 int quadType = 0;
 
 // Measures loop time (should be 1/ONBOARD_FREQUENCY)
@@ -116,7 +116,8 @@ static void usage() {
   printf("\tTest modes:\n");
   printf("\t`quad test thrust 0.5` -> Test thrust = 0.5 weight\n");
   printf("\n");
-  printf("To change the quad type, change GetVehicleTypeFromID() in QuadcopterConstants.hpp\n");
+  printf(
+      "To change the quad type, change GetVehicleTypeFromID() in QuadcopterConstants.hpp\n");
   return;
 }
 
@@ -269,7 +270,7 @@ int logicThread(int argc, char *argv[]) {
   bool updated;
 
 // Telemetry
-  Timer telemetryTimer(&hwtimer); // Governs how often we send back telemetry packets
+  Timer telemetryTimer(&hwtimer);  // Governs how often we send back telemetry packets
   TelemetryPacket::data_packet_t dataPacket1, dataPacket2;
 
   /* Check syslink_ready here since syslink publishes ready status on startup,
@@ -296,7 +297,8 @@ int logicThread(int argc, char *argv[]) {
     orb_check(orb_sub_battery, &updated);
     if (updated) {
       orb_copy(ORB_ID(battery_status), orb_sub_battery, &batt);
-      if (quadType == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_LARGEQUAD) {
+      if (quadType
+          == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_LARGEQUAD) {
         GetCurrentMeasurement();
         logic.SetBatteryMeasurement(voltageMeas, currentMeas);
       } else {
@@ -548,7 +550,8 @@ int quad_main(int argc, char *argv[]) {
 
     // Set priority to 180 so that logic is higher priority than other processes
     // This allows the logic to run more consistently at 0.002s per loop
-    daemon_task = px4_task_spawn_cmd("logic_quad", SCHED_DEFAULT, SCHED_PRIORITY_MAX - 20,
+    daemon_task = px4_task_spawn_cmd("logic_quad", SCHED_DEFAULT,
+    SCHED_PRIORITY_MAX - 20,
                                      4096, logicThread, (char * const *) NULL);
 
     printf("Started\n");
@@ -613,10 +616,10 @@ int quad_main(int argc, char *argv[]) {
       return 0;
     }
 
-    if (!strcmp(argv[2], "current")){
+    if (!strcmp(argv[2], "current")) {
       const unsigned TEST_TIME = 5;
       printf("Running current test for %ds\n", TEST_TIME);
-      for(unsigned i=0; i<100*TEST_TIME; i++){
+      for (unsigned i = 0; i < 100 * TEST_TIME; i++) {
         GetCurrentMeasurement();
         printf("i = %6.3fA\n", double(currentMeas));
         printf("v = %6.3fV\n", double(voltageMeas));
