@@ -75,11 +75,13 @@ unsigned volatile countMsgRx_UNEXPECTED_REPLY1 = 0;
 unsigned volatile countMsgRx_UNEXPECTED_REPLY2 = 0;
 unsigned volatile countMsgRx_UNEXPECTED_REPORT = 0;
 unsigned volatile countMsgRx_UNEXPECTED_FAILED = 0;
+unsigned volatile countMsgRx_UNHANDLED_TYPE = 0;
 
 unsigned volatile expected_init = 0;
 unsigned volatile expected_reply1 = 0;
 unsigned volatile expected_reply2 = 0;
 unsigned volatile expected_report = 0;
+unsigned volatile expected_UNHANDLED_TYPE = 0;
 
 perf_counter_t pc_timeout(perf_alloc(PC_COUNT, "dw1000_timeout"));
 
@@ -151,7 +153,9 @@ int P2PRanging::Initialize(uint8_t deviceId, uint16_t networkId) {
   _myId = deviceId;
   _networkId = networkId;
   // initialize the driver
-  DW1000.begin();
+  if (DW1000.begin()) {
+    return -2;
+  }
   if (DW1000.configure()) {
     return -1;
   }
@@ -266,7 +270,7 @@ void P2PRanging::transmitRangingInit() {
   // delay the same amount as ranging tag
   DW1000Time deltaTime = DW1000Time(DELAY_TIME_US, DW1000Time::MICROSECONDS);
   DW1000.setDelay(deltaTime);
-  DW1000.setTxData(_txData, LEN_DATA);
+  DW1000.setData(_txData, LEN_DATA);
   DW1000.startTransmit();
   _numMsgSentInit++;
   _expectedMsg = MSG_RANGING_REPLY1;
@@ -286,7 +290,7 @@ void P2PRanging::transmitRangingReply1() {
   // delay the same amount as ranging tag
   DW1000Time deltaTime = DW1000Time(DELAY_TIME_US, DW1000Time::MICROSECONDS);
   DW1000.setDelay(deltaTime);
-  DW1000.setTxData(_txData, LEN_DATA);
+  DW1000.setData(_txData, LEN_DATA);
   DW1000.startTransmit();
   _numMsgSentInit++;
   _expectedMsg = MSG_RANGING_REPLY2;
@@ -305,7 +309,7 @@ void P2PRanging::transmitRangingReply2() {
   _timeRangingInitSent.getTimestamp(&_txData[MSG_FIELD_DATA_START]);
   _timeRangingReply1Received.getTimestamp(&_txData[MSG_FIELD_DATA_START] + 5);
   _timeRangingReply2Sent.getTimestamp(&_txData[MSG_FIELD_DATA_START] + 10);
-  DW1000.setTxData(_txData, LEN_DATA);
+  DW1000.setData(_txData, LEN_DATA);
   DW1000.startTransmit();
   _numMsgSentInit++;
   _expectedMsg = MSG_RANGING_REPORT;
@@ -323,7 +327,7 @@ void P2PRanging::transmitRangeReport(const uint32_t curRange_um) {
   // delay the same amount as ranging tag
   DW1000Time deltaTime = DW1000Time(DELAY_TIME_US, DW1000Time::MICROSECONDS);
   DW1000.setDelay(deltaTime);
-  DW1000.setTxData(_txData, LEN_DATA);
+  DW1000.setData(_txData, LEN_DATA);
   DW1000.startTransmit();
   _numMsgSentInit++;
   _expectedMsg = MSG_RANGING_INIT;
@@ -337,7 +341,7 @@ void P2PRanging::transmitRangeFailed() {
   _txData[MSG_FIELD_TYPE] = _lastTxMsg;
   _txData[MSG_FIELD_SENDER_ID] = _myId;
   _txData[MSG_FIELD_TARGET_ID] = _commPartnerId;
-  DW1000.setTxData(_txData, LEN_DATA);
+  DW1000.setData(_txData, LEN_DATA);
   DW1000.startTransmit();
   _numMsgSentInit++;
   //NOTE: cannot reset here, would cancel transmission resetInactive();
@@ -438,7 +442,7 @@ void P2PRanging::runLoop() {
     perf_begin(pc_time_loopRxSec);
     _haveUnhandledReceivedMsg = false;
     // get message and parse
-    DW1000.getRxData(_rxData, LEN_DATA);
+    DW1000.getData(_rxData, LEN_DATA);
     P2PRanging::MessageTypes msgId = P2PRanging::MessageTypes(
         _rxData[MSG_FIELD_TYPE]);
 
@@ -479,6 +483,9 @@ void P2PRanging::runLoop() {
         case MSG_RANGING_FAILED:
           countMsgRx_UNEXPECTED_FAILED++;
           break;
+        default:
+          countMsgRx_UNHANDLED_TYPE++;
+          break;
       }
 
       switch (_expectedMsg) {
@@ -493,6 +500,9 @@ void P2PRanging::runLoop() {
           break;
         case MSG_RANGING_REPORT:
           expected_report++;
+          break;
+        default:
+          expected_UNHANDLED_TYPE++;
           break;
       }
 
@@ -632,7 +642,10 @@ void P2PRanging::runLoop() {
         _numRangingsCompletedReceived++;
         break;
 
+      case MSG_RANGING_FAILED:
+        break;
         //Don't check for MSG_RANGING_FAILED case here because never occurs
+
     }
 
     perf_end(pc_time_loopRxSec);

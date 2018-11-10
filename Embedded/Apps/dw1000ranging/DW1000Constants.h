@@ -96,6 +96,8 @@ enum {
   RXFCE_BIT = 15,
   RXRFSL_BIT = 16,
   RXRFTO_BIT = 17,
+  RXPTO_BIT = 21,
+  RXSFDTO_BIT = 26,
   LDEERR_BIT = 18,
   RFPLL_LL_BIT = 24,
   CLKPLL_LL_BIT = 25,
@@ -239,12 +241,39 @@ enum {
   LEN_FS_PLLTUNE = 1,
   LEN_FS_XTALT = 1,
 
+// AON
+  AON = 0x2C,
+  AON_WCFG_SUB = 0x00,
+  LEN_AON_WCFG = 2,
+  ONW_LDC_BIT = 6,
+  ONW_LDD0_BIT = 12,
+  AON_CTRL_SUB = 0x02,
+  LEN_AON_CTRL = 1,
+  RESTORE_BIT = 0,
+  SAVE_BIT = 1,
+  UPL_CFG_BIT = 2,
+
+  AON_CFG0_SUB = 0x06,
+  LEN_AON_CFG0 = 4,
+  SLEEP_EN_BIT = 0,
+  WAKE_PIN_BIT = 1,
+  WAKE_SPI_BIT = 2,
+  WAKE_CNT_BIT = 3,
+
 // PMSC
   PMSC = 0x36,
   PMSC_CTRL0_SUB = 0x00,
+  PMSC_CTRL1_SUB = 0x04,
+  PMSC_LEDC_SUB = 0x28,
   LEN_PMSC_CTRL0 = 4,
+  LEN_PMSC_CTRL1 = 4,
+  LEN_PMSC_LEDC = 4,
+  GPDCE_BIT = 18,
+  KHZCLKEN_BIT = 23,
+  BLNKEN = 8,
 
-  PMSC_LEDC = 0x28,
+  ATXSLP_BIT = 11,
+  ARXSLP_BIT = 12,
 
 // TX_ANTD Antenna delays
   TX_ANTD = 0x18,
@@ -254,8 +283,16 @@ enum {
   GPIO_CTRL = 0x26,
   GPIO_MODE_SUB = 0x00,
   LEN_GPIO_MODE = 4,
-  GPIO_DIR_SUB = 0x08,
-  LEN_GPIO_DIR = 4,
+
+  MSGP0 = 6,
+  MSGP1 = 8,
+  MSGP2 = 10,
+  MSGP3 = 12,
+  MSGP4 = 14,
+  MSGP5 = 16,
+  MSGP6 = 18,
+  MSGP7 = 20,
+
 };
 }
 }

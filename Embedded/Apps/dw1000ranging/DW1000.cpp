@@ -18,7 +18,7 @@
  * Arduino driver library (source file) for the Decawave DW1000 UWB transceiver IC.
  */
 
-#include "../dw1000ranging/DW1000.h"
+#include "DW1000.h"
 
 #include <nuttx/clock.h>
 #include <px4_config.h>
@@ -68,6 +68,8 @@ bool DW1000Class::_smartPower = false;
 bool DW1000Class::_frameCheck = true;
 bool DW1000Class::_permanentReceive = false;
 uint8_t DW1000Class::_deviceMode = IDLE_MODE;  // TODO replace by enum
+
+bool DW1000Class::_debounceClockEnabled = false;
 
 // modes of operation
 // TODO use enum external, not config array
@@ -160,6 +162,13 @@ int DW1000Class::configure() {
   return 0;
 }
 
+/*
+ void DW1000Class::reselect(uint8_t ss) {
+ _ss = ss;
+ pinMode(_ss, OUTPUT);
+ digitalWrite(_ss, HIGH);
+ } */
+
 int DW1000Class::begin() {  //uint32_t irq, uint32_t rst) {
   // generous initial init/wake-up-idle delay
   usleep(5000);  // delay(5);
@@ -222,12 +231,12 @@ void DW1000Class::manageLDE() {
   pmscctrl0[1] = 0x03;
   otpctrl[0] = 0x00;
   otpctrl[1] = 0x80;
-  writeBytes(PMSC, PMSC_CTRL0_SUB, pmscctrl0, LEN_PMSC_CTRL0);
-  writeBytes(OTP_IF, OTP_CTRL_SUB, otpctrl, LEN_OTP_CTRL);
+  writeBytes(PMSC, PMSC_CTRL0_SUB, pmscctrl0, 2);
+  writeBytes(OTP_IF, OTP_CTRL_SUB, otpctrl, 2);
   usleep(5000);  // delay(5);
   pmscctrl0[0] = 0x00;
-  pmscctrl0[1] = 0x02;
-  writeBytes(PMSC, PMSC_CTRL0_SUB, pmscctrl0, LEN_PMSC_CTRL0);
+  pmscctrl0[1] &= 0x02;
+  writeBytes(PMSC, PMSC_CTRL0_SUB, pmscctrl0, 2);
 }
 
 void DW1000Class::enableClock(uint8_t clock) {
@@ -255,8 +264,79 @@ void DW1000Class::enableClock(uint8_t clock) {
   writeBytes(PMSC, PMSC_CTRL0_SUB, pmscctrl0, LEN_PMSC_CTRL0);
 }
 
+void DW1000Class::enableDebounceClock() {
+  uint8_t pmscctrl0[LEN_PMSC_CTRL0];
+  memset(pmscctrl0, 0, LEN_PMSC_CTRL0);
+  readBytes(PMSC, PMSC_CTRL0_SUB, pmscctrl0, LEN_PMSC_CTRL0);
+  setBit(pmscctrl0, LEN_PMSC_CTRL0, GPDCE_BIT, 1);
+  setBit(pmscctrl0, LEN_PMSC_CTRL0, KHZCLKEN_BIT, 1);
+  writeBytes(PMSC, PMSC_CTRL0_SUB, pmscctrl0, LEN_PMSC_CTRL0);
+  _debounceClockEnabled = true;
+}
+
+void DW1000Class::enableLedBlinking() {
+  uint8_t pmscledc[LEN_PMSC_LEDC];
+  memset(pmscledc, 0, LEN_PMSC_LEDC);
+  readBytes(PMSC, PMSC_LEDC_SUB, pmscledc, LEN_PMSC_LEDC);
+  setBit(pmscledc, LEN_PMSC_LEDC, BLNKEN, 1);
+  writeBytes(PMSC, PMSC_LEDC_SUB, pmscledc, LEN_PMSC_LEDC);
+}
+
+void DW1000Class::setGPIOMode(uint8_t msgp, uint8_t mode) {
+  uint8_t gpiomode[LEN_GPIO_MODE];
+  memset(gpiomode, 0, LEN_GPIO_MODE);
+  readBytes(GPIO_CTRL, GPIO_MODE_SUB, gpiomode, LEN_GPIO_MODE);
+  for (char i = 0; i < 2; i++) {
+    setBit(gpiomode, LEN_GPIO_MODE, msgp + i, (mode >> i) & 1);
+  }
+  writeBytes(GPIO_CTRL, GPIO_MODE_SUB, gpiomode, LEN_GPIO_MODE);
+}
+
+void DW1000Class::deepSleep() {
+  uint8_t aon_wcfg[LEN_AON_WCFG];
+  memset(aon_wcfg, 0, LEN_AON_WCFG);
+  readBytes(AON, AON_WCFG_SUB, aon_wcfg, LEN_AON_WCFG);
+  setBit(aon_wcfg, LEN_AON_WCFG, ONW_LDC_BIT, true);
+  setBit(aon_wcfg, LEN_AON_WCFG, ONW_LDD0_BIT, true);
+  writeBytes(AON, AON_WCFG_SUB, aon_wcfg, LEN_AON_WCFG);
+
+  uint8_t pmsc_ctrl1[LEN_PMSC_CTRL1];
+  memset(pmsc_ctrl1, 0, LEN_PMSC_CTRL1);
+  readBytes(PMSC, PMSC_CTRL1_SUB, pmsc_ctrl1, LEN_PMSC_CTRL1);
+  setBit(pmsc_ctrl1, LEN_PMSC_CTRL1, ATXSLP_BIT, false);
+  setBit(pmsc_ctrl1, LEN_PMSC_CTRL1, ARXSLP_BIT, false);
+  writeBytes(PMSC, PMSC_CTRL1_SUB, pmsc_ctrl1, LEN_PMSC_CTRL1);
+
+  uint8_t aon_cfg0[LEN_AON_CFG0];
+  memset(aon_cfg0, 0, LEN_AON_CFG0);
+  readBytes(AON, AON_CFG0_SUB, aon_cfg0, LEN_AON_CFG0);
+  setBit(aon_cfg0, LEN_AON_CFG0, WAKE_SPI_BIT, true);
+  setBit(aon_cfg0, LEN_AON_CFG0, WAKE_PIN_BIT, true);
+  setBit(aon_cfg0, LEN_AON_CFG0, WAKE_CNT_BIT, false);
+  setBit(aon_cfg0, LEN_AON_CFG0, SLEEP_EN_BIT, true);
+  writeBytes(AON, AON_CFG0_SUB, aon_cfg0, LEN_AON_CFG0);
+
+  uint8_t aon_ctrl[LEN_AON_CTRL];
+  memset(aon_ctrl, 0, LEN_AON_CTRL);
+  readBytes(AON, AON_CTRL_SUB, aon_ctrl, LEN_AON_CTRL);
+  setBit(aon_ctrl, LEN_AON_CTRL, UPL_CFG_BIT, true);
+  setBit(aon_ctrl, LEN_AON_CTRL, SAVE_BIT, true);
+  writeBytes(AON, AON_CTRL_SUB, aon_ctrl, LEN_AON_CTRL);
+}
+
+/*
+ void DW1000Class::spiWakeup(){
+ digitalWrite(_ss, LOW);
+ usleep(2000);
+ digitalWrite(_ss, HIGH);
+ if (_debounceClockEnabled){
+ DW1000Class::enableDebounceClock();
+ }
+ }
+ */
+
 void DW1000Class::reset() {
-  if (stm32_gpioread (GPIO_EXPANSION_LPSDECK_RESET_IN)) {
+  if (stm32_gpioread (GPIO_EXPANSION_LPSDECK_RESET_IN)) {  //	if(_rst == 0xff) {
     softReset();
   } else {
     // dw1000 data sheet v2.08 §5.6.1 page 20, the RSTn pin should not be driven high but left floating.
@@ -318,7 +398,7 @@ void DW1000Class::tune() {
   uint8_t tcpgdelay[LEN_TC_PGDELAY];
   uint8_t fspllcfg[LEN_FS_PLLCFG];
   uint8_t fsplltune[LEN_FS_PLLTUNE];
-//mwm rem	uint8_t fsxtalt[LEN_FS_XTALT]; // not used?
+  uint8_t fsxtalt[LEN_FS_XTALT];
   // AGC_TUNE1
   if (_pulseFrequency == TX_PULSE_FREQ_16MHZ) {
     writeValueToBytes(agctune1, 0x8870, LEN_AGC_TUNE1);
@@ -460,10 +540,10 @@ void DW1000Class::tune() {
     writeValueToBytes(fsplltune, 0x26, LEN_FS_PLLTUNE);
   } else if (_channel == CHANNEL_3) {
     writeValueToBytes(fspllcfg, 0x08401009L, LEN_FS_PLLCFG);
-    writeValueToBytes(fsplltune, 0x5E, LEN_FS_PLLTUNE);
+    writeValueToBytes(fsplltune, 0x56, LEN_FS_PLLTUNE);
   } else if (_channel == CHANNEL_5 || _channel == CHANNEL_7) {
     writeValueToBytes(fspllcfg, 0x0800041DL, LEN_FS_PLLCFG);
-    writeValueToBytes(fsplltune, 0xA6, LEN_FS_PLLTUNE);
+    writeValueToBytes(fsplltune, 0xBE, LEN_FS_PLLTUNE);
   } else {
     // TODO proper error/warning handling
   }
@@ -641,8 +721,15 @@ void DW1000Class::tune() {
   } else {
     // TODO proper error/warning handling
   }
-  // mid range XTAL trim (TODO here we assume no calibration data available in OTP)
-  //writeValueToBytes(fsxtalt, 0x60, LEN_FS_XTALT);
+  // Crystal calibration from OTP (if available)
+  uint8_t buf_otp[4];
+  readBytesOTP(0x01E, buf_otp);
+  if (buf_otp[0] == 0) {
+    // No trim value available from OTP, use midrange value of 0x10
+    writeValueToBytes(fsxtalt, ((0x10 & 0x1F) | 0x60), LEN_FS_XTALT);
+  } else {
+    writeValueToBytes(fsxtalt, ((buf_otp[0] & 0x1F) | 0x60), LEN_FS_XTALT);
+  }
   // write configuration back to chip
   writeBytes(AGC_TUNE, AGC_TUNE1_SUB, agctune1, LEN_AGC_TUNE1);
   writeBytes(AGC_TUNE, AGC_TUNE2_SUB, agctune2, LEN_AGC_TUNE2);
@@ -661,7 +748,7 @@ void DW1000Class::tune() {
   writeBytes(TX_CAL, TC_PGDELAY_SUB, tcpgdelay, LEN_TC_PGDELAY);
   writeBytes(FS_CTRL, FS_PLLTUNE_SUB, fsplltune, LEN_FS_PLLTUNE);
   writeBytes(FS_CTRL, FS_PLLCFG_SUB, fspllcfg, LEN_FS_PLLCFG);
-  //writeBytes(FS_CTRL, FS_XTALT_SUB, fsxtalt, LEN_FS_XTALT);
+  writeBytes(FS_CTRL, FS_XTALT_SUB, fsxtalt, LEN_FS_XTALT);
 }
 
 /* ###########################################################################
@@ -723,10 +810,8 @@ void DW1000Class::getPrintableDeviceIdentifier(char msgBuffer[]) {
   uint8_t data[LEN_DEV_ID];
   readBytes(DEV_ID, NO_SUB, data, LEN_DEV_ID);
   sprintf(msgBuffer, "%02X - model: %d, version: %d, revision: %d",
-          (uint16_t) ((data[3] << 8) | data[2]),	//ID
-          data[1],  //model
-          (data[0] >> 4) & 0x0F,  //version
-          data[0] & 0x0F);  //revision
+          (uint16_t) ((data[3] << 8) | data[2]), data[1], (data[0] >> 4) & 0x0F,
+          data[0] & 0x0F);
 }
 
 void DW1000Class::getPrintableExtendedUniqueIdentifier(char msgBuffer[]) {
@@ -870,7 +955,7 @@ uint8_t DW1000Class::nibbleFromChar(char c) {
   return 255;
 }
 
-void DW1000Class::convertToByte(const char string[], uint8_t* bytes) {
+void DW1000Class::convertToByte(char string[], uint8_t* bytes) {
   uint8_t eui_byte[LEN_EUI];
   // we fill it with the char array under the form of "AA:FF:1C:...."
   for (uint16_t i = 0; i < LEN_EUI; i++) {
@@ -902,13 +987,13 @@ void DW1000Class::getTempAndVbat(float& temp, float& vbat) {
   temp = (sar_ltemp - _tmeas23C) * 1.14f + 23.0f;
 }
 
-void DW1000Class::setEUI(const char eui[]) {
+void DW1000Class::setEUI(char eui[]) {
   uint8_t eui_byte[LEN_EUI];
   convertToByte(eui, eui_byte);
   setEUI(eui_byte);
 }
 
-void DW1000Class::setEUI(const uint8_t eui[]) {
+void DW1000Class::setEUI(uint8_t eui[]) {
   //we reverse the address->
   uint8_t reverseEUI[8];
   uint8_t size = 8;
@@ -969,10 +1054,10 @@ void DW1000Class::interruptOnReceived(bool val) {
 }
 
 void DW1000Class::interruptOnReceiveFailed(bool val) {
-  setBit(_sysmask, LEN_SYS_STATUS, LDEERR_BIT, val);  //TODO, FIXME, Shouldn't this be LEN_SYS_MASK?
-  setBit(_sysmask, LEN_SYS_STATUS, RXFCE_BIT, val);  //TODO, FIXME, Shouldn't this be LEN_SYS_MASK?
-  setBit(_sysmask, LEN_SYS_STATUS, RXPHE_BIT, val);  //TODO, FIXME, Shouldn't this be LEN_SYS_MASK?
-  setBit(_sysmask, LEN_SYS_STATUS, RXRFSL_BIT, val);  //TODO, FIXME, Shouldn't this be LEN_SYS_MASK?
+  setBit(_sysmask, LEN_SYS_STATUS, LDEERR_BIT, val);
+  setBit(_sysmask, LEN_SYS_STATUS, RXFCE_BIT, val);
+  setBit(_sysmask, LEN_SYS_STATUS, RXPHE_BIT, val);
+  setBit(_sysmask, LEN_SYS_STATUS, RXRFSL_BIT, val);
 }
 
 void DW1000Class::interruptOnReceiveTimeout(bool val) {
@@ -993,7 +1078,7 @@ void DW1000Class::clearInterrupts() {
 
 void DW1000Class::idle() {
   memset(_sysctrl, 0, LEN_SYS_CTRL);
-  setBit(_sysctrl, LEN_SYS_CTRL, TRXOFF_BIT, true);  //this forces to idle mode
+  setBit(_sysctrl, LEN_SYS_CTRL, TRXOFF_BIT, true);
   _deviceMode = IDLE_MODE;
   writeBytes(SYS_CTRL, NO_SUB, _sysctrl, LEN_SYS_CTRL);
 }
@@ -1052,14 +1137,9 @@ void DW1000Class::commitConfiguration() {
   tune();
   // TODO clean up code + antenna delay/calibration API
   // TODO setter + check not larger two bytes integer
-
   uint8_t antennaDelayBytes[LEN_STAMP];
-
-  static const float ANTENNA_DELAY_DIST_CORR = 26e-3f;  //offset in measurements [m]
-
-  _antennaDelay.setTimestampFromDistance(
-      (154.445f - ANTENNA_DELAY_DIST_CORR) / 2.0f);
-  _antennaDelay.getTimestamp(antennaDelayBytes);
+  writeValueToBytes(antennaDelayBytes, 16384, LEN_STAMP);
+  _antennaDelay.setTimestamp(antennaDelayBytes);
   writeBytes(TX_ANTD, NO_SUB, antennaDelayBytes, LEN_TX_ANTD);
   writeBytes(LDE_IF, LDE_RXANTD_SUB, antennaDelayBytes, LEN_LDE_RXANTD);
 }
@@ -1115,10 +1195,14 @@ void DW1000Class::setDataRate(uint8_t rate) {
     setBit(_chanctrl, LEN_CHAN_CTRL, DWSFD_BIT, false);
     setBit(_chanctrl, LEN_CHAN_CTRL, TNSSFD_BIT, false);
     setBit(_chanctrl, LEN_CHAN_CTRL, RNSSFD_BIT, false);
-  } else {
+  } else if (rate == TRX_RATE_850KBPS) {
     setBit(_chanctrl, LEN_CHAN_CTRL, DWSFD_BIT, true);
     setBit(_chanctrl, LEN_CHAN_CTRL, TNSSFD_BIT, true);
     setBit(_chanctrl, LEN_CHAN_CTRL, RNSSFD_BIT, true);
+  } else {
+    setBit(_chanctrl, LEN_CHAN_CTRL, DWSFD_BIT, true);
+    setBit(_chanctrl, LEN_CHAN_CTRL, TNSSFD_BIT, false);
+    setBit(_chanctrl, LEN_CHAN_CTRL, RNSSFD_BIT, false);
   }
   uint8_t sfdLength;
   if (rate == TRX_RATE_6800KBPS) {
@@ -1224,7 +1308,7 @@ void DW1000Class::setDefaults() {
   }
 }
 
-void DW1000Class::setTxData(uint8_t data[], uint16_t n) {
+void DW1000Class::setData(uint8_t data[], uint16_t n) {
   if (_frameCheck) {
     n += 2;  // two bytes CRC-16
   }
@@ -1240,6 +1324,16 @@ void DW1000Class::setTxData(uint8_t data[], uint16_t n) {
   _txfctrl[1] &= 0xE0;
   _txfctrl[1] |= (uint8_t) ((n >> 8) & 0x03);  // 2 added bits if extended length
 }
+
+/*mwm no string
+ void DW1000Class::setData(const String& data) {
+ uint16_t n = data.length()+1;
+ uint8_t* dataBytes = (uint8_t*)malloc(n);
+ data.getBytes(dataBytes, n);
+ setData(dataBytes, n);
+ free(dataBytes);
+ }
+ */
 
 // TODO reorder
 uint16_t DW1000Class::getDataLength() {
@@ -1260,7 +1354,7 @@ uint16_t DW1000Class::getDataLength() {
   return len;
 }
 
-void DW1000Class::getRxData(uint8_t data[], uint16_t n) {
+void DW1000Class::getData(uint8_t data[], uint16_t n) {
   if (n <= 0) {
     return;
   }
@@ -1295,14 +1389,9 @@ void DW1000Class::getTransmitTimestamp(DW1000Time& time) {
 void DW1000Class::getReceiveTimestamp(DW1000Time& time) {
   uint8_t rxTimeBytes[LEN_RX_STAMP];
   readBytes(RX_TIME, RX_STAMP_SUB, rxTimeBytes, LEN_RX_STAMP);
-  correctRawTimestamp(rxTimeBytes, time);
-}
-
-void DW1000Class::correctRawTimestamp(uint8_t const rxTimeBytes[LEN_RX_STAMP],
-                                      DW1000Time& outTime) {
-  outTime.setTimestamp(rxTimeBytes);
+  time.setTimestamp(rxTimeBytes);
   // correct timestamp (i.e. consider range bias)
-  correctTimestamp(outTime);
+  correctTimestamp(time);
 }
 
 // TODO check function, different type violations between uint8_t and int
@@ -1311,10 +1400,10 @@ void DW1000Class::correctTimestamp(DW1000Time& timestamp) {
   float rxPowerBase = -(getReceivePower() + 61.0f) * 0.5f;
   int16_t rxPowerBaseLow = (int16_t) rxPowerBase;  // TODO check type
   int16_t rxPowerBaseHigh = rxPowerBaseLow + 1;  // TODO check type
-  if (rxPowerBaseLow < 0) {
+  if (rxPowerBaseLow <= 0) {
     rxPowerBaseLow = 0;
     rxPowerBaseHigh = 0;
-  } else if (rxPowerBaseHigh > 17) {
+  } else if (rxPowerBaseHigh >= 17) {
     rxPowerBaseLow = 17;
     rxPowerBaseHigh = 17;
   }
@@ -1374,7 +1463,7 @@ void DW1000Class::correctTimestamp(DW1000Time& timestamp) {
   adjustmentTime.setTimestamp(
       (int16_t) (rangeBias * DW1000Time::DISTANCE_OF_RADIO_INV * 0.001f));
   // apply correction
-  timestamp += adjustmentTime;
+  timestamp -= adjustmentTime;
 }
 
 void DW1000Class::getSystemTimestamp(DW1000Time& time) {
@@ -1383,15 +1472,15 @@ void DW1000Class::getSystemTimestamp(DW1000Time& time) {
   time.setTimestamp(sysTimeBytes);
 }
 
-void DW1000Class::getTransmitTimestamp(uint8_t data[LEN_TX_STAMP]) {
+void DW1000Class::getTransmitTimestamp(uint8_t data[]) {
   readBytes(TX_TIME, TX_STAMP_SUB, data, LEN_TX_STAMP);
 }
 
-void DW1000Class::getReceiveTimestampRaw(uint8_t data[LEN_RX_STAMP]) {
+void DW1000Class::getReceiveTimestamp(uint8_t data[]) {
   readBytes(RX_TIME, RX_STAMP_SUB, data, LEN_RX_STAMP);
 }
 
-void DW1000Class::getSystemTimestamp(uint8_t data[LEN_SYS_TIME]) {
+void DW1000Class::getSystemTimestamp(uint8_t data[]) {
   readBytes(SYS_TIME, NO_SUB, data, LEN_SYS_TIME);
 }
 
@@ -1422,8 +1511,11 @@ bool DW1000Class::isReceiveFailed() {
   return false;
 }
 
+//Checks to see any of the three timeout bits in sysstatus are high (RXRFTO (Frame Wait timeout), RXPTO (Preamble timeout), RXSFDTO (Start frame delimiter(?) timeout).
 bool DW1000Class::isReceiveTimeout() {
-  return getBit(_sysstatus, LEN_SYS_STATUS, RXRFTO_BIT);
+  return (getBit(_sysstatus, LEN_SYS_STATUS, RXRFTO_BIT)
+      | getBit(_sysstatus, LEN_SYS_STATUS, RXPTO_BIT)
+      | getBit(_sysstatus, LEN_SYS_STATUS, RXSFDTO_BIT));
 }
 
 bool DW1000Class::isClockProblem() {
@@ -1436,15 +1528,9 @@ bool DW1000Class::isClockProblem() {
   return false;
 }
 
-void DW1000Class::clearAllStatusHARD() {
-  memset(_sysstatus, 1, LEN_SYS_STATUS);
-  writeBytes(SYS_STATUS, NO_SUB, _sysstatus, LEN_SYS_STATUS);
-  memset(_sysstatus, 0, LEN_SYS_STATUS);
-  writeBytes(SYS_STATUS, NO_SUB, _sysstatus, LEN_SYS_STATUS);
-}
-
 void DW1000Class::clearAllStatus() {
-  memset(_sysstatus, 0, LEN_SYS_STATUS);
+  //Latched bits in status register are reset by writing 1 to them
+  memset(_sysstatus, 0xff, LEN_SYS_STATUS);
   writeBytes(SYS_STATUS, NO_SUB, _sysstatus, LEN_SYS_STATUS);
 }
 
@@ -1502,7 +1588,7 @@ float DW1000Class::getFirstPathPower() {
   N = (((uint16_t) rxFrameInfo[2] >> 4) & 0xFF)
       | ((uint16_t) rxFrameInfo[3] << 4);
   if (_pulseFrequency == TX_PULSE_FREQ_16MHZ) {
-    A = 115.72;
+    A = 113.77;
     corrFac = 2.3334;
   } else {
     A = 121.74;
@@ -1533,7 +1619,7 @@ float DW1000Class::getReceivePower() {
   N = (((uint16_t) rxFrameInfo[2] >> 4) & 0xFF)
       | ((uint16_t) rxFrameInfo[3] << 4);
   if (_pulseFrequency == TX_PULSE_FREQ_16MHZ) {
-    A = 115.72;
+    A = 113.77;
     corrFac = 2.3334;
   } else {
     A = 121.74;
@@ -1593,7 +1679,7 @@ void DW1000Class::setBit(uint8_t data[], uint16_t n, uint16_t bit, bool val) {
  * @param bit
  * 		The position of the bit to be checked.
  */
-bool DW1000Class::getBit(uint8_t const data[], uint16_t n, uint16_t bit) {
+bool DW1000Class::getBit(uint8_t data[], uint16_t n, uint16_t bit) {
   uint16_t idx;
   uint8_t shift;
 
@@ -1816,8 +1902,8 @@ void DW1000Class::enableAllLeds(void) {
   dat[1] = 0x01;  //blink enable
   dat[0] = 0x10;  //blink time count
 //  reg = 0x00 00 01 10ul;
-  writeBytes(PMSC, PMSC_LEDC, dat, 4);
-//  dwSpiWrite32(dev, PMSC, PMSC_LEDC, reg);
+  writeBytes(PMSC, PMSC_LEDC_SUB, dat, 4);
+//  dwSpiWrite32(dev, PMSC, PMSC_LEDC_SUB, reg);
 
   // Trigger a manual blink of the LEDs for test
   dat[3] |= 0x00;
@@ -1825,15 +1911,15 @@ void DW1000Class::enableAllLeds(void) {
   dat[1] |= 0x00;
   dat[0] |= 0x00;
 //  reg |= 0x00 0f 00 00ul;
-  writeBytes(PMSC, PMSC_LEDC, dat, 4);
-//  dwSpiWrite32(dev, PMSC, PMSC_LEDC, reg);
+  writeBytes(PMSC, PMSC_LEDC_SUB, dat, 4);
+//  dwSpiWrite32(dev, PMSC, PMSC_LEDC_SUB, reg);
   dat[3] &= ~0x00;
   dat[2] &= ~0x0f;
   dat[1] &= ~0x00;
   dat[0] &= ~0x00;
 //  reg &= ~0x00 0f 00 00ul;
-//  dwSpiWrite32(dev, PMSC, PMSC_LEDC, reg);
-  writeBytes(PMSC, PMSC_LEDC, dat, 4);
+//  dwSpiWrite32(dev, PMSC, PMSC_LEDC_SUB, reg);
+  writeBytes(PMSC, PMSC_LEDC_SUB, dat, 4);
 }
 
 void DW1000Class::printStatus() {
