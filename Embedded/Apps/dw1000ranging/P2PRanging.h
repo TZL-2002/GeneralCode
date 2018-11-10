@@ -35,20 +35,23 @@ class P2PRanging {
 
   static int Initialize(uint8_t deviceId, uint16_t networkId);
 
-  static void SetVerbose(bool v) { _verbose = v;};
+  static void SetVerbose(bool v) {
+    _verbose = v;
+  }
+  ;
 
   static void LoopFunction(void);
 
-  static bool HaveNewResult(){
+  static bool HaveNewResult() {
     return _haveNewResult;
   }
 
-  static ranging_report_s GetLatestResult(){
+  static ranging_report_s GetLatestResult() {
     _haveNewResult = false;
     return _rangingRept;
   }
 
-  static void SetNewRangingRequest(uint8_t targetId){
+  static void SetNewRangingRequest(uint8_t targetId) {
     _newRangingRequestId = targetId;
   }
 
@@ -59,7 +62,7 @@ class P2PRanging {
 
   inline static float CalibratedRange(uint32_t raw_range_um) {
     // Converts raw range measurements in [um] to calibrated range measurements in [m].
-    return _rangingScale * (float(raw_range_um)*1e-6f) + _rangingBias;
+    return _rangingScale * (float(raw_range_um) * 1e-6f) + _rangingBias;
   }
 
  private:
@@ -151,7 +154,7 @@ class P2PRanging {
   static ranging_report_s _rangingRept;
 
   static float _rangingBias;  // in [m]
-  static float _rangingScale; // dimensionless
+  static float _rangingScale;  // dimensionless
 //  static uint8_t _resultTargetId;
 //  static float _resultRange;
 //  static float _resultTargetPos[3];
