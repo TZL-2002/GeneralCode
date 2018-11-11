@@ -179,15 +179,14 @@ int P2PRanging::Initialize(uint8_t deviceId, uint16_t networkId) {
       P2PRanging::handleReceiveTimestampAvailable);
 
   DW1000.interruptOnReceived(true);
+  DW1000.interruptOnSent(true);
+  DW1000.interruptOnReceiveFailed(true);
+  DW1000.interruptOnAutomaticAcknowledgeTrigger(true);
+  DW1000.setReceiverAutoReenable(true);
+
 //	DW1000.interruptOnReceiveFailed(true);
 //	DW1000.interruptOnReceiveTimeout(true);
-  DW1000.interruptOnSent(true);
-
-  //try:
-  DW1000.interruptOnReceiveFailed(false);
-  DW1000.interruptOnReceiveTimestampAvailable(false);
-  DW1000.interruptOnAutomaticAcknowledgeTrigger(false);
-  DW1000.setReceiverAutoReenable(true);
+//  DW1000.interruptOnReceiveTimestampAvailable(false);
 
   DW1000.writeSystemEventMaskRegister();
   resetInactive();
