@@ -164,7 +164,7 @@ int P2PRanging::Initialize(uint8_t deviceId, uint16_t networkId) {
   DW1000.setDefaults();
   DW1000.setDeviceAddress(uint16_t(_myId));
   DW1000.setNetworkId(_networkId);
-  DW1000.enableMode(DW1000.MODE_SHORTDATA_FAST_ACCURACY);  //mwm TODO why do other modes fail???
+//  DW1000.enableMode(DW1000.MODE_SHORTDATA_FAST_ACCURACY); just change default value in driver
   DW1000.commitConfiguration();
 
   DW1000.enableAllLeds();
@@ -267,7 +267,7 @@ void P2PRanging::transmitRangingInit() {
   _txData[MSG_FIELD_SENDER_ID] = _myId;
   _txData[MSG_FIELD_TARGET_ID] = _commPartnerId;
   // delay the same amount as ranging tag
-  DW1000Time deltaTime = DW1000Time(DELAY_TIME_US, DW1000Time::MICROSECONDS);
+  DW1000Time deltaTime = DW1000Time(DELAY_TIME_us, DW1000Time::MICROSECONDS);
   DW1000.setDelay(deltaTime);
   DW1000.setData(_txData, LEN_DATA);
   DW1000.startTransmit();
@@ -287,7 +287,7 @@ void P2PRanging::transmitRangingReply1() {
   _txData[MSG_FIELD_SENDER_ID] = _myId;
   _txData[MSG_FIELD_TARGET_ID] = _commPartnerId;
   // delay the same amount as ranging tag
-  DW1000Time deltaTime = DW1000Time(DELAY_TIME_US, DW1000Time::MICROSECONDS);
+  DW1000Time deltaTime = DW1000Time(DELAY_TIME_us, DW1000Time::MICROSECONDS);
   DW1000.setDelay(deltaTime);
   DW1000.setData(_txData, LEN_DATA);
   DW1000.startTransmit();
@@ -303,7 +303,7 @@ void P2PRanging::transmitRangingReply2() {
   _txData[MSG_FIELD_SENDER_ID] = _myId;
   _txData[MSG_FIELD_TARGET_ID] = _commPartnerId;
   // delay sending the message and remember expected future sent timestamp
-  DW1000Time deltaTime = DW1000Time(DELAY_TIME_US, DW1000Time::MICROSECONDS);
+  DW1000Time deltaTime = DW1000Time(DELAY_TIME_us, DW1000Time::MICROSECONDS);
   _timeRangingReply2Sent = DW1000.setDelay(deltaTime);
   _timeRangingInitSent.getTimestamp(&_txData[MSG_FIELD_DATA_START]);
   _timeRangingReply1Received.getTimestamp(&_txData[MSG_FIELD_DATA_START] + 5);
@@ -324,13 +324,12 @@ void P2PRanging::transmitRangeReport(const uint32_t curRange_um) {
   // write final ranging result
   memcpy(&_txData[MSG_FIELD_DATA_START], &curRange_um, 4);
   // delay the same amount as ranging tag
-  DW1000Time deltaTime = DW1000Time(DELAY_TIME_US, DW1000Time::MICROSECONDS);
+  DW1000Time deltaTime = DW1000Time(DELAY_TIME_us, DW1000Time::MICROSECONDS);
   DW1000.setDelay(deltaTime);
   DW1000.setData(_txData, LEN_DATA);
   DW1000.startTransmit();
   _numMsgSentInit++;
   _expectedMsg = MSG_RANGING_INIT;
-  //NOTE: cannot reset here, would cancel transmission resetInactive();
 }
 
 void P2PRanging::transmitRangeFailed() {
@@ -599,7 +598,7 @@ void P2PRanging::runLoop() {
             avgDistanceCount = 0;
           }
         } else {
-          //mwm: do we ever execute this?
+          //mwm: do we ever execute this? Doesn't look like it.
           transmitRangeFailed();
         }
 
@@ -658,30 +657,35 @@ void P2PRanging::runLoop() {
       return;
     }
 
-    //ugly low level hack. It seems there should be a low level timing issue that
-    //doesn't allow the radio to work continuously.
-    //Just workaround to clear everything, and start from the beginning (idle mode).
-    //
-    //Further emperical results: We tested the necessity of the code below when running
-    //the system with a single anchor and CF. Commenting it out resulted in a ~30Hz
-    //increase in the successful ranging rate, as well as +4% increased success in
-    //the (init -> reply1) round of the protocol. However, with this came an
-    //inconsistent but recurring bug of the anchor freezing (and thus halting all
-    //communication until a hard reset on the anchor was performed). Ultimately,
-    //robustness of the protocol is more important than the performance boost,
-    //which is why this code remains here.
-    DW1000.idle();
-    DW1000.clearReceiveStatus();
-    DW1000.writeSystemEventMaskRegister();
-    // sets the radio to default, and restarts the radio permanently every time.
-    rangingReceiver();
+    if (_lastTxMsg != MSG_RANGING_REPORT) {
+      //ugly low level hack. It seems there should be a low level timing issue that
+      //doesn't allow the radio to work continuously.
+      //Just workaround to clear everything, and start from the beginning (idle mode).
+      //
+      //Further emperical results: We tested the necessity of the code below when running
+      //the system with a single anchor and CF. Commenting it out resulted in a ~30Hz
+      //increase in the successful ranging rate, as well as +4% increased success in
+      //the (init -> reply1) round of the protocol. However, with this came an
+      //inconsistent but recurring bug of the anchor freezing (and thus halting all
+      //communication until a hard reset on the anchor was performed). Ultimately,
+      //robustness of the protocol is more important than the performance boost,
+      //which is why this code remains here.
 
-    return;
+    //Note: disallow the hack when we sent a ranging report, just to make sure that
+    //msg actually goes out. 
+      DW1000.idle();
+      DW1000.clearReceiveStatus();
+      DW1000.writeSystemEventMaskRegister();
+      // sets the radio to default, and restarts the radio permanently every time.
+      rangingReceiver();
+
+      return;
+    }
   }
 
   //communication in progress, because we're expecting a message other than init
-  if ((DW1000Class::getCPUTimeMillis() - _lastActivityTime_ms > RESET_PERIOD_MS)
-      || _protocolFailed) {
+  if (((DW1000Class::getCPUTimeMillis() - _lastActivityTime_ms) * 1000
+      > RESET_PERIOD_us) || _protocolFailed) {
     //timeout
     //mean that comms failed!
 

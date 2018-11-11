@@ -27,8 +27,11 @@ class P2PRanging {
 
   enum {  //some constants
     LEN_DATA = 19,
-    RESET_PERIOD_MS = 1,  // TODO: saman: changed it from 3 ms to 1 ms (for now best result: 1ms for quad, ~2-3 ms for anchors)
-    DELAY_TIME_US = 300,
+    //Note: if preamble length is 1024, need a longer delay.
+    // 300us works for 128 preamble
+    // 1200us for 1024. Not tested whether this is tight, though.
+    DELAY_TIME_us = 1200,
+    RESET_PERIOD_us = (DELAY_TIME_us * 2 + DELAY_TIME_us / 2),
   };
 
   P2PRanging();
@@ -38,7 +41,6 @@ class P2PRanging {
   static void SetVerbose(bool v) {
     _verbose = v;
   }
-  ;
 
   static void LoopFunction(void);
 
