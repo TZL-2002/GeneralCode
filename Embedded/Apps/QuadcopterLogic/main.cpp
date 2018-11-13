@@ -537,11 +537,6 @@ int quad_main(int argc, char *argv[]) {
     }
     quadType = Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehId);
 
-    if (quadType == Onboard::QuadcopterConstants::QC_TYPE_INVALID) {
-      printf("Invalid quad type, exiting!\n");
-      return -1;
-    }
-
     //Read the propeller correction factors:
     float propCorr0, propCorr1, propCorr2, propCorr3;
     if (0 != param_get(param_find("PROPCORR_0"), &propCorr0)) {
