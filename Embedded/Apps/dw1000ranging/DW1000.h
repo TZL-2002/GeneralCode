@@ -418,6 +418,18 @@ class __EXPORT DW1000Class {
 
   /* pre-defined modes of operation (3 bytes for data rate, pulse frequency and
    preamble length). */
+  /*
+   * WORK
+   MODE_SHORTDATA_FAST_LOWPOWER[] = { 6800KBPS, 16MHZ, 128 };
+   MODE_SHORTDATA_FAST_ACCURACY[] = { 6800KBPS, 64MHZ, 128 };
+   MODE_LONGDATA_FAST_LOWPOWER[]  = { 6800KBPS, 16MHZ, 1024 };
+   MODE_LONGDATA_FAST_ACCURACY[]  = { 6800KBPS, 64MHZ, 1024 };
+
+   * Don't work (Very rarely works)
+   MODE_LONGDATA_RANGE_ACCURACY[] = {  110KBPS, 64MHZ, 2048 };
+   MODE_LONGDATA_RANGE_LOWPOWER[] = {  110KBPS, 16MHZ, 2048 };
+
+   */
   static constexpr uint8_t MODE_LONGDATA_RANGE_LOWPOWER[] = { TRX_RATE_110KBPS,
       TX_PULSE_FREQ_16MHZ, TX_PREAMBLE_LEN_2048 };
   static constexpr uint8_t MODE_SHORTDATA_FAST_LOWPOWER[] = { TRX_RATE_6800KBPS,
