@@ -537,6 +537,12 @@ int quad_main(int argc, char *argv[]) {
     }
     quadType = Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehId);
 
+    if (quadType == Onboard::QuadcopterConstants::QC_TYPE_INVALID) {
+      //this is used esp. for the UWB anchors.
+      printf("Invalid quad type, exiting!\n");
+      return 0;  //can't return zero, otherwise shell doesn't work
+    }
+
     //Read the propeller correction factors:
     float propCorr0, propCorr1, propCorr2, propCorr3;
     if (0 != param_get(param_find("PROPCORR_0"), &propCorr0)) {
