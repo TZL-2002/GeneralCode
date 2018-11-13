@@ -27,11 +27,14 @@ class P2PRanging {
 
   enum {  //some constants
     LEN_DATA = 19,
-    //Note: if preamble length is 1024, need a longer delay.
-    // 300us works for 128 preamble
-    // 1200us for 1024. Not tested whether this is tight, though.
-    DELAY_TIME_us = 1200,
-    RESET_PERIOD_us = (DELAY_TIME_us * 2 + DELAY_TIME_us / 2),
+    //Tested as working:
+    // Preamble | Delay
+    //----------+--------
+    // 128      |  300
+    // 1024     | 1200
+    //----------+--------
+    MSG_TX_DELAY_TIME_us = 1200,
+    PROTOCOL_TIMEOUT_us = 5000,  //(MSG_TX_DELAY_TIME_us * 2 + MSG_TX_DELAY_TIME_us / 2), //@Xiangyu
   };
 
   P2PRanging();

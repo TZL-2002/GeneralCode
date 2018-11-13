@@ -267,7 +267,8 @@ void P2PRanging::transmitRangingInit() {
   _txData[MSG_FIELD_SENDER_ID] = _myId;
   _txData[MSG_FIELD_TARGET_ID] = _commPartnerId;
   // delay the same amount as ranging tag
-  DW1000Time deltaTime = DW1000Time(DELAY_TIME_us, DW1000Time::MICROSECONDS);
+  DW1000Time deltaTime = DW1000Time(MSG_TX_DELAY_TIME_us,
+                                    DW1000Time::MICROSECONDS);
   DW1000.setDelay(deltaTime);
   DW1000.setData(_txData, LEN_DATA);
   DW1000.startTransmit();
@@ -287,7 +288,8 @@ void P2PRanging::transmitRangingReply1() {
   _txData[MSG_FIELD_SENDER_ID] = _myId;
   _txData[MSG_FIELD_TARGET_ID] = _commPartnerId;
   // delay the same amount as ranging tag
-  DW1000Time deltaTime = DW1000Time(DELAY_TIME_us, DW1000Time::MICROSECONDS);
+  DW1000Time deltaTime = DW1000Time(MSG_TX_DELAY_TIME_us,
+                                    DW1000Time::MICROSECONDS);
   DW1000.setDelay(deltaTime);
   DW1000.setData(_txData, LEN_DATA);
   DW1000.startTransmit();
@@ -303,7 +305,8 @@ void P2PRanging::transmitRangingReply2() {
   _txData[MSG_FIELD_SENDER_ID] = _myId;
   _txData[MSG_FIELD_TARGET_ID] = _commPartnerId;
   // delay sending the message and remember expected future sent timestamp
-  DW1000Time deltaTime = DW1000Time(DELAY_TIME_us, DW1000Time::MICROSECONDS);
+  DW1000Time deltaTime = DW1000Time(MSG_TX_DELAY_TIME_us,
+                                    DW1000Time::MICROSECONDS);
   _timeRangingReply2Sent = DW1000.setDelay(deltaTime);
   _timeRangingInitSent.getTimestamp(&_txData[MSG_FIELD_DATA_START]);
   _timeRangingReply1Received.getTimestamp(&_txData[MSG_FIELD_DATA_START] + 5);
@@ -324,7 +327,8 @@ void P2PRanging::transmitRangeReport(const uint32_t curRange_um) {
   // write final ranging result
   memcpy(&_txData[MSG_FIELD_DATA_START], &curRange_um, 4);
   // delay the same amount as ranging tag
-  DW1000Time deltaTime = DW1000Time(DELAY_TIME_us, DW1000Time::MICROSECONDS);
+  DW1000Time deltaTime = DW1000Time(MSG_TX_DELAY_TIME_us,
+                                    DW1000Time::MICROSECONDS);
   DW1000.setDelay(deltaTime);
   DW1000.setData(_txData, LEN_DATA);
   DW1000.startTransmit();
@@ -685,7 +689,7 @@ void P2PRanging::runLoop() {
 
   //communication in progress, because we're expecting a message other than init
   if (((DW1000Class::getCPUTimeMillis() - _lastActivityTime_ms) * 1000
-      > RESET_PERIOD_us) || _protocolFailed) {
+      > PROTOCOL_TIMEOUT_us) || _protocolFailed) {
     //timeout
     //mean that comms failed!
 
