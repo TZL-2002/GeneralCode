@@ -540,7 +540,7 @@ int quad_main(int argc, char *argv[]) {
     if (quadType == Onboard::QuadcopterConstants::QC_TYPE_INVALID) {
       //this is used esp. for the UWB anchors.
       printf("Invalid quad type, exiting!\n");
-      return 0;  //can't return zero, otherwise shell doesn't work
+      return 0;  //can't return -1, otherwise shell doesn't work
     }
 
     //Read the propeller correction factors:

@@ -424,12 +424,20 @@ class __EXPORT DW1000Class {
    MODE_SHORTDATA_FAST_ACCURACY[] = { 6800KBPS, 64MHZ, 128 };
    MODE_LONGDATA_FAST_LOWPOWER[]  = { 6800KBPS, 16MHZ, 1024 };
    MODE_LONGDATA_FAST_ACCURACY[]  = { 6800KBPS, 64MHZ, 1024 };
-
+   MODE_SHORTDATA_MID_ACCURACY[]  = { 850KBPS, 64MHZ, 128};
+   MODE_LONGDATA_MID_ACCURACY[]   = { 850KBPS, 64MHZ, 1024};
    * Don't work (Very rarely works)
    MODE_LONGDATA_RANGE_ACCURACY[] = {  110KBPS, 64MHZ, 2048 };
    MODE_LONGDATA_RANGE_LOWPOWER[] = {  110KBPS, 16MHZ, 2048 };
 
    */
+  /*
+   From the manual:
+   (1)The higher PRF gives more accuracy on the first path timestamp and
+   perhaps slightly improved operating range,
+   however this comes at the price of additional power consumption.
+   (2)Decrease the TRX_RATE can help increase the data range.
+   * */
   static constexpr uint8_t MODE_LONGDATA_RANGE_LOWPOWER[] = { TRX_RATE_110KBPS,
       TX_PULSE_FREQ_16MHZ, TX_PREAMBLE_LEN_2048 };
   static constexpr uint8_t MODE_SHORTDATA_FAST_LOWPOWER[] = { TRX_RATE_6800KBPS,
@@ -442,6 +450,12 @@ class __EXPORT DW1000Class {
       TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_1024 };
   static constexpr uint8_t MODE_LONGDATA_RANGE_ACCURACY[] = { TRX_RATE_110KBPS,
       TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_2048 };
+
+  static constexpr uint8_t MODE_SHORTDATA_MID_ACCURACY[] = { TRX_RATE_850KBPS,
+      TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_128 };
+  static constexpr uint8_t MODE_LONGDATA_MID_ACCURACY[] = { TRX_RATE_850KBPS,
+      TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_1024 };
+
 
 //private:
 

@@ -80,6 +80,8 @@ constexpr uint8_t DW1000Class::MODE_LONGDATA_FAST_LOWPOWER[];
 constexpr uint8_t DW1000Class::MODE_SHORTDATA_FAST_ACCURACY[];
 constexpr uint8_t DW1000Class::MODE_LONGDATA_FAST_ACCURACY[];
 constexpr uint8_t DW1000Class::MODE_LONGDATA_RANGE_ACCURACY[];
+constexpr uint8_t DW1000Class::MODE_SHORTDATA_MID_ACCURACY[];
+constexpr uint8_t DW1000Class::MODE_LONGDATA_MID_ACCURACY[];
 /*
  const uint8_t DW1000Class::MODE_LONGDATA_RANGE_LOWPOWER[] = {TRX_RATE_110KBPS, TX_PULSE_FREQ_16MHZ, TX_PREAMBLE_LEN_2048};
  const uint8_t DW1000Class::MODE_SHORTDATA_FAST_LOWPOWER[] = {TRX_RATE_6800KBPS, TX_PULSE_FREQ_16MHZ, TX_PREAMBLE_LEN_128};
@@ -1316,7 +1318,7 @@ void DW1000Class::setDefaults() {
     setReceiverAutoReenable(true);
     // default mode when powering up the chip
     // still explicitly selected for later tuning
-    enableMode(MODE_LONGDATA_FAST_ACCURACY);
+    enableMode(MODE_LONGDATA_MID_ACCURACY);
   }
 }
 
