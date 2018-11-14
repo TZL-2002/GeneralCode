@@ -18,10 +18,11 @@
  * Arduino driver library (source file) for the Decawave DW1000 UWB transceiver IC.
  */
 
-#include "../dw1000ranging/DW1000.h"
+#include "DW1000.h"
 
-#include <nuttx/clock.h>
 #include <px4_config.h>
+#include <nuttx/clock.h>
+#include <nuttx/spi/spi.h>
 
 static struct spi_dev_s *spi1;
 
@@ -140,7 +141,7 @@ int DW1000Class::configure(){
 	enableClock(PLL_CLOCK);//mwm as done by bitcraze
 	usleep(5000);// delay(5);
 
-	
+
 	// read the temp and vbat readings from OTP that were recorded during production test
 	// see 6.3.1 OTP memory map
 	uint8_t buf_otp[4];
@@ -169,22 +170,22 @@ int DW1000Class::begin(){ //uint32_t irq, uint32_t rst) {
 	//SPI.begin();
 
 	sched_lock();
-	spi1 = up_spiinitialize(PX4_SPIDEV_EXPANSION_DW1000_PORT);
+  spi1 = stm32_spibus_initialize(PX4_SPIDEV_EXPANSION_DW1000_PORT);
 	if (!spi1) {
 		printf("[boot] FAILED to initialize SPI port 1\r\n");
 		return -1;
 	}
 
-	spi1->ops->select(spi1, (spi_dev_e) PX4_SPIDEV_EXPANSION_DW1000_DEVID, false);
+  spi1->ops->select(spi1, PX4_SPIDEV_EXPANSION_DW1000_DEVID, false);
 	usleep(5000);
-	spi1->ops->select(spi1, (spi_dev_e) PX4_SPIDEV_EXPANSION_DW1000_DEVID, true);
+  spi1->ops->select(spi1, PX4_SPIDEV_EXPANSION_DW1000_DEVID, true);
 	usleep(5000);
 
 	// Default SPI1 to 1MHz and de-assert the known chip selects.
 	spi1->ops->setfrequency(spi1, SLOW_SPI_FREQ);
     spi1->ops->setbits(spi1, 8);
     spi1->ops->setmode(spi1, SPIDEV_MODE0);
-//	spi1->ops->select(spi1, (spi_dev_e) PX4_SPIDEV_EXPANSION_DW1000_DEVID, true);
+//	spi1->ops->select(spi1, PX4_SPIDEV_EXPANSION_DW1000_DEVID, true);
 	sched_unlock();
 
 	//------------------------------------------//
@@ -197,8 +198,15 @@ int DW1000Class::begin(){ //uint32_t irq, uint32_t rst) {
 	// attach interrupt // TODO throw error if pin is not a interrupt pin
 	//mwmspi attachInterrupt(digitalPinToInterrupt(_irq), DW1000Class::handleInterrupt, RISING); // todo interrupt for ESP8266
 
-    //xcpt_t stm32_gpiosetevent(uint32_t pinset, bool risingedge, bool fallingedge, bool event, xcpt_t func)
-    stm32_gpiosetevent(GPIO_EXPANSION_LPSDECK_IRQ, true, false, false, DW1000Class::handleInterrupt);
+  //int stm32_gpiosetevent(, , , , , void *arg)
+  stm32_gpiosetevent(GPIO_EXPANSION_LPSDECK_IRQ,  //uint32_t pinset
+      true,  //bool risingedge
+      false,  //bool fallingedge
+      false,  //bool event
+      DW1000Class::handleInterrupt,  //xcpt_t func
+      NULL
+      );  //,
+
 
 	return 0;
 }
@@ -663,7 +671,8 @@ void DW1000Class::tune() {
  * #### Interrupt handling ###################################################
  * ######################################################################### */
 
-int  DW1000Class::handleInterrupt(int irq, FAR void *context) {
+int DW1000Class::handleInterrupt(int irq, FAR void *context,
+                                        void* args) {
 	// read current status and handle via callbacks
 	_numInterrupts++;
 	readSystemEventStatusRegister();
@@ -882,7 +891,7 @@ void DW1000Class::getTempAndVbat(float& temp, float& vbat) {
 	uint8_t step5 = 0x00; writeBytes(TX_CAL, NO_SUB, &step5, 1);
 	uint8_t sar_lvbat = 0; readBytes(TX_CAL, 0x03, &sar_lvbat, 1);
 	uint8_t sar_ltemp = 0; readBytes(TX_CAL, 0x04, &sar_ltemp, 1);
-	
+
 	// calculate voltage and temperature
 	vbat = (sar_lvbat - _vmeas3v3) / 173.0f + 3.3f;
 	temp = (sar_ltemp - _tmeas23C) * 1.14f + 23.0f;
@@ -1181,9 +1190,9 @@ void DW1000Class::setPreambleCode(uint8_t preacode) {
 
 void DW1000Class::setDefaults() {
 	if(_deviceMode == TX_MODE) {
-		
+
 	} else if(_deviceMode == RX_MODE) {
-		
+
 	} else if(_deviceMode == IDLE_MODE) {
 		useExtendedFrameLength(false);
 		useSmartPower(false);
@@ -1531,7 +1540,7 @@ float DW1000Class::getReceivePower() {
 void DW1000Class::setBit(uint8_t data[], uint16_t n, uint16_t bit, bool val) {
 	uint16_t idx;
 	uint8_t shift;
-	
+
 	idx = bit/8;
 	if(idx >= n) {
 		return; // TODO proper error handling: out of bounds
@@ -1558,14 +1567,14 @@ void DW1000Class::setBit(uint8_t data[], uint16_t n, uint16_t bit, bool val) {
 bool DW1000Class::getBit(uint8_t const data[], uint16_t n, uint16_t bit) {
 	uint16_t idx;
 	uint8_t  shift;
-	
+
 	idx = bit/8;
 	if(idx >= n) {
 		return false; // TODO proper error handling: out of bounds
 	}
 	uint8_t targetByte = data[idx];
 	shift = bit%8;
-	
+
 	return (targetByte>>shift) & 1;//bitRead(targetByte, shift); // TODO wrong type returned uint8_t instead of bool
 }
 
@@ -1588,7 +1597,7 @@ void DW1000Class::writeValueToBytes(uint8_t data[], int32_t val, uint16_t n) {
 void DW1000Class::readBytes(uint8_t cmd, uint16_t offset, uint8_t data[], uint16_t n) {
 	uint8_t header[3];
 	uint8_t headerLen = 1;
-	
+
 	// build SPI header
 	if(offset == NO_SUB) {
 		header[0] = READ | cmd;
@@ -1610,9 +1619,9 @@ void DW1000Class::readBytes(uint8_t cmd, uint16_t offset, uint8_t data[], uint16
 	sched_lock();
     memcpy(spiTxBuffer, header, headerLen);
     memset(spiTxBuffer+headerLen, 0, n);
-	spi1->ops->select(spi1, (spi_dev_e) PX4_SPIDEV_EXPANSION_DW1000_DEVID, true);
+  spi1->ops->select(spi1, PX4_SPIDEV_EXPANSION_DW1000_DEVID, true);
 	spi1->ops->exchange(spi1, spiTxBuffer, spiRxBuffer, headerLen+n);
-	spi1->ops->select(spi1, (spi_dev_e) PX4_SPIDEV_EXPANSION_DW1000_DEVID, false);
+  spi1->ops->select(spi1, PX4_SPIDEV_EXPANSION_DW1000_DEVID, false);
     memcpy(data, spiRxBuffer+headerLen, n);
 	sched_unlock();
 }
@@ -1621,7 +1630,7 @@ void DW1000Class::readBytes(uint8_t cmd, uint16_t offset, uint8_t data[], uint16
 // TODO why always 4 bytes? can be different, see p. 58 table 10 otp memory map
 void DW1000Class::readBytesOTP(uint16_t address, uint8_t data[]) {
 	uint8_t addressBytes[LEN_OTP_ADDR];
-	
+
 	// p60 - 6.3.3 Reading a value from OTP memory
 	// bytes of address
 	addressBytes[0] = (address & 0xFF);
@@ -1659,7 +1668,7 @@ void DW1000Class::writeByte(uint8_t cmd, uint16_t offset, uint8_t data) {
 void DW1000Class::writeBytes(uint8_t cmd, uint16_t offset, uint8_t data[], uint16_t data_size) {
 	uint8_t header[3];
 	uint8_t  headerLen = 1;
-	
+
 	// TODO proper error handling: address out of bounds
 	// build SPI header
 	if(offset == NO_SUB) {
@@ -1682,9 +1691,9 @@ void DW1000Class::writeBytes(uint8_t cmd, uint16_t offset, uint8_t data[], uint1
 	sched_lock();
     memcpy(spiTxBuffer, header, headerLen);
     memcpy(spiTxBuffer+headerLen, data, data_size);
-	spi1->ops->select(spi1, (spi_dev_e) PX4_SPIDEV_EXPANSION_DW1000_DEVID, true);
+  spi1->ops->select(spi1, PX4_SPIDEV_EXPANSION_DW1000_DEVID, true);
 	spi1->ops->exchange(spi1, spiTxBuffer, spiRxBuffer, headerLen+data_size);
-	spi1->ops->select(spi1, (spi_dev_e) PX4_SPIDEV_EXPANSION_DW1000_DEVID, false);
+  spi1->ops->select(spi1, PX4_SPIDEV_EXPANSION_DW1000_DEVID, false);
 	sched_unlock();
 }
 

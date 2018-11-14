@@ -45,10 +45,10 @@
 
 #include <nuttx/sched.h>
 
-#include <systemlib/systemlib.h>
+//#include <systemlib/systemlib.h>
 #include <systemlib/err.h>
-#include <systemlib/perf_counter.h>
-#include <systemlib/param/param.h>
+#include <perf/perf_counter.h>
+#include <parameters/param.h>
 
 #include <drivers/drv_hrt.h>
 

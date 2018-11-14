@@ -105,7 +105,7 @@ int raw_radio_main(int argc, char *argv[])
 				orb_copy(ORB_ID(radio_received), radio_received_fd, &raw);
 				char str[32];
 				memset(&str, 0, sizeof(str));
-				for (int j = 0; j < sizeof(raw.data); j++) {
+        for (unsigned j = 0; j < sizeof(raw.data); j++) {
 					if (raw.data[j] > 0 && raw.data[j] < 128) {
 						str[j] = raw.data[j];
 					}
@@ -114,7 +114,7 @@ int raw_radio_main(int argc, char *argv[])
 				// printf("%s", str);
 				numPackets++;
 				printf("Num packets = %d, ", (int)(numPackets));
-				for (int j = 0; j < sizeof(raw.data); j++) {
+        for (size_t j = 0; j < sizeof(raw.data); j++) {
 					printf("%.3f,", (double) (decode_js_value(raw.data[j])));
 				}
 				printf("\n");

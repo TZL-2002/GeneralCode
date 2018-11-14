@@ -5,6 +5,7 @@ px4_add_module(
 	MODULE Apps__dw1000ranging
 	COMPILE_FLAGS
         -D_MICROCONTROLLER
+        -fpermissive
 	MAIN ranging
 	STACK_MAIN 2000
 	SRCS

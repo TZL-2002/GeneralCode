@@ -12,7 +12,7 @@ set(config_module_list
     Apps/send_floats
     Apps/TrajectoryGeneratorExample
     
-    lib/Common
-    lib/Components
+		# lib/Common
+		# lib/Components
     )
     

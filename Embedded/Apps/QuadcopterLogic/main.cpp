@@ -14,10 +14,9 @@
 #include <px4_tasks.h>
 #include <px4_posix.h>
 
-#include <systemlib/systemlib.h>
-#include <systemlib/perf_counter.h>
+#include <perf/perf_counter.h>
 #include <systemlib/err.h>
-#include <systemlib/param/param.h>
+#include <parameters/param.h>
 
 #include <uORB/uORB.h>
 #include <uORB/topics/battery_status.h>
@@ -31,6 +30,7 @@
 #include <uORB/topics/radio_send_ready.h>
 
 #include <drivers/drv_led.h> // to turn on red LED for flight...
+#include <drivers/drv_board_led.h> // to turn on red LED for flight...
 __BEGIN_DECLS
 extern void led_on(int led);
 extern void led_off(int led);
@@ -449,9 +449,9 @@ int logicThread(int argc, char *argv[]) {
 
           if ((KILLED_BLINK_FREQ * loopCounter) % ONBOARD_FREQUENCY
               < int(KILLED_BLINK_DUTY_CYCLE * ONBOARD_FREQUENCY)) {
-            led_on(LED_RED);
+            //led_on(LED_RED);
           } else {
-            led_off(LED_RED);
+            //led_off(LED_RED);
           }
         }
           break;
@@ -466,17 +466,17 @@ int logicThread(int argc, char *argv[]) {
           if (curCycle < int(logic.GetFirstPanicReason())) {
             if ((BLINK_FREQ * loopCounter) % ONBOARD_FREQUENCY
                 < (ONBOARD_FREQUENCY / 2)) {
-              led_on(LED_RED);
+              //led_on(LED_RED);
             } else {
-              led_off(LED_RED);
+              //led_off(LED_RED);
             }
           } else {
-            led_off(LED_RED);
+            //led_off(LED_RED);
           }
         }
           break;
         default:
-          led_off(LED_RED);
+          //led_off(LED_RED);
           break;
       }
     }

@@ -1,6 +1,6 @@
 #include "P2PRanging.h"
 
-#include <systemlib/perf_counter.h>
+#include <perf/perf_counter.h>
 #include <drivers/drv_hrt.h>
 
 #include "DW1000.h"
@@ -453,7 +453,7 @@ void P2PRanging::runLoop() {
     }
 
     if (msgId != _expectedMsg && msgId != MSG_RANGING_INIT) {
-      // Received unexpected message. Starting protocol over 
+      // Received unexpected message. Starting protocol over
       // causes permanent drop in ranging rate that cannot be
       // recovered until a hard reset on the CF is done. Ignoring
       // and proceeding as if this were the expected message
@@ -479,6 +479,9 @@ void P2PRanging::runLoop() {
         case MSG_RANGING_FAILED:
           countMsgRx_UNEXPECTED_FAILED++;
           break;
+        default:
+          //nothing
+          break;
       }
 
       switch(_expectedMsg) {
@@ -494,11 +497,14 @@ void P2PRanging::runLoop() {
         case MSG_RANGING_REPORT:
           expected_report++;
           break;
+        default:
+          //nothing
+          break;
       }
 
       _numUnexpectedMsg++;
     }
-    
+
     switch (msgId) {
       case MSG_RANGING_INIT:
         countMsgRx_MSG_RANGING_INIT++;
@@ -632,7 +638,9 @@ void P2PRanging::runLoop() {
         _numRangingsCompletedReceived++;
         break;
 
-        //Don't check for MSG_RANGING_FAILED case here because never occurs
+      case MSG_RANGING_FAILED:
+        //Should never occur
+        break;
     }
 
     perf_end(pc_time_loopRxSec);
@@ -653,8 +661,8 @@ void P2PRanging::runLoop() {
     //Further emperical results: We tested the necessity of the code below when running
     //the system with a single anchor and CF. Commenting it out resulted in a ~30Hz
     //increase in the successful ranging rate, as well as +4% increased success in
-    //the (init -> reply1) round of the protocol. However, with this came an 
-    //inconsistent but recurring bug of the anchor freezing (and thus halting all 
+    //the (init -> reply1) round of the protocol. However, with this came an
+    //inconsistent but recurring bug of the anchor freezing (and thus halting all
     //communication until a hard reset on the anchor was performed). Ultimately,
     //robustness of the protocol is more important than the performance boost,
     //which is why this code remains here.
@@ -795,7 +803,7 @@ void P2PRanging::printStatus() {
   printf("\t\t expected_reply1: %d\n", expected_reply1);
   printf("\t\t expected_reply2: %d\n", expected_reply2);
   printf("\t\t expected_report: %d\n", expected_report);
-  
+
   printf("\tNum unexpected messages = %d\n", _numUnexpectedMsg);
 
   printf("----DW1000 driver status----\n");
