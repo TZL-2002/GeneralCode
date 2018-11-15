@@ -1152,8 +1152,11 @@ void DW1000Class::commitConfiguration() {
   // TODO clean up code + antenna delay/calibration API
   // TODO setter + check not larger two bytes integer
   uint8_t antennaDelayBytes[LEN_STAMP];
-  writeValueToBytes(antennaDelayBytes, 16384, LEN_STAMP);
-  _antennaDelay.setTimestamp(antennaDelayBytes);
+  static const float ANTENNA_DELAY_DIST_CORR = 26e-3f;  //offset in measurements [m]
+
+  _antennaDelay.setTimestampFromDistance(
+      (154.445f - ANTENNA_DELAY_DIST_CORR) / 2.0f);
+  _antennaDelay.getTimestamp(antennaDelayBytes);
   writeBytes(TX_ANTD, NO_SUB, antennaDelayBytes, LEN_TX_ANTD);
   writeBytes(LDE_IF, LDE_RXANTD_SUB, antennaDelayBytes, LEN_LDE_RXANTD);
 }
@@ -1477,7 +1480,7 @@ void DW1000Class::correctTimestamp(DW1000Time& timestamp) {
   adjustmentTime.setTimestamp(
       (int16_t) (rangeBias * DW1000Time::DISTANCE_OF_RADIO_INV * 0.001f));
   // apply correction
-  timestamp -= adjustmentTime;
+  timestamp += adjustmentTime;
 }
 
 void DW1000Class::getSystemTimestamp(DW1000Time& time) {
