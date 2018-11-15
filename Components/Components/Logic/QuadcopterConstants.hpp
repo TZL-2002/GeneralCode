@@ -194,9 +194,11 @@ class QuadcopterConstants {
         valid = true;
         break;
       case QC_TYPE_CF_MINIQUAD:
-        mass = 0.150;  // [kg]
-        inertia_xx = 92.7e-6f;  // Measured from CAD, [kg*m^2]
-        inertia_zz = 167.57e-6f;
+        mass = 0.300;  // [kg]
+        //inertia_xx = 92.7e-6f;  // Measured from CAD, [kg*m^2]
+        inertia_xx = 300e-6f;     // Estimated using parallel axis theorem for 300 g payload
+        //inertia_zz = 167.57e-6f;
+        inertia_zz = 267e-6f;  // Estimated using parallel axis theorem for 300 g payload
         armLength = 65e-3f;  //[m]
 
         IMU_yaw = 0;   //[rad]
