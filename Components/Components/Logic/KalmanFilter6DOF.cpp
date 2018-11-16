@@ -247,7 +247,7 @@ void KalmanFilter6DOF::UpdateWithRangeMeasurement(Vec3f const targetPosition,
   }
 
   //Test for NaN in range:
-  if (isnan(range)) {
+  if (range == range) {
     return;
   }
 

@@ -170,7 +170,7 @@ int DW1000Class::begin(){ //uint32_t irq, uint32_t rst) {
 	//SPI.begin();
 
 	sched_lock();
-  spi1 = stm32_spibus_initialize(PX4_SPIDEV_EXPANSION_DW1000_PORT);
+  spi1 = stm32_spibus_initialize(PX4_SPI_BUS_EXPANSION);
 	if (!spi1) {
 		printf("[boot] FAILED to initialize SPI port 1\r\n");
 		return -1;
@@ -183,9 +183,8 @@ int DW1000Class::begin(){ //uint32_t irq, uint32_t rst) {
 
 	// Default SPI1 to 1MHz and de-assert the known chip selects.
 	spi1->ops->setfrequency(spi1, SLOW_SPI_FREQ);
-    spi1->ops->setbits(spi1, 8);
-    spi1->ops->setmode(spi1, SPIDEV_MODE0);
-//	spi1->ops->select(spi1, PX4_SPIDEV_EXPANSION_DW1000_DEVID, true);
+  spi1->ops->setbits(spi1, 8);
+  spi1->ops->setmode(spi1, SPIDEV_MODE0);
 	sched_unlock();
 
 	//------------------------------------------//

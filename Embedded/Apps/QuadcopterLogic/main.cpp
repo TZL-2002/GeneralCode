@@ -449,9 +449,9 @@ int logicThread(int argc, char *argv[]) {
 
           if ((KILLED_BLINK_FREQ * loopCounter) % ONBOARD_FREQUENCY
               < int(KILLED_BLINK_DUTY_CYCLE * ONBOARD_FREQUENCY)) {
-            //led_on(LED_RED);
+            led_on(LED_RED);
           } else {
-            //led_off(LED_RED);
+            led_off(LED_RED);
           }
         }
           break;
@@ -466,17 +466,17 @@ int logicThread(int argc, char *argv[]) {
           if (curCycle < int(logic.GetFirstPanicReason())) {
             if ((BLINK_FREQ * loopCounter) % ONBOARD_FREQUENCY
                 < (ONBOARD_FREQUENCY / 2)) {
-              //led_on(LED_RED);
+              led_on(LED_RED);
             } else {
-              //led_off(LED_RED);
+              led_off(LED_RED);
             }
           } else {
-            //led_off(LED_RED);
+            led_off(LED_RED);
           }
         }
           break;
         default:
-          //led_off(LED_RED);
+          led_off(LED_RED);
           break;
       }
     }
@@ -520,6 +520,11 @@ int quad_main(int argc, char *argv[]) {
       vehId = 0;
     }
     quadType = Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehId);
+
+    if (quadType == Onboard::QuadcopterConstants::QC_TYPE_INVALID) {
+      printf("Invalid quad type (change vehicle ID to fix). Exiting.\n");
+      return 0;
+    }
 
     //Read the propeller correction factors:
     float propCorr0, propCorr1, propCorr2, propCorr3;
