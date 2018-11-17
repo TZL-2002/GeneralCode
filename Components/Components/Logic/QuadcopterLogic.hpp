@@ -24,6 +24,7 @@ class QuadcopterLogic {
 
   }
 
+  void ResetCounters(void);
   void Initialise(QuadcopterConstants::QuadcopterType type, uint8_t vehId);
 
   void Run();

@@ -6,7 +6,6 @@ using namespace Onboard;
 QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
                                  float onboardLogicPeriod)
     : _timer(timer),
-      _cycleCounter(0),
       _onboardPeriod(onboardLogicPeriod),
       _radioCmdPeriod(0.02f),
       _kf(timer),
@@ -17,7 +16,11 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
       _monitorUWBEstimatorResets(timer),
       _battThresholdCriticalVoltage(1e3f),
       _battThresholdWarningVoltage(1e3f) {
+  ResetCounters();
+}
 
+void QuadcopterLogic::ResetCounters(void) {
+  _cycleCounter = 0;
   for (int i = 0; i < 4; i++) {
     _desMotorSpeeds[i] = 0;
     _desMotorForcesForTelemetry[i] = 0;
@@ -93,6 +96,7 @@ QuadcopterLogic::QuadcopterLogic(BaseTimer* const timer,
 
 void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
                                  uint8_t vehId) {
+  ResetCounters();
   //control (tuning) parameters:
 
   const float lowPassFilter_accel_cutoff = 100.0f;  //[rad/s] well below the control time constants.
@@ -142,8 +146,8 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
                             consts.inertiaMatrix);
   _mixer.SetParameters(quadArmLength, propellerThrustFromSpeedSqr,
                        propellerTorqueFromThrust, prop0SpinDir,
-                       consts.maxThrustPerPropeller, consts.minThrustPerPropeller,
-                       consts.maxCmdTotalThrust);
+                       consts.maxThrustPerPropeller,
+                       consts.minThrustPerPropeller, consts.maxCmdTotalThrust);
 
   _timer.Reset();
 
