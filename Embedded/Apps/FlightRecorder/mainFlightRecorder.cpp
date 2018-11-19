@@ -44,7 +44,8 @@ static HardwareTimer hwtimer;
 int32_t vehId = 0;
 
 #pragma pack(push, 1)
-struct LogStructQuad {
+struct LogStruct {
+  uint8_t packetsPresent;
   uint32_t time_ms;
   float sensor_acc_x;
   float sensor_acc_y;
@@ -76,11 +77,7 @@ struct LogStructQuad {
   float quad_cmd_debug_float_3;
   float quad_cmd_debug_float_4;
   float quad_cmd_debug_float_5;
-};
-#pragma pack(pop)
 
-#pragma pack(push, 1)
-struct LogStructRadioCmd {
   uint8_t radioCmd_type;
   uint8_t radioCmd_flags;
   float radioCmd_floats_0;
@@ -93,17 +90,9 @@ struct LogStructRadioCmd {
   float radioCmd_floats_7;
   float radioCmd_floats_8;
   float radioCmd_floats_9;
-};
-#pragma pack(pop)
 
-#pragma pack(push, 1)
-struct LogStructUWBRequest {
   uint8_t uwb_request_id;
-};
-#pragma pack(pop)
 
-#pragma pack(push, 1)
-struct LogStructUWBResponse {
   uint8_t uwb_responder_id;
   float uwb_responder_range;
 };
@@ -153,44 +142,6 @@ int flightrecorder_thread(int argc, char *argv[]) {
   }
   leave_critical_section(flags);
 
-  //Load the accelerometer corrections:
-  // TODO FIXME: this should move to the driver...
-  struct {
-    Vec3f b;
-    Vec3f k;
-  } accCorr;
-
-  bool loadSuccess = true;
-  if (0 != param_get(param_find("CALIBACC_BX"), &accCorr.b.x)) {
-    loadSuccess = false;
-    printf("Failed to get param <CALIBACC_BX>\n");
-  }
-  if (0 != param_get(param_find("CALIBACC_BY"), &accCorr.b.y)) {
-    loadSuccess = false;
-    printf("Failed to get param <CALIBACC_BY>\n");
-  }
-  if (0 != param_get(param_find("CALIBACC_BZ"), &accCorr.b.z)) {
-    loadSuccess = false;
-    printf("Failed to get param <CALIBACC_BZ>\n");
-  }
-  if (0 != param_get(param_find("CALIBACC_KX"), &accCorr.k.x)) {
-    loadSuccess = false;
-    printf("Failed to get param <CALIBACC_KX>\n");
-  }
-  if (0 != param_get(param_find("CALIBACC_KY"), &accCorr.k.y)) {
-    loadSuccess = false;
-    printf("Failed to get param <CALIBACC_KY>\n");
-  }
-  if (0 != param_get(param_find("CALIBACC_KZ"), &accCorr.k.z)) {
-    loadSuccess = false;
-    printf("Failed to get param <CALIBACC_KZ>\n");
-  }
-
-  if (!loadSuccess) {
-    printf("Failed to load params!\n");
-    return -1;
-  }
-
   hiperlab_quad_log_s qLog;
   bool updated;
 
@@ -201,6 +152,7 @@ int flightrecorder_thread(int argc, char *argv[]) {
 
   const unsigned POLL_TIMEOUT_ms = 50;  //We don't really use this
 
+  static LogStruct l;
   thread_running = true;
   while (thread_running) {
     int poll_ret = px4_poll(fds, 1, POLL_TIMEOUT_ms);
@@ -215,72 +167,67 @@ int flightrecorder_thread(int argc, char *argv[]) {
     if (updated) {
       orb_copy(ORB_ID(hiperlab_quad_log), orb_sub_quadLogger, &qLog);
 
-      uint8_t packetsPresent = 0;
-
-      LogStructQuad lQuad;
-      lQuad.time_ms = qLog.time_ms;
-      lQuad.sensor_acc_x = qLog.sensor_acc_x;
-      lQuad.sensor_acc_y = qLog.sensor_acc_y;
-      lQuad.sensor_acc_z = qLog.sensor_acc_z;
-      lQuad.sensor_gyro_x = qLog.sensor_gyro_x;
-      lQuad.sensor_gyro_y = qLog.sensor_gyro_y;
-      lQuad.sensor_gyro_z = qLog.sensor_gyro_z;
-      lQuad.sensor_imu_temp = qLog.sensor_imu_temp;
-      lQuad.sensor_baro_press = qLog.sensor_baro_press;
-      lQuad.sensor_batt_volt = qLog.sensor_batt_volt;
-      lQuad.sensor_batt_current = qLog.sensor_batt_current;
-      lQuad.quad_est_pos_x = qLog.quad_est_pos_x;
-      lQuad.quad_est_pos_y = qLog.quad_est_pos_y;
-      lQuad.quad_est_pos_z = qLog.quad_est_pos_z;
-      lQuad.quad_est_vel_x = qLog.quad_est_vel_x;
-      lQuad.quad_est_vel_y = qLog.quad_est_vel_y;
-      lQuad.quad_est_vel_z = qLog.quad_est_vel_z;
-      lQuad.quad_est_att_1 = qLog.quad_est_att_1;
-      lQuad.quad_est_att_2 = qLog.quad_est_att_2;
-      lQuad.quad_est_att_3 = qLog.quad_est_att_3;
-      lQuad.quad_cmd_mot_spd_0 = qLog.quad_cmd_mot_spd_0;
-      lQuad.quad_cmd_mot_spd_1 = qLog.quad_cmd_mot_spd_1;
-      lQuad.quad_cmd_mot_spd_2 = qLog.quad_cmd_mot_spd_2;
-      lQuad.quad_cmd_mot_spd_3 = qLog.quad_cmd_mot_spd_3;
-      lQuad.quad_cmd_debug_float_0 = qLog.quad_cmd_debug_float_0;
-      lQuad.quad_cmd_debug_float_1 = qLog.quad_cmd_debug_float_1;
-      lQuad.quad_cmd_debug_float_2 = qLog.quad_cmd_debug_float_2;
-      lQuad.quad_cmd_debug_float_3 = qLog.quad_cmd_debug_float_3;
-      lQuad.quad_cmd_debug_float_4 = qLog.quad_cmd_debug_float_4;
-      lQuad.quad_cmd_debug_float_5 = qLog.quad_cmd_debug_float_5;
-      lQuad.quad_state = qLog.quad_state;
+      l.packetsPresent = 0;
+      l.time_ms = qLog.time_ms;
+      l.sensor_acc_x = qLog.sensor_acc_x;
+      l.sensor_acc_y = qLog.sensor_acc_y;
+      l.sensor_acc_z = qLog.sensor_acc_z;
+      l.sensor_gyro_x = qLog.sensor_gyro_x;
+      l.sensor_gyro_y = qLog.sensor_gyro_y;
+      l.sensor_gyro_z = qLog.sensor_gyro_z;
+      l.sensor_imu_temp = qLog.sensor_imu_temp;
+      l.sensor_baro_press = qLog.sensor_baro_press;
+      l.sensor_batt_volt = qLog.sensor_batt_volt;
+      l.sensor_batt_current = qLog.sensor_batt_current;
+      l.quad_est_pos_x = qLog.quad_est_pos_x;
+      l.quad_est_pos_y = qLog.quad_est_pos_y;
+      l.quad_est_pos_z = qLog.quad_est_pos_z;
+      l.quad_est_vel_x = qLog.quad_est_vel_x;
+      l.quad_est_vel_y = qLog.quad_est_vel_y;
+      l.quad_est_vel_z = qLog.quad_est_vel_z;
+      l.quad_est_att_1 = qLog.quad_est_att_1;
+      l.quad_est_att_2 = qLog.quad_est_att_2;
+      l.quad_est_att_3 = qLog.quad_est_att_3;
+      l.quad_cmd_mot_spd_0 = qLog.quad_cmd_mot_spd_0;
+      l.quad_cmd_mot_spd_1 = qLog.quad_cmd_mot_spd_1;
+      l.quad_cmd_mot_spd_2 = qLog.quad_cmd_mot_spd_2;
+      l.quad_cmd_mot_spd_3 = qLog.quad_cmd_mot_spd_3;
+      l.quad_cmd_debug_float_0 = qLog.quad_cmd_debug_float_0;
+      l.quad_cmd_debug_float_1 = qLog.quad_cmd_debug_float_1;
+      l.quad_cmd_debug_float_2 = qLog.quad_cmd_debug_float_2;
+      l.quad_cmd_debug_float_3 = qLog.quad_cmd_debug_float_3;
+      l.quad_cmd_debug_float_4 = qLog.quad_cmd_debug_float_4;
+      l.quad_cmd_debug_float_5 = qLog.quad_cmd_debug_float_5;
+      l.quad_state = qLog.quad_state;
       numWrittenQuad++;
 
-      LogStructRadioCmd lRadio;
       if (qLog.radioCmd_is_new) {
-        packetsPresent |= 0x01;
-        lRadio.radioCmd_type = qLog.radioCmd_type;
-        lRadio.radioCmd_flags = qLog.radioCmd_flags;
-        lRadio.radioCmd_floats_0 = qLog.radioCmd_floats_0;
-        lRadio.radioCmd_floats_1 = qLog.radioCmd_floats_1;
-        lRadio.radioCmd_floats_2 = qLog.radioCmd_floats_2;
-        lRadio.radioCmd_floats_3 = qLog.radioCmd_floats_3;
-        lRadio.radioCmd_floats_4 = qLog.radioCmd_floats_4;
-        lRadio.radioCmd_floats_5 = qLog.radioCmd_floats_5;
-        lRadio.radioCmd_floats_6 = qLog.radioCmd_floats_6;
-        lRadio.radioCmd_floats_7 = qLog.radioCmd_floats_7;
-        lRadio.radioCmd_floats_8 = qLog.radioCmd_floats_8;
-        lRadio.radioCmd_floats_9 = qLog.radioCmd_floats_9;
+        l.packetsPresent |= 0x01;
+        l.radioCmd_type = qLog.radioCmd_type;
+        l.radioCmd_flags = qLog.radioCmd_flags;
+        l.radioCmd_floats_0 = qLog.radioCmd_floats_0;
+        l.radioCmd_floats_1 = qLog.radioCmd_floats_1;
+        l.radioCmd_floats_2 = qLog.radioCmd_floats_2;
+        l.radioCmd_floats_3 = qLog.radioCmd_floats_3;
+        l.radioCmd_floats_4 = qLog.radioCmd_floats_4;
+        l.radioCmd_floats_5 = qLog.radioCmd_floats_5;
+        l.radioCmd_floats_6 = qLog.radioCmd_floats_6;
+        l.radioCmd_floats_7 = qLog.radioCmd_floats_7;
+        l.radioCmd_floats_8 = qLog.radioCmd_floats_8;
+        l.radioCmd_floats_9 = qLog.radioCmd_floats_9;
         numWrittenRadioCmd++;
       }
 
-      LogStructUWBRequest lUWBRequest;
       if (qLog.uwb_request_is_new) {
-        packetsPresent |= 0x02;
-        lUWBRequest.uwb_request_id = qLog.uwb_request_id;
+        l.packetsPresent |= 0x02;
+        l.uwb_request_id = qLog.uwb_request_id;
         numWrittenUWBRequest++;
       }
 
-      LogStructUWBResponse lUWBResponse;
       if (qLog.uwb_range_is_new) {
-        packetsPresent |= 0x04;
-        lUWBResponse.uwb_responder_id = qLog.uwb_responder_id;
-        lUWBResponse.uwb_responder_range = qLog.uwb_responder_range;
+        l.packetsPresent |= 0x04;
+        l.uwb_responder_id = qLog.uwb_responder_id;
+        l.uwb_responder_range = qLog.uwb_responder_range;
         numWrittenUWBResponse++;
       }
 
@@ -288,38 +235,15 @@ int flightrecorder_thread(int argc, char *argv[]) {
       {
         //hiperlab hack, unclear why we need this, but otherwise we get preempted by UWB(?) //suggests sd card not set up correctly.
         size_t sizeWritten = 0;
-        size_t expectedSize = 0;
         flags = enter_critical_section();
-        sizeWritten += fwrite(&packetsPresent, 1, 1, fp_log);
-        expectedSize += 1;
-
-        sizeWritten += fwrite(&lQuad, sizeof(lQuad), 1, fp_log);
-        expectedSize++;
-
-        if (packetsPresent & 0x01) {
-          sizeWritten += fwrite(&lRadio, sizeof(lRadio), 1, fp_log);
-          expectedSize++;
-        }
-
-        if (packetsPresent & 0x02) {
-          sizeWritten += fwrite(&lUWBRequest, sizeof(lUWBRequest), 1, fp_log);
-          expectedSize++;
-        }
-
-        if (packetsPresent & 0x04) {
-          sizeWritten += fwrite(&lUWBResponse, sizeof(lUWBResponse), 1, fp_log);
-          expectedSize++;
-        }
-
+        sizeWritten += fwrite(&l, sizeof(LogStruct), 1, fp_log);
         //done writing
         leave_critical_section(flags);
 
-        if (sizeWritten != expectedSize) {
+        if (sizeWritten != 1) {
           thread_running = false;
           printf("[flightrecorder] Write failed on a packet [%d/%d]\n",
-                 int(sizeWritten), int(expectedSize));
-          printf("                 Packets present = %d\n",
-                 int(packetsPresent));
+                 int(sizeWritten), int(1));
           print_status();
           return -1;
         }
