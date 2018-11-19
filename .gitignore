@@ -9,3 +9,5 @@ CMakeFiles/*
 lib/*
 bin/*
 *.pydevproject
+/Scripts/ReadFlightrecorderLog/*.log
+/Scripts/ReadFlightrecorderLog/*.pickle

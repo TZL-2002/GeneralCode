@@ -49,6 +49,55 @@ void print_status();
 
 static HardwareTimer hwtimer;
 
+int32_t vehId = 0;
+
+//helper for logging
+template<typename D_TYPE, unsigned BUFF_SIZE = 3> class LogType {
+ public:
+  LogType(uint8_t typeID) {
+    _typeID = typeID;
+    _buffLength = 0;
+    _recentCount = 0;
+  }
+
+  bool AddElement(D_TYPE elIn) {
+    if (IsFull()) {
+      return true;
+    }
+    _recentCount++;
+    _buff[_buffLength] = elIn;
+    _buffLength++;
+    return IsFull();
+  }
+
+  bool WriteBufferToFile(FILE* fp) {
+    size_t sizeWritten = 0;
+    sizeWritten += fwrite(&_typeID, 1, 1, fp);
+    sizeWritten += fwrite(&_buffLength, 1, 1, fp);
+    sizeWritten += fwrite(_buff, sizeof(D_TYPE), _buffLength, fp);
+    bool success = sizeWritten == (_buffLength + 2);
+    _buffLength = 0;
+    return success;
+
+  }
+
+  unsigned GetAndResetCounter(void) {
+    unsigned tmp = _recentCount;
+    _recentCount = 0;
+    return tmp;
+  }
+
+ private:
+  inline bool IsFull(void) {
+    return _buffLength == BUFF_SIZE;
+  }
+
+  D_TYPE _buff[BUFF_SIZE];
+  unsigned _buffLength;
+  unsigned _recentCount;
+  unsigned _typeID;
+};
+
 struct LogStruct_imu {
   uint64_t time;
   float acc_x;
@@ -59,10 +108,12 @@ struct LogStruct_imu {
   float gyro_z;
 };
 
-unsigned numPack_imu = 0;
+LogType<LogStruct_imu, 5> log_imu(1);
+
+unsigned flightRec_numTimeouts = 0;
 
 //LOG FILES:
-FILE *fp_imu = 0;
+FILE *fp_log = 0;
 
 static void usage() {
   printf("usage:\n");
@@ -85,15 +136,15 @@ static int orb_sub_radioSendReady = 0;
 int flightrecorder_thread(int argc, char *argv[]) {
 
   if (!orb_sub_actuatorCmds) {
-    orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
+    orb_sub_actuatorCmds = orb_subscribe(ORB_ID(actuator_direct));
   }
 
   if (!orb_sub_rangingRequest) {
-    orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
+    orb_sub_rangingRequest = orb_subscribe(ORB_ID(ranging_request));
   }
 
   if (!orb_sub_radioSend) {
-    orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
+    orb_sub_radioSend = orb_subscribe(ORB_ID(radio_send));
   }
 
   if (!orb_sub_battery) {
@@ -120,11 +171,23 @@ int flightrecorder_thread(int argc, char *argv[]) {
     orb_sub_radioSendReady = orb_subscribe(ORB_ID(radio_send_ready));
   }
 
-  fp_imu = fopen("/fs/microsd/flightrecorder_accelerometer", "wb");
-  if (!fp_imu) {
-    printf("Failed to open flightrecorder_accelerometer\n");
+  fp_log = fopen("/fs/microsd/flightrecorder.log", "wb");
+  if (!fp_log) {
+    printf("Failed to open flightrecorder.log\n");
     return -1;
   }
+
+  irqstate_t flags = enter_critical_section();
+  //Write vehicle ID and some test characters, to get going
+  fwrite(&vehId, sizeof(vehId), 1, fp_log);
+  {
+    //write test characters:
+    float test_float = float(M_PI);  //make sure we can read floats
+    uint64_t test_uint64 = 3141592653589793238;  //test endedness
+    fwrite(&test_uint64, sizeof(test_uint64), 1, fp_log);
+    fwrite(&test_float, sizeof(test_float), 1, fp_log);
+  }
+  leave_critical_section(flags);
 
   //Load the accelerometer corrections:
   // TODO FIXME: this should move to the driver...
@@ -170,12 +233,24 @@ int flightrecorder_thread(int argc, char *argv[]) {
   ranging_report_s rangingReport;
   bool updated;
 
-  unsigned loopCounter = 0;  // for LEDs
+  //For now, we just tie this to the IMU, log w/ each IMU:
+  px4_pollfd_struct_t fds[1];
+  fds[0].fd = orb_sub_imuAccel;
+  fds[0].events = POLLIN;
+
+  const unsigned IMU_POLL_TIMEOUT_ms = 50;  //We don't really use this
+
   thread_running = true;
   while (thread_running) {
-    usleep(2000);
-    //todo? some sort of wait/poll here...
-    loopCounter++;
+    int poll_ret = px4_poll(fds, 1, IMU_POLL_TIMEOUT_ms);
+
+    if (poll_ret == 0) {
+      flightRec_numTimeouts++;
+      //but continue to check other subscriptions
+    }
+
+    bool shouldWriteToFile = false;
+
     uint64_t t = hwtimer.GetMicroSeconds();
 
     updated = false;
@@ -190,7 +265,6 @@ int flightrecorder_thread(int argc, char *argv[]) {
     if (updated) {
       orb_copy(ORB_ID(sensor_accel), orb_sub_imuAccel, &acc);
       orb_copy(ORB_ID(sensor_gyro), orb_sub_imuGyro, &gyro);
-      //TODO
       LogStruct_imu l;
       l.time = t;
       l.acc_x = acc.x;
@@ -200,17 +274,8 @@ int flightrecorder_thread(int argc, char *argv[]) {
       l.gyro_y = gyro.y;
       l.gyro_z = gyro.z;
 
-      irqstate_t flags = enter_critical_section();  //hiperlab hack, unclear why we need this, but otherwise we get preempted by UWB(?)
-      //suggests sd card not set up correctly.
-      size_t sizeWritten = fwrite(&l, sizeof(l), 1, fp_imu);
-      leave_critical_section(flags);
-      if (sizeWritten != 1) {
-        thread_running = false;
-        printf("[flightrecorder] Write failed on IMU at packet #%d\n",
-               numPack_imu);
-        return -1;
-      }
-      numPack_imu++;
+      shouldWriteToFile |= log_imu.AddElement(l);
+
     }
 
     updated = false;
@@ -227,9 +292,24 @@ int flightrecorder_thread(int argc, char *argv[]) {
       //TODO
     }
 
+    //write to file, if needed
+    if (shouldWriteToFile) {
+      bool allWriteSuccess = true;
+      //hiperlab hack, unclear why we need this, but otherwise we get preempted by UWB(?) //suggests sd card not set up correctly.
+      flags = enter_critical_section();
+      allWriteSuccess &= log_imu.WriteBufferToFile(fp_log);
+      leave_critical_section(flags);
+      if (!allWriteSuccess) {
+        thread_running = false;
+        printf("[flightrecorder] Write failed on a packet\n");
+        print_status();
+        return -1;
+      }
+
+    }
   }
 
-  fclose(fp_imu);
+  fclose(fp_log);
 
   return 0;
 }
@@ -241,11 +321,14 @@ void print_status() {
 
   printf("Flight recorder \n");
   printf("----------------\n");
-  printf("Num packets recorded since last call: (total)\n");
-  printf("\tIMU \t%d @ %fHz\n", numPack_imu, double(numPack_imu / dt));
+  printf("Num poll timeouts (total) = %d\n", int(flightRec_numTimeouts));
+  printf("Num packets recorded since last call: (total), over dt=%.3fs\n",
+         double(dt));
+  unsigned n;
+  n = log_imu.GetAndResetCounter();
+  printf("\tIMU \t%d @ %fHz\n", n, double(n / dt));
   printf("\n\n");
 
-  numPack_imu = 0;
 }
 
 int flightrecorder_main(int argc, char *argv[]) {
@@ -260,7 +343,6 @@ int flightrecorder_main(int argc, char *argv[]) {
       return 0;
     }
 
-    int vehId = 0;
     if (0 != param_get(param_find("VEHICLE_ID"), &vehId)) {
       printf("Failed to get param <VEHICLE_ID>\n");
       vehId = 0;
@@ -273,7 +355,6 @@ int flightrecorder_main(int argc, char *argv[]) {
                                      4096, flightrecorder_thread,
                                      (char * const *) NULL);
 
-    printf("Started\n");
     return 0;
   }
 
