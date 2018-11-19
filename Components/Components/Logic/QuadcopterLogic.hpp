@@ -68,11 +68,33 @@ class QuadcopterLogic {
     _uwbRangeMeas.failure = failure;
   }
 
+  inline Vec3f GetAccelerometer(void) const {
+    return _imuAccelerometer.rawMeas;
+  }
+
+  inline Vec3f GetRateGyroBiasCorrected(void) const {
+    return (_imuRateGyro.rawMeas - _gyroCalibrationBias);
+  }
+
+  inline float GetIMUTemperature() const {
+    return _imuTemperature.rawMeas;
+  }
+
+  inline float GetBatteryVoltage() const {
+    return _battMeas.voltageRaw;
+
+  }
+
+  inline float GetBatteryCurrent() const {
+    return _battMeas.currentRaw;
+
+  }
+
   int GetCycleCounter() {
     return _cycleCounter;
   }
 
-  int GetMeasurementCounter() {
+  int GetUWBMeasurementCounter() {
     return _uwbRangeMeas.count;
   }
 
@@ -176,6 +198,10 @@ class QuadcopterLogic {
     _propellerCalibration.activeFactors[2] = f2;
     _propellerCalibration.activeFactors[3] = f3;
     _mixer.SetPropellerCorrectionFactors(_propellerCalibration.activeFactors);
+  }
+
+  float GetDebugFloats(unsigned i) const {
+    return _debug[i];
   }
 
   void UpdateRangingDiagnostics(unsigned id, float range, bool failure);

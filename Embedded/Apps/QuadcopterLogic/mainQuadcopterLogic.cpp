@@ -28,6 +28,7 @@
 #include <uORB/topics/radio_received.h>
 #include <uORB/topics/radio_send.h>
 #include <uORB/topics/radio_send_ready.h>
+#include <uORB/topics/hiperlab_quad_log.h>
 
 #include <drivers/drv_led.h> // to turn on red LED for flight...
 #include <drivers/drv_board_led.h> // to turn on red LED for flight...
@@ -125,9 +126,11 @@ static void usage() {
 static orb_advert_t orb_pub_actuatorCmds = 0;
 static orb_advert_t orb_pub_rangingRequest = 0;
 static orb_advert_t orb_pub_radioSend = 0;
+static orb_advert_t orb_pub_quadLog = 0;
 static struct actuator_direct_s actuatorCmds;
 static struct ranging_request_s rangingRequest;
 static struct radio_send_s radio_send;
+static struct hiperlab_quad_log_s qLog;
 static int orb_sub_battery = 0;
 static int orb_sub_imuAccel = 0;
 static int orb_sub_imuGyro = 0;
@@ -154,6 +157,11 @@ int logicThread(int argc, char *argv[]) {
   if (!orb_pub_radioSend) {
     memset(&radio_send, 0, sizeof(radio_send));
     orb_pub_radioSend = orb_advertise(ORB_ID(radio_send), &radio_send);
+  }
+
+  if (!orb_pub_quadLog) {
+    memset(&qLog, 0, sizeof(qLog));
+    orb_pub_quadLog = orb_advertise(ORB_ID(hiperlab_quad_log), &qLog);
   }
 
   if (!orb_sub_battery) {
@@ -331,13 +339,21 @@ int logicThread(int argc, char *argv[]) {
       orb_copy(ORB_ID(ranging_report), orb_sub_rangingReport, &rangingReport);
       logic.SetUWBMeasurement(rangingReport.range, rangingReport.responderId,
                               rangingReport.failure);
+
+      qLog.uwb_range_is_new = true;
+      qLog.uwb_responder_id = rangingReport.responderId;
+      qLog.uwb_responder_range =
+          rangingReport.failure ? -2 : rangingReport.range;
       if (verbose) {
         if (!rangingReport.failure) {
           printf("%d, %.4f, ", rangingReport.responderId,
                  double(rangingReport.range));
         }
       }
+    } else {
+      qLog.uwb_range_is_new = false;
     }
+
     //P2P ranging bug workaround:
     if (rangingRadioTimeoutDetection_areWaiting) {
       if (rangingRadioTimeoutDetection_timeSinceRequest.GetMicroSeconds()
@@ -358,7 +374,24 @@ int logicThread(int argc, char *argv[]) {
       memset(&raw, 0, sizeof(raw));
       orb_copy(ORB_ID(radio_received), orb_sub_radioReceived, &raw);
 
-      logic.SetRadioMessage(RadioTypes::RadioMessageDecoded(raw.data));
+      RadioTypes::RadioMessageDecoded msgDecoded(raw.data);
+      logic.SetRadioMessage(msgDecoded);
+
+      qLog.radioCmd_is_new = true;
+      qLog.radioCmd_type = msgDecoded.type;
+      qLog.radioCmd_flags = msgDecoded.flags;
+      qLog.radioCmd_floats_0 = msgDecoded.floats[0];
+      qLog.radioCmd_floats_1 = msgDecoded.floats[1];
+      qLog.radioCmd_floats_2 = msgDecoded.floats[2];
+      qLog.radioCmd_floats_3 = msgDecoded.floats[3];
+      qLog.radioCmd_floats_4 = msgDecoded.floats[4];
+      qLog.radioCmd_floats_5 = msgDecoded.floats[5];
+      qLog.radioCmd_floats_6 = msgDecoded.floats[6];
+      qLog.radioCmd_floats_7 = msgDecoded.floats[7];
+      qLog.radioCmd_floats_8 = msgDecoded.floats[8];
+      qLog.radioCmd_floats_9 = msgDecoded.floats[9];
+    } else {
+      qLog.radioCmd_is_new = false;
     }
 
     logic.SetGyroCalibration(
@@ -413,12 +446,10 @@ int logicThread(int argc, char *argv[]) {
       rangingRadioTimeoutDetection_timeSinceRequest.Reset();
       orbErr |= orb_publish(ORB_ID(ranging_request), orb_pub_rangingRequest,
                             &rangingRequest);
-    }
-
-    if (orbErr) {
-      thread_running = false;
-      printf("Error publishing to uorb!\n");
-      continue;
+      qLog.uwb_request_is_new = true;
+      qLog.uwb_request_id = rangingRequest.desiredResponderId;
+    } else {
+      qLog.uwb_request_is_new = false;
     }
 
     if (logic.GetFlightState() == Onboard::QuadcopterLogic::FS_IDLE) {
@@ -479,6 +510,52 @@ int logicThread(int argc, char *argv[]) {
           led_off(LED_RED);
           break;
       }
+    }
+
+    //populate the logger:
+    {
+      qLog.time_ms = hwtimer.GetMicroSeconds() / 1000;
+      qLog.sensor_acc_x = logic.GetAccelerometer().x;
+      qLog.sensor_acc_y = logic.GetAccelerometer().y;
+      qLog.sensor_acc_z = logic.GetAccelerometer().z;
+      qLog.sensor_gyro_x = logic.GetRateGyroBiasCorrected().x;
+      qLog.sensor_gyro_y = logic.GetRateGyroBiasCorrected().y;
+      qLog.sensor_gyro_z = logic.GetRateGyroBiasCorrected().z;
+      qLog.sensor_imu_temp = logic.GetIMUTemperature();
+      qLog.sensor_baro_press = 0;
+      qLog.sensor_batt_volt = logic.GetBatteryVoltage();
+      qLog.sensor_batt_current = logic.GetBatteryCurrent();
+      qLog.quad_state = logic.GetFlightState();
+      Vec3f pos, vel, angVel;
+      Rotationf att;
+      logic.GetEstimate(pos, vel, att, angVel);
+      qLog.quad_est_pos_x = pos.x;
+      qLog.quad_est_pos_y = pos.y;
+      qLog.quad_est_pos_z = pos.z;
+      qLog.quad_est_vel_x = vel.x;
+      qLog.quad_est_vel_y = vel.y;
+      qLog.quad_est_vel_z = vel.z;
+      Vec3f att2 = att.ToVectorPartOfQuaternion();
+      qLog.quad_est_att_1 = att2.x;
+      qLog.quad_est_att_2 = att2.y;
+      qLog.quad_est_att_3 = att2.z;
+      qLog.quad_cmd_mot_spd_0 = logic.GetMotorSpeedCmd(0);
+      qLog.quad_cmd_mot_spd_1 = logic.GetMotorSpeedCmd(1);
+      qLog.quad_cmd_mot_spd_2 = logic.GetMotorSpeedCmd(2);
+      qLog.quad_cmd_mot_spd_3 = logic.GetMotorSpeedCmd(3);
+      qLog.quad_cmd_debug_float_0 = logic.GetDebugFloats(0);
+      qLog.quad_cmd_debug_float_1 = logic.GetDebugFloats(1);
+      qLog.quad_cmd_debug_float_2 = logic.GetDebugFloats(2);
+      qLog.quad_cmd_debug_float_3 = logic.GetDebugFloats(3);
+      qLog.quad_cmd_debug_float_4 = logic.GetDebugFloats(4);
+      qLog.quad_cmd_debug_float_5 = logic.GetDebugFloats(5);
+      orbErr |= orb_publish(ORB_ID(hiperlab_quad_log), orb_pub_quadLog, &qLog);
+    }
+
+    if (orbErr) {
+      thread_running = false;
+      printf("Error publishing to uorb!\n");
+      continue;
     }
 
     perf_end(perf_timer_obLogic);

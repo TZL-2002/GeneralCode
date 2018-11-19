@@ -19,15 +19,7 @@
 #include <parameters/param.h>
 
 #include <uORB/uORB.h>
-#include <uORB/topics/battery_status.h>
-#include <uORB/topics/sensor_accel.h>
-#include <uORB/topics/sensor_gyro.h>
-#include <uORB/topics/ranging_report.h>
-#include <uORB/topics/actuator_direct.h>
-#include <uORB/topics/ranging_request.h>
-#include <uORB/topics/radio_received.h>
-#include <uORB/topics/radio_send.h>
-#include <uORB/topics/radio_send_ready.h>
+#include <uORB/topics/hiperlab_quad_log.h>
 
 #include "Common/Time/HardwareTimer.hpp"
 #include "Common/DataTypes/TelemetryPacket.hpp"
@@ -51,64 +43,76 @@ static HardwareTimer hwtimer;
 
 int32_t vehId = 0;
 
-//helper for logging
-template<typename D_TYPE, unsigned BUFF_SIZE = 3> class LogType {
- public:
-  LogType(uint8_t typeID) {
-    _typeID = typeID;
-    _buffLength = 0;
-    _recentCount = 0;
-  }
-
-  bool AddElement(D_TYPE elIn) {
-    if (IsFull()) {
-      return true;
-    }
-    _recentCount++;
-    _buff[_buffLength] = elIn;
-    _buffLength++;
-    return IsFull();
-  }
-
-  bool WriteBufferToFile(FILE* fp) {
-    size_t sizeWritten = 0;
-    sizeWritten += fwrite(&_typeID, 1, 1, fp);
-    sizeWritten += fwrite(&_buffLength, 1, 1, fp);
-    sizeWritten += fwrite(_buff, sizeof(D_TYPE), _buffLength, fp);
-    bool success = sizeWritten == (_buffLength + 2);
-    _buffLength = 0;
-    return success;
-
-  }
-
-  unsigned GetAndResetCounter(void) {
-    unsigned tmp = _recentCount;
-    _recentCount = 0;
-    return tmp;
-  }
-
- private:
-  inline bool IsFull(void) {
-    return _buffLength == BUFF_SIZE;
-  }
-
-  D_TYPE _buff[BUFF_SIZE];
-  unsigned _buffLength;
-  unsigned _recentCount;
-  unsigned _typeID;
+#pragma pack(push, 1)
+struct LogStructQuad {
+  uint32_t time_ms;
+  float sensor_acc_x;
+  float sensor_acc_y;
+  float sensor_acc_z;
+  float sensor_gyro_x;
+  float sensor_gyro_y;
+  float sensor_gyro_z;
+  float sensor_imu_temp;
+  float sensor_baro_press;
+  float sensor_batt_volt;
+  float sensor_batt_current;
+  uint8_t quad_state;
+  float quad_est_pos_x;
+  float quad_est_pos_y;
+  float quad_est_pos_z;
+  float quad_est_vel_x;
+  float quad_est_vel_y;
+  float quad_est_vel_z;
+  float quad_est_att_1;
+  float quad_est_att_2;
+  float quad_est_att_3;
+  float quad_cmd_mot_spd_0;
+  float quad_cmd_mot_spd_1;
+  float quad_cmd_mot_spd_2;
+  float quad_cmd_mot_spd_3;
+  float quad_cmd_debug_float_0;
+  float quad_cmd_debug_float_1;
+  float quad_cmd_debug_float_2;
+  float quad_cmd_debug_float_3;
+  float quad_cmd_debug_float_4;
+  float quad_cmd_debug_float_5;
 };
+#pragma pack(pop)
 
-struct LogStruct_imu {
-  uint64_t time;
-  float acc_x;
-  float acc_y;
-  float acc_z;
-  float gyro_x;
-  float gyro_y;
-  float gyro_z;
+#pragma pack(push, 1)
+struct LogStructRadioCmd {
+  uint8_t radioCmd_type;
+  uint8_t radioCmd_flags;
+  float radioCmd_floats_0;
+  float radioCmd_floats_1;
+  float radioCmd_floats_2;
+  float radioCmd_floats_3;
+  float radioCmd_floats_4;
+  float radioCmd_floats_5;
+  float radioCmd_floats_6;
+  float radioCmd_floats_7;
+  float radioCmd_floats_8;
+  float radioCmd_floats_9;
 };
+#pragma pack(pop)
 
-LogType<LogStruct_imu, 5> log_imu(1);
+#pragma pack(push, 1)
+struct LogStructUWBRequest {
+  uint8_t uwb_request_id;
+};
+#pragma pack(pop)
+
+#pragma pack(push, 1)
+struct LogStructUWBResponse {
+  uint8_t uwb_responder_id;
+  float uwb_responder_range;
+};
+#pragma pack(pop)
+
+unsigned numWrittenQuad(0);
+unsigned numWrittenRadioCmd(0);
+unsigned numWrittenUWBRequest(0);
+unsigned numWrittenUWBResponse(0);
 
 unsigned flightRec_numTimeouts = 0;
 
@@ -123,52 +127,12 @@ static void usage() {
 }
 
 //UORB STUFF
-static int orb_sub_actuatorCmds = 0;
-static int orb_sub_rangingRequest = 0;
-static int orb_sub_radioSend = 0;
-static int orb_sub_battery = 0;
-static int orb_sub_imuAccel = 0;
-static int orb_sub_imuGyro = 0;
-static int orb_sub_rangingReport = 0;
-static int orb_sub_radioReceived = 0;
-static int orb_sub_radioSendReady = 0;
+static int orb_sub_quadLogger = 0;
 
 int flightrecorder_thread(int argc, char *argv[]) {
 
-  if (!orb_sub_actuatorCmds) {
-    orb_sub_actuatorCmds = orb_subscribe(ORB_ID(actuator_direct));
-  }
-
-  if (!orb_sub_rangingRequest) {
-    orb_sub_rangingRequest = orb_subscribe(ORB_ID(ranging_request));
-  }
-
-  if (!orb_sub_radioSend) {
-    orb_sub_radioSend = orb_subscribe(ORB_ID(radio_send));
-  }
-
-  if (!orb_sub_battery) {
-    orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
-  }
-
-  if (!orb_sub_imuAccel) {
-    orb_sub_imuAccel = orb_subscribe(ORB_ID(sensor_accel));
-  }
-
-  if (!orb_sub_imuGyro) {
-    orb_sub_imuGyro = orb_subscribe(ORB_ID(sensor_gyro));
-  }
-
-  if (!orb_sub_rangingReport) {
-    orb_sub_rangingReport = orb_subscribe(ORB_ID(ranging_report));
-  }
-
-  if (!orb_sub_radioReceived) {
-    orb_sub_radioReceived = orb_subscribe(ORB_ID(radio_received));
-  }
-
-  if (!orb_sub_radioSendReady) {
-    orb_sub_radioSendReady = orb_subscribe(ORB_ID(radio_send_ready));
+  if (!orb_sub_quadLogger) {
+    orb_sub_quadLogger = orb_subscribe(ORB_ID(hiperlab_quad_log));
   }
 
   fp_log = fopen("/fs/microsd/flightrecorder.log", "wb");
@@ -227,83 +191,138 @@ int flightrecorder_thread(int argc, char *argv[]) {
     return -1;
   }
 
-  battery_status_s batt;
-  sensor_accel_s acc;
-  sensor_gyro_s gyro;
-  ranging_report_s rangingReport;
+  hiperlab_quad_log_s qLog;
   bool updated;
 
   //For now, we just tie this to the IMU, log w/ each IMU:
   px4_pollfd_struct_t fds[1];
-  fds[0].fd = orb_sub_imuAccel;
+  fds[0].fd = orb_sub_quadLogger;
   fds[0].events = POLLIN;
 
-  const unsigned IMU_POLL_TIMEOUT_ms = 50;  //We don't really use this
+  const unsigned POLL_TIMEOUT_ms = 50;  //We don't really use this
 
   thread_running = true;
   while (thread_running) {
-    int poll_ret = px4_poll(fds, 1, IMU_POLL_TIMEOUT_ms);
+    int poll_ret = px4_poll(fds, 1, POLL_TIMEOUT_ms);
 
     if (poll_ret == 0) {
       flightRec_numTimeouts++;
       //but continue to check other subscriptions
     }
 
-    bool shouldWriteToFile = false;
-
-    uint64_t t = hwtimer.GetMicroSeconds();
-
     updated = false;
-    orb_check(orb_sub_battery, &updated);
+    orb_check(orb_sub_quadLogger, &updated);
     if (updated) {
-      orb_copy(ORB_ID(battery_status), orb_sub_battery, &batt);
-      //TODO
-    }
+      orb_copy(ORB_ID(hiperlab_quad_log), orb_sub_quadLogger, &qLog);
 
-    updated = false;
-    orb_check(orb_sub_imuAccel, &updated);
-    if (updated) {
-      orb_copy(ORB_ID(sensor_accel), orb_sub_imuAccel, &acc);
-      orb_copy(ORB_ID(sensor_gyro), orb_sub_imuGyro, &gyro);
-      LogStruct_imu l;
-      l.time = t;
-      l.acc_x = acc.x;
-      l.acc_y = acc.y;
-      l.acc_z = acc.z;
-      l.gyro_x = gyro.x;
-      l.gyro_y = gyro.y;
-      l.gyro_z = gyro.z;
+      uint8_t packetsPresent = 0;
 
-      shouldWriteToFile |= log_imu.AddElement(l);
+      LogStructQuad lQuad;
+      lQuad.time_ms = qLog.time_ms;
+      lQuad.sensor_acc_x = qLog.sensor_acc_x;
+      lQuad.sensor_acc_y = qLog.sensor_acc_y;
+      lQuad.sensor_acc_z = qLog.sensor_acc_z;
+      lQuad.sensor_gyro_x = qLog.sensor_gyro_x;
+      lQuad.sensor_gyro_y = qLog.sensor_gyro_y;
+      lQuad.sensor_gyro_z = qLog.sensor_gyro_z;
+      lQuad.sensor_imu_temp = qLog.sensor_imu_temp;
+      lQuad.sensor_baro_press = qLog.sensor_baro_press;
+      lQuad.sensor_batt_volt = qLog.sensor_batt_volt;
+      lQuad.sensor_batt_current = qLog.sensor_batt_current;
+      lQuad.quad_est_pos_x = qLog.quad_est_pos_x;
+      lQuad.quad_est_pos_y = qLog.quad_est_pos_y;
+      lQuad.quad_est_pos_z = qLog.quad_est_pos_z;
+      lQuad.quad_est_vel_x = qLog.quad_est_vel_x;
+      lQuad.quad_est_vel_y = qLog.quad_est_vel_y;
+      lQuad.quad_est_vel_z = qLog.quad_est_vel_z;
+      lQuad.quad_est_att_1 = qLog.quad_est_att_1;
+      lQuad.quad_est_att_2 = qLog.quad_est_att_2;
+      lQuad.quad_est_att_3 = qLog.quad_est_att_3;
+      lQuad.quad_cmd_mot_spd_0 = qLog.quad_cmd_mot_spd_0;
+      lQuad.quad_cmd_mot_spd_1 = qLog.quad_cmd_mot_spd_1;
+      lQuad.quad_cmd_mot_spd_2 = qLog.quad_cmd_mot_spd_2;
+      lQuad.quad_cmd_mot_spd_3 = qLog.quad_cmd_mot_spd_3;
+      lQuad.quad_cmd_debug_float_0 = qLog.quad_cmd_debug_float_0;
+      lQuad.quad_cmd_debug_float_1 = qLog.quad_cmd_debug_float_1;
+      lQuad.quad_cmd_debug_float_2 = qLog.quad_cmd_debug_float_2;
+      lQuad.quad_cmd_debug_float_3 = qLog.quad_cmd_debug_float_3;
+      lQuad.quad_cmd_debug_float_4 = qLog.quad_cmd_debug_float_4;
+      lQuad.quad_cmd_debug_float_5 = qLog.quad_cmd_debug_float_5;
+      lQuad.quad_state = qLog.quad_state;
+      numWrittenQuad++;
 
-    }
+      LogStructRadioCmd lRadio;
+      if (qLog.radioCmd_is_new) {
+        packetsPresent |= 0x01;
+        lRadio.radioCmd_type = qLog.radioCmd_type;
+        lRadio.radioCmd_flags = qLog.radioCmd_flags;
+        lRadio.radioCmd_floats_0 = qLog.radioCmd_floats_0;
+        lRadio.radioCmd_floats_1 = qLog.radioCmd_floats_1;
+        lRadio.radioCmd_floats_2 = qLog.radioCmd_floats_2;
+        lRadio.radioCmd_floats_3 = qLog.radioCmd_floats_3;
+        lRadio.radioCmd_floats_4 = qLog.radioCmd_floats_4;
+        lRadio.radioCmd_floats_5 = qLog.radioCmd_floats_5;
+        lRadio.radioCmd_floats_6 = qLog.radioCmd_floats_6;
+        lRadio.radioCmd_floats_7 = qLog.radioCmd_floats_7;
+        lRadio.radioCmd_floats_8 = qLog.radioCmd_floats_8;
+        lRadio.radioCmd_floats_9 = qLog.radioCmd_floats_9;
+        numWrittenRadioCmd++;
+      }
 
-    updated = false;
-    orb_check(orb_sub_rangingReport, &updated);
-    if (updated) {
-      orb_copy(ORB_ID(ranging_report), orb_sub_rangingReport, &rangingReport);
-      //TODO
-    }
+      LogStructUWBRequest lUWBRequest;
+      if (qLog.uwb_request_is_new) {
+        packetsPresent |= 0x02;
+        lUWBRequest.uwb_request_id = qLog.uwb_request_id;
+        numWrittenUWBRequest++;
+      }
 
-    updated = false;
-    orb_check(orb_sub_radioReceived, &updated);
-    if (updated) {
-//      struct radio_received_s raw;
-      //TODO
-    }
+      LogStructUWBResponse lUWBResponse;
+      if (qLog.uwb_range_is_new) {
+        packetsPresent |= 0x04;
+        lUWBResponse.uwb_responder_id = qLog.uwb_responder_id;
+        lUWBResponse.uwb_responder_range = qLog.uwb_responder_range;
+        numWrittenUWBResponse++;
+      }
 
-    //write to file, if needed
-    if (shouldWriteToFile) {
-      bool allWriteSuccess = true;
-      //hiperlab hack, unclear why we need this, but otherwise we get preempted by UWB(?) //suggests sd card not set up correctly.
-      flags = enter_critical_section();
-      allWriteSuccess &= log_imu.WriteBufferToFile(fp_log);
-      leave_critical_section(flags);
-      if (!allWriteSuccess) {
-        thread_running = false;
-        printf("[flightrecorder] Write failed on a packet\n");
-        print_status();
-        return -1;
+      //write to file
+      {
+        //hiperlab hack, unclear why we need this, but otherwise we get preempted by UWB(?) //suggests sd card not set up correctly.
+        size_t sizeWritten = 0;
+        size_t expectedSize = 0;
+        flags = enter_critical_section();
+        sizeWritten += fwrite(&packetsPresent, 1, 1, fp_log);
+        expectedSize += 1;
+
+        sizeWritten += fwrite(&lQuad, sizeof(lQuad), 1, fp_log);
+        expectedSize++;
+
+        if (packetsPresent & 0x01) {
+          sizeWritten += fwrite(&lRadio, sizeof(lRadio), 1, fp_log);
+          expectedSize++;
+        }
+
+        if (packetsPresent & 0x02) {
+          sizeWritten += fwrite(&lUWBRequest, sizeof(lUWBRequest), 1, fp_log);
+          expectedSize++;
+        }
+
+        if (packetsPresent & 0x04) {
+          sizeWritten += fwrite(&lUWBResponse, sizeof(lUWBResponse), 1, fp_log);
+          expectedSize++;
+        }
+
+        //done writing
+        leave_critical_section(flags);
+
+        if (sizeWritten != expectedSize) {
+          thread_running = false;
+          printf("[flightrecorder] Write failed on a packet [%d/%d]\n",
+                 int(sizeWritten), int(expectedSize));
+          printf("                 Packets present = %d\n",
+                 int(packetsPresent));
+          print_status();
+          return -1;
+        }
       }
 
     }
@@ -324,9 +343,18 @@ void print_status() {
   printf("Num poll timeouts (total) = %d\n", int(flightRec_numTimeouts));
   printf("Num packets recorded since last call: (total), over dt=%.3fs\n",
          double(dt));
-  unsigned n;
-  n = log_imu.GetAndResetCounter();
-  printf("\tIMU \t%d @ %fHz\n", n, double(n / dt));
+  printf("\tQuad        : %d @ %fHz\n", numWrittenQuad,
+         double(numWrittenQuad / dt));
+  numWrittenQuad = 0;
+  printf("\tRadio cmd   : %d @ %fHz\n", numWrittenRadioCmd,
+         double(numWrittenRadioCmd / dt));
+  numWrittenRadioCmd = 0;
+  printf("\tUWB request : %d @ %fHz\n", numWrittenUWBRequest,
+         double(numWrittenUWBRequest / dt));
+  numWrittenUWBRequest = 0;
+  printf("\tUWB response: %d @ %fHz\n", numWrittenUWBResponse,
+         double(numWrittenUWBResponse / dt));
+  numWrittenUWBResponse = 0;
   printf("\n\n");
 
 }
