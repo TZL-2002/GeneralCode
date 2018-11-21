@@ -2,42 +2,24 @@ from __future__ import print_function, division
 import struct
 import numpy as np
 
-print('Opening file')
 fileName = "flightrecorder.log"
 
 # params from cpp:
-typeID_quad = 0x00  # always present
-quad = {}
-quad['t'] = []
-quad['accelerometer'] = []
-quad['rateGyro'] = []
-quad['imuTemp'] = []
-quad['baroPress'] = []
-quad['battV'] = []
-quad['battA'] = []
-quad['logicState'] = []
-quad['estPos'] = []
-quad['estVel'] = []
-quad['estAtt'] = []
-quad['cmdMotSpeeds'] = []
-quad['telDebug'] = []
+imu = {}
+imu['t'] = []
+imu['accelerometer'] = []
+imu['rateGyro'] = []
 
-typeID_radioCmd = 0x01
-radioCmd = {}
-radioCmd['t'] = []
-radioCmd['type'] = []
-radioCmd['floats'] = []
-
-typeID_uwbRequest = 0x02
 uwbRequest = {}
 uwbRequest['t'] = []
 uwbRequest['id'] = []
 
-typeID_uwbResponse = 0x04
 uwbResponse = {}
+uwbResponse['t'] = []
 uwbResponse['id'] = []
 uwbResponse['range'] = []
 
+print('Opening file:', fileName)
 with open(fileName, mode='rb') as file:  # b is important -> binary
     vehId = struct.unpack('i', file.read(4))[0]
     print('Vehicle ID =', vehId)
@@ -51,53 +33,65 @@ with open(fileName, mode='rb') as file:  # b is important -> binary
         
     if np.abs(test_float32 - np.pi) > 1e-6:
         print('Test float failed. Equals', test_float32, 'instead of', np.pi)
+        
+    # time wraps every 256 ms
+    lastTime = 0
+    timeWrap = 0
  
+    print('Reading contents')
+    lines = 0
     while True:
         try:
             # get format strings here: https://docs.python.org/3/library/struct.html#format-characters
+            lines += 1
 
-            [packetsPresent] = struct.unpack('B', file.read(1))
-            # always read the quad logic log:
-            quad['t'].append(struct.unpack('I', file.read(4))[0] / 1e3)
-            quad['accelerometer'].append(struct.unpack('fff', file.read(3 * 4)))
-            quad['rateGyro'].append(struct.unpack('fff', file.read(3 * 4)))
-            quad['imuTemp'].append(struct.unpack('f', file.read(4)))
-            quad['baroPress'].append(struct.unpack('f', file.read(4)))
-            quad['battV'].append(struct.unpack('f', file.read(4)))
-            quad['battA'].append(struct.unpack('f', file.read(4)))
-            quad['logicState'].append(struct.unpack('B', file.read(1)))
-            quad['estPos'].append(struct.unpack('fff', file.read(3 * 4)))
-            quad['estVel'].append(struct.unpack('fff', file.read(3 * 4)))
-            quad['estAtt'].append(struct.unpack('fff', file.read(3 * 4)))
-            quad['cmdMotSpeeds'].append(struct.unpack(4 * 'f', file.read(4 * 4)))
-            quad['telDebug'].append(struct.unpack(6 * 'f', file.read(6 * 4)))
-
-            if packetsPresent & typeID_radioCmd:
-                radioCmd['t'] = quad['t']
-                radioCmd['type'].append(struct.unpack('B', file.read(1)))
-                radioCmd['floats'].append(struct.unpack(10 * 'f', file.read(10 * 4)))
+            [r_t] = struct.unpack('B', file.read(1))
+            [r_a_x, r_a_y, r_a_z, r_g_x, r_g_y, r_g_z]  = struct.unpack(2*3*'h', file.read(2*3*2))
+            [uwbRequestToID, uwbResponderID] = struct.unpack(2*'B', file.read(2))
+            [uwbResponderRange_mm] = struct.unpack('H', file.read(2))
             
-            if packetsPresent & typeID_uwbRequest:
-                uwbRequest['t'] = quad['t']
-                uwbRequest['id'].append(struct.unpack('B', file.read(1)))
+            if r_t < lastTime:
+                timeWrap += 256
+                
+            lastTime = r_t
+                
+            t = (r_t + timeWrap) / 1e3  # s
             
-            if packetsPresent & typeID_uwbResponse:
-                uwbResponse['t'] = quad['t']
-                uwbResponse['id'].append(struct.unpack('B', file.read(1)))
-                uwbResponse['range'].append(struct.unpack('f', file.read(4)))
+            imu['t'].append(t)
 
+            def decode_int16(valIn, range):
+                if valIn == 32767:
+                    return np.NaN
+
+                return valIn*range/32768
+            
+            imu['accelerometer'].append([decode_int16(v, 16*9.81) for v in [r_a_x, r_a_y, r_a_z]])
+            imu['rateGyro'].append([decode_int16(v, 36) for v in [r_g_x, r_g_y, r_g_z]])
+            
+            if uwbRequestToID:
+                uwbRequest['t'].append(t)
+                uwbRequest['id'].append(uwbRequestToID)
+                
+            if uwbResponderID:
+                uwbResponse['t'].append(t)
+                uwbResponse['id'].append(uwbResponderID)
+                uwbResponse['range'].append(uwbResponderRange_mm/1e3)
+            
         except :  # whatever reader errors you care about   
+            print('exception!')
             break;
 
+    print('Read',lines,'lines covering',t,'s')
     # convert to convenient np arrays:
-    for k in quad.keys():
-        quad[k] = np.array(quad[k])
+    for d in [imu, uwbRequest, uwbResponse]:
+        for k in d.keys():
+            d[k] = np.array(d[k])
 
     import pickle
     outFile = 'flightrecorder_log_' + str(vehId).zfill(3) + '.pickle'
     print('Saving to file: <' + outFile + '>')
     pickleFile = open(outFile, 'wb')
-    pickle.dump([vehId, quad, radioCmd, uwbRequest, uwbResponse], pickleFile)
+    pickle.dump([vehId, imu, uwbRequest, uwbResponse], pickleFile)
     pickleFile.close()
 
     print('Complete.')

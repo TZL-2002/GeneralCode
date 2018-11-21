@@ -340,7 +340,6 @@ int logicThread(int argc, char *argv[]) {
       logic.SetUWBMeasurement(rangingReport.range, rangingReport.responderId,
                               rangingReport.failure);
 
-      qLog.uwb_range_is_new = true;
       qLog.uwb_responder_id = rangingReport.responderId;
       qLog.uwb_responder_range =
           rangingReport.failure ? -2 : rangingReport.range;
@@ -351,7 +350,7 @@ int logicThread(int argc, char *argv[]) {
         }
       }
     } else {
-      qLog.uwb_range_is_new = false;
+      qLog.uwb_responder_id = 0;  //nothing to log now.
     }
 
     //P2P ranging bug workaround:
@@ -376,22 +375,6 @@ int logicThread(int argc, char *argv[]) {
 
       RadioTypes::RadioMessageDecoded msgDecoded(raw.data);
       logic.SetRadioMessage(msgDecoded);
-
-      qLog.radioCmd_is_new = true;
-      qLog.radioCmd_type = msgDecoded.type;
-      qLog.radioCmd_flags = msgDecoded.flags;
-      qLog.radioCmd_floats_0 = msgDecoded.floats[0];
-      qLog.radioCmd_floats_1 = msgDecoded.floats[1];
-      qLog.radioCmd_floats_2 = msgDecoded.floats[2];
-      qLog.radioCmd_floats_3 = msgDecoded.floats[3];
-      qLog.radioCmd_floats_4 = msgDecoded.floats[4];
-      qLog.radioCmd_floats_5 = msgDecoded.floats[5];
-      qLog.radioCmd_floats_6 = msgDecoded.floats[6];
-      qLog.radioCmd_floats_7 = msgDecoded.floats[7];
-      qLog.radioCmd_floats_8 = msgDecoded.floats[8];
-      qLog.radioCmd_floats_9 = msgDecoded.floats[9];
-    } else {
-      qLog.radioCmd_is_new = false;
     }
 
     logic.SetGyroCalibration(
@@ -446,10 +429,9 @@ int logicThread(int argc, char *argv[]) {
       rangingRadioTimeoutDetection_timeSinceRequest.Reset();
       orbErr |= orb_publish(ORB_ID(ranging_request), orb_pub_rangingRequest,
                             &rangingRequest);
-      qLog.uwb_request_is_new = true;
       qLog.uwb_request_id = rangingRequest.desiredResponderId;
     } else {
-      qLog.uwb_request_is_new = false;
+      qLog.uwb_request_id = 0;
     }
 
     if (logic.GetFlightState() == Onboard::QuadcopterLogic::FS_IDLE) {
@@ -475,11 +457,11 @@ int logicThread(int argc, char *argv[]) {
       //tell the user about panics (as appropriate):
       switch (logic.GetFlightState()) {
         case Onboard::QuadcopterLogic::FS_KILLED: {
-          int const KILLED_BLINK_FREQ = 10;  //Hz
+          unsigned const KILLED_BLINK_FREQ = 10;  //Hz
           float const KILLED_BLINK_DUTY_CYCLE = 0.8f;  //between 0 and 1
 
           if ((KILLED_BLINK_FREQ * loopCounter) % ONBOARD_FREQUENCY
-              < int(KILLED_BLINK_DUTY_CYCLE * ONBOARD_FREQUENCY)) {
+              < unsigned(KILLED_BLINK_DUTY_CYCLE * ONBOARD_FREQUENCY)) {
             led_on(LED_RED);
           } else {
             led_off(LED_RED);
@@ -514,41 +496,14 @@ int logicThread(int argc, char *argv[]) {
 
     //populate the logger:
     {
-      qLog.time_ms = hwtimer.GetMicroSeconds() / 1000;
+      uint64_t curTime = hwtimer.GetMicroSeconds() / 1000;
+      qLog.time_ms = curTime % (1 << 16);
       qLog.sensor_acc_x = logic.GetAccelerometer().x;
       qLog.sensor_acc_y = logic.GetAccelerometer().y;
       qLog.sensor_acc_z = logic.GetAccelerometer().z;
       qLog.sensor_gyro_x = logic.GetRateGyroBiasCorrected().x;
       qLog.sensor_gyro_y = logic.GetRateGyroBiasCorrected().y;
       qLog.sensor_gyro_z = logic.GetRateGyroBiasCorrected().z;
-      qLog.sensor_imu_temp = logic.GetIMUTemperature();
-      qLog.sensor_baro_press = 0;
-      qLog.sensor_batt_volt = logic.GetBatteryVoltage();
-      qLog.sensor_batt_current = logic.GetBatteryCurrent();
-      qLog.quad_state = logic.GetFlightState();
-      Vec3f pos, vel, angVel;
-      Rotationf att;
-      logic.GetEstimate(pos, vel, att, angVel);
-      qLog.quad_est_pos_x = pos.x;
-      qLog.quad_est_pos_y = pos.y;
-      qLog.quad_est_pos_z = pos.z;
-      qLog.quad_est_vel_x = vel.x;
-      qLog.quad_est_vel_y = vel.y;
-      qLog.quad_est_vel_z = vel.z;
-      Vec3f att2 = att.ToVectorPartOfQuaternion();
-      qLog.quad_est_att_1 = att2.x;
-      qLog.quad_est_att_2 = att2.y;
-      qLog.quad_est_att_3 = att2.z;
-      qLog.quad_cmd_mot_spd_0 = logic.GetMotorSpeedCmd(0);
-      qLog.quad_cmd_mot_spd_1 = logic.GetMotorSpeedCmd(1);
-      qLog.quad_cmd_mot_spd_2 = logic.GetMotorSpeedCmd(2);
-      qLog.quad_cmd_mot_spd_3 = logic.GetMotorSpeedCmd(3);
-      qLog.quad_cmd_debug_float_0 = logic.GetDebugFloats(0);
-      qLog.quad_cmd_debug_float_1 = logic.GetDebugFloats(1);
-      qLog.quad_cmd_debug_float_2 = logic.GetDebugFloats(2);
-      qLog.quad_cmd_debug_float_3 = logic.GetDebugFloats(3);
-      qLog.quad_cmd_debug_float_4 = logic.GetDebugFloats(4);
-      qLog.quad_cmd_debug_float_5 = logic.GetDebugFloats(5);
       orbErr |= orb_publish(ORB_ID(hiperlab_quad_log), orb_pub_quadLog, &qLog);
     }
 

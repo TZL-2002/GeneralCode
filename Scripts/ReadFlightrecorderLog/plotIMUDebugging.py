@@ -8,16 +8,16 @@ import pickle
 inFile = 'flightrecorder_log_' + str(vehId).zfill(3) + '.pickle'
 print('Reading file: <' + inFile + '>')
 pickleFile = open(inFile, 'rb')
-[vehIdRead, quad, radioCmd, uwbRequest, uwbResponse] = pickle.load(pickleFile)
+[vehIdRead, imu, uwbRequest, uwbResponse] = pickle.load(pickleFile)
 pickleFile.close()
 
 import matplotlib.pyplot as plt
 
 fig, ax = plt.subplots(3, 1, sharex=True)
-ax[0].plot(quad['t'], quad['accelerometer'])
-ax[1].plot(quad['t'], quad['rateGyro'])
-ax[2].plot(quad['t'][:-1], np.diff(quad['t']))
+ax[0].plot(imu['t'], imu['accelerometer'])
+ax[1].plot(imu['t'], imu['rateGyro'])
+ax[2].plot(imu['t'][:-1], np.diff(imu['t']))
 
-print(quad['t'])
+print(imu['t'])
 
 plt.show()
