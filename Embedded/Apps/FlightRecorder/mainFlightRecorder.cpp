@@ -118,7 +118,8 @@ int flightrecorder_thread(int argc, char *argv[]) {
           flight_logger_file_no);
   fp_log = fopen(filename, "wb");
   if (!fp_log) {
-    printf("Failed to open flightrecorder.log\n");
+    printf(
+        "Failed to open flightrecorder log file. Probably no SD? Exiting.\n");
     return -1;
   }
 
