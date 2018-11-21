@@ -45,6 +45,8 @@ int32_t vehId = 0;
 
 #define LOG_BUFF_LENGTH 1
 
+int16_t ConvertToInt(float const in, float const range);
+
 int16_t ConvertToInt(float const in, float const range) {
   if (fabsf(in) > range) {
     return 32767;
@@ -205,9 +207,9 @@ void print_status() {
   printf(
       "Num packets recorded since last call: (total), over dt=%.3fs, each size=%dx%dbytes\n",
       double(dt), int(LOG_BUFF_LENGTH), int(sizeof(LogStruct)));
-  printf("uORB msgs seen %d @ %fHz\n", numMsgs, double(numMsgs / dt));
+  printf("uORB msgs seen %d @ %.1fHz\n", numMsgs, double(numMsgs / dt));
   numMsgs = 0;
-  printf("Written to file %d @ %fHz\n", numWriteToFile,
+  printf("Written to file %d @ %.1fHz\n", numWriteToFile,
          double(numWriteToFile / dt));
   numWriteToFile = 0;
   printf("\n\n");
