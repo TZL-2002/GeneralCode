@@ -13,6 +13,7 @@
 #include <px4_config.h>
 #include <px4_tasks.h>
 #include <px4_posix.h>
+#include <drivers/drv_hrt.h>
 
 #include <perf/perf_counter.h>
 #include <systemlib/err.h>
@@ -43,6 +44,7 @@ static HardwareTimer hwtimer;
 
 int32_t vehId = 0;
 
+//set this to >1 to write many lines at once. Testing shows that 1 is best though (fewest drop-outs)
 #define LOG_BUFF_LENGTH 1
 
 int16_t ConvertToInt(float const in, float const range);
@@ -73,11 +75,21 @@ struct LogStruct {
 
 unsigned numMsgs(0);
 unsigned numWriteToFile(0);
+unsigned numFileOpenClose(0);
 
 unsigned flightRec_numTimeouts = 0;
 
+unsigned flight_logger_file_no = 0;
+
+uint16_t logRandomIdentifier = 0;  //we use this to mark all log file bits as belonging to the same batch
+
+///fs/microsd/flightrecorder%03d.log
+char filename[36];
+
 perf_counter_t pt_loop = perf_alloc(PC_ELAPSED, "flightrecorder_loop");
 perf_counter_t pt_write = perf_alloc(PC_ELAPSED, "flightrecorder_write");
+perf_counter_t pt_open_close = perf_alloc(PC_ELAPSED,
+                                          "flightrecorder_open_close");
 
 //LOG FILES:
 FILE *fp_log = 0;
@@ -98,7 +110,13 @@ int flightrecorder_thread(int argc, char *argv[]) {
     orb_sub_quadLogger = orb_subscribe(ORB_ID(hiperlab_quad_log));
   }
 
-  fp_log = fopen("/fs/microsd/flightrecorder.log", "wb");
+  //use the current microseconds as proxy for RNG:
+  logRandomIdentifier = hrt_absolute_time() % 0xFFFF;
+
+  flight_logger_file_no = 0;
+  sprintf(filename, "/fs/microsd/flightrecorder%03d.log",
+          flight_logger_file_no);
+  fp_log = fopen(filename, "wb");
   if (!fp_log) {
     printf("Failed to open flightrecorder.log\n");
     return -1;
@@ -114,6 +132,8 @@ int flightrecorder_thread(int argc, char *argv[]) {
     fwrite(&test_uint64, sizeof(test_uint64), 1, fp_log);
     fwrite(&test_float, sizeof(test_float), 1, fp_log);
   }
+  //write the log identifier
+  fwrite(&logRandomIdentifier, sizeof(logRandomIdentifier), 1, fp_log);
   leave_critical_section(flags);
 
   hiperlab_quad_log_s qLog;
@@ -128,6 +148,7 @@ int flightrecorder_thread(int argc, char *argv[]) {
 
   static LogStruct lBuff[LOG_BUFF_LENGTH];
   unsigned logStructIndex = 0;
+  unsigned writesSinceLastOpenClose = 0;
 
   thread_running = true;
   while (thread_running) {
@@ -187,8 +208,41 @@ int flightrecorder_thread(int argc, char *argv[]) {
         return -1;
       }
       perf_end(pt_write);
-    }
 
+      writesSinceLastOpenClose++;
+      //force file open/close every ~20 sec. VERY SLOW on uC!
+      if (qLog.is_idle) {
+        if (writesSinceLastOpenClose > 10000) {
+          writesSinceLastOpenClose = 0;
+          numFileOpenClose++;
+          perf_begin(pt_open_close);
+#if 1
+          //force file open/close, so that there's something written in case the vehicle turns off unexpectedly
+          // (this is a bit of a hack)
+          flags = enter_critical_section();
+          fclose(fp_log);
+          flight_logger_file_no++;
+          sprintf(filename, "/fs/microsd/flightrecorder%03d.log",
+                  flight_logger_file_no);
+          fp_log = fopen(filename, "wb");
+          if (!fp_log) {
+            printf("Failed to open %s\n", filename);
+            return -1;
+          }
+          fwrite(&logRandomIdentifier, sizeof(logRandomIdentifier), 1, fp_log);
+#else
+          int syncResult = fsync(int(fp_log));
+          leave_critical_section(flags);
+          if (!syncResult) {
+            printf("Failed sync flightrecorder.log\n");
+            return -1;
+          }
+#endif
+          perf_end(pt_open_close);
+        }
+      }
+    }
+    perf_end(pt_loop);
   }
 
   fclose(fp_log);
@@ -207,11 +261,16 @@ void print_status() {
   printf(
       "Num packets recorded since last call: (total), over dt=%.3fs, each size=%dx%dbytes\n",
       double(dt), int(LOG_BUFF_LENGTH), int(sizeof(LogStruct)));
-  printf("uORB msgs seen %d @ %.1fHz\n", numMsgs, double(numMsgs / dt));
+  printf("uORB msgs seen  %d @ %.1fHz\n", numMsgs, double(numMsgs / dt));
   numMsgs = 0;
   printf("Written to file %d @ %.1fHz\n", numWriteToFile,
          double(numWriteToFile / dt));
   numWriteToFile = 0;
+  printf("File open/close %d @ %.3fHz\n", numFileOpenClose,
+         double(numFileOpenClose / dt));
+  numFileOpenClose = 0;
+  printf("Current log random number identifier: %d\n",
+         int(logRandomIdentifier));
   printf("\n\n");
 
 }

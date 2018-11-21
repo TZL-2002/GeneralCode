@@ -449,6 +449,12 @@ int logicThread(int argc, char *argv[]) {
       }
     }
 
+    if (!logic.GetAreMotorsRunning()) {
+      qLog.is_idle = true;
+    } else {
+      qLog.is_idle = false;
+    }
+
     //Run the LEDs:
     if (logic.GetGyroCalibration()) {
       //Turn on LED when we're calibrating

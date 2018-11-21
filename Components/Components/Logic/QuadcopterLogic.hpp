@@ -90,12 +90,21 @@ class QuadcopterLogic {
 
   }
 
-  int GetCycleCounter() {
+  int GetCycleCounter() const {
     return _cycleCounter;
   }
 
-  int GetUWBMeasurementCounter() {
+  int GetUWBMeasurementCounter() const {
     return _uwbRangeMeas.count;
+  }
+
+  bool GetAreMotorsRunning() const {
+    for (int i = 0; i < 4; i++) {
+      if (_desMotorSpeeds[i] > 0) {
+        return true;
+      }
+    }
+    return false;
   }
 
   void SetRadioMessage(RadioTypes::RadioMessageDecoded const msg) {

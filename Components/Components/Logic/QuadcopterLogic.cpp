@@ -346,16 +346,8 @@ void QuadcopterLogic::CheckPanicReasons() {
   Vec3f const estPos = _kf.GetPosition();
   Rotationf const estAtt = _kf.GetAttitude();
 
-  //For warnings & safety checks:
-  bool motorsAreRunning = false;
-  for (int i = 0; i < 4; i++) {
-    if (_desMotorSpeeds[i] > 0) {
-      motorsAreRunning = true;
-    }
-  }
-
   int unsafeReason = 0;
-  if (motorsAreRunning) {
+  if (GetAreMotorsRunning()) {
     const float MIN_SANE_ESTIMATOR_HEIGHT = -2.0f;
     if ((estPos.z < MIN_SANE_ESTIMATOR_HEIGHT)
         and !(_radioMessage.msg.flags
