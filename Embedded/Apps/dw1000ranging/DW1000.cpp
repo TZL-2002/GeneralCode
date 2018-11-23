@@ -1321,7 +1321,7 @@ void DW1000Class::setDefaults() {
     setReceiverAutoReenable(true);
     // default mode when powering up the chip
     // still explicitly selected for later tuning
-    enableMode(MODE_LONGDATA_MID_ACCURACY);
+    enableMode(MODE_LONGDATA_RANGE_ACCURACY);
   }
 }
 

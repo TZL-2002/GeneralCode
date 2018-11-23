@@ -33,8 +33,9 @@ class P2PRanging {
     // 128      |  300
     // 1024     | 1200
     //----------+--------
-    MSG_TX_DELAY_TIME_us = 1200,
-    PROTOCOL_TIMEOUT_us = 5000,  //(MSG_TX_DELAY_TIME_us * 2 + MSG_TX_DELAY_TIME_us / 2), //@Xiangyu
+    MSG_TX_DELAY_TIME_us = 2400,
+    PROTOCOL_TIMEOUT_us = (MSG_TX_DELAY_TIME_us * 2 + MSG_TX_DELAY_TIME_us / 2),  //@Xiangyu
+    PROTOCOL_HACK_RESET_TIMEOUT_us = 50000,
   };
 
   P2PRanging();
@@ -78,6 +79,7 @@ class P2PRanging {
   static bool isRxMessageConsistent();
 
   static void resetInactive();
+  static void hackReset();
 
   static void handleSent();
   static void handleReceived();
