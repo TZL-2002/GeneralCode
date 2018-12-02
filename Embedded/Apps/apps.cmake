@@ -8,6 +8,7 @@ set(config_module_list
     Apps/esc_motors
     Apps/CalibrateIMU
     Apps/FlightRecorder
+    Apps/USBDataOut
     
 		# lib/Common
 		# lib/Components
