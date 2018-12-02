@@ -421,7 +421,7 @@ void P2PRanging::runLoop() {
         resetInactive();
         break;
 
-      // Don't check for MSG_RANGING_FAILED case here because never occurs
+        // Don't check for MSG_RANGING_FAILED case here because never occurs
 
       default:
         //???
@@ -466,7 +466,7 @@ void P2PRanging::runLoop() {
         printf(">\n");
       }
 
-      switch(msgId) {
+      switch (msgId) {
         case MSG_RANGING_REPLY1:
           countMsgRx_UNEXPECTED_REPLY1++;
           break;
@@ -484,7 +484,7 @@ void P2PRanging::runLoop() {
           break;
       }
 
-      switch(_expectedMsg) {
+      switch (_expectedMsg) {
         case MSG_RANGING_INIT:
           expected_init++;
           break;
@@ -795,10 +795,14 @@ void P2PRanging::printStatus() {
          countMsgRx_MSG_RANGING_REPORT);
   printf("\t\t MSG_RANGING_FAILED: %d, %d\n", countMsgTx_MSG_RANGING_FAILED,
          countMsgRx_MSG_RANGING_FAILED);
-  printf("\t\t countMsgRx_UNEXPECTED_REPLY1: %d\n", countMsgRx_UNEXPECTED_REPLY1);
-  printf("\t\t countMsgRx_UNEXPECTED_REPLY2: %d\n", countMsgRx_UNEXPECTED_REPLY2);
-  printf("\t\t countMsgRx_UNEXPECTED_REPORT: %d\n", countMsgRx_UNEXPECTED_REPORT);
-  printf("\t\t countMsgRx_UNEXPECTED_FAILED: %d\n", countMsgRx_UNEXPECTED_FAILED);
+  printf("\t\t countMsgRx_UNEXPECTED_REPLY1: %d\n",
+         countMsgRx_UNEXPECTED_REPLY1);
+  printf("\t\t countMsgRx_UNEXPECTED_REPLY2: %d\n",
+         countMsgRx_UNEXPECTED_REPLY2);
+  printf("\t\t countMsgRx_UNEXPECTED_REPORT: %d\n",
+         countMsgRx_UNEXPECTED_REPORT);
+  printf("\t\t countMsgRx_UNEXPECTED_FAILED: %d\n",
+         countMsgRx_UNEXPECTED_FAILED);
   printf("\t\t expected_init: %d\n", expected_init);
   printf("\t\t expected_reply1: %d\n", expected_reply1);
   printf("\t\t expected_reply2: %d\n", expected_reply2);
