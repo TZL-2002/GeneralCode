@@ -116,7 +116,7 @@ volatile unsigned DW1000Class::_numInterrupts = 0;
 
 ////////////////////////////////////////////////////////
 int DW1000Class::configure() {
-  enableClock(AUTO_CLOCK);
+  enableClock (AUTO_CLOCK);
   usleep(5000);  // delay(5);
 
   // reset chip (either soft or hard)
@@ -136,11 +136,11 @@ int DW1000Class::configure() {
   clearInterrupts();
   writeSystemEventMaskRegister();
   // load LDE micro-code
-  enableClock(XTI_CLOCK);
+  enableClock (XTI_CLOCK);
   usleep(5000);  // delay(5);
   manageLDE();
   usleep(5000);  // delay(5);
-  enableClock(PLL_CLOCK);  //mwm as done by bitcraze
+  enableClock (PLL_CLOCK);  //mwm as done by bitcraze
   usleep(5000);  // delay(5);
 
   // read the temp and vbat readings from OTP that were recorded during production test
@@ -380,15 +380,15 @@ void DW1000Class::enableMode(const uint8_t mode[]) {
   //Table 61
   if (channel == 5) {
     if (mode[1] == TX_PULSE_FREQ_16MHZ) {
-      setPreambleCode(PREAMBLE_CODE_16MHZ_4);
+      setPreambleCode (PREAMBLE_CODE_16MHZ_4);
     } else {
-      setPreambleCode(PREAMBLE_CODE_64MHZ_10);
+      setPreambleCode (PREAMBLE_CODE_64MHZ_10);
     }
   } else if (channel == 1) {
     if (mode[1] == TX_PULSE_FREQ_16MHZ) {
-      setPreambleCode(PREAMBLE_CODE_16MHZ_1);
+      setPreambleCode (PREAMBLE_CODE_16MHZ_1);
     } else {
-      setPreambleCode(PREAMBLE_CODE_64MHZ_10);
+      setPreambleCode (PREAMBLE_CODE_64MHZ_10);
     }
   }
 }
@@ -824,7 +824,7 @@ void DW1000Class::getPrintableDeviceIdentifier(char msgBuffer[]) {
   uint8_t data[LEN_DEV_ID];
   readBytes(DEV_ID, NO_SUB, data, LEN_DEV_ID);
   sprintf(msgBuffer, "%02X - model: %d, version: %d, revision: %d",
-          (uint16_t) ((data[3] << 8) | data[2]), data[1], (data[0] >> 4) & 0x0F,
+          (uint16_t)((data[3] << 8) | data[2]), data[1], (data[0] >> 4) & 0x0F,
           data[0] & 0x0F);
 }
 
@@ -839,8 +839,8 @@ void DW1000Class::getPrintableNetworkIdAndShortAddress(char msgBuffer[]) {
   uint8_t data[LEN_PANADR];
   readBytes(PANADR, NO_SUB, data, LEN_PANADR);
   sprintf(msgBuffer, "PAN: %02X, Short Address: %02X",
-          (uint16_t) ((data[3] << 8) | data[2]),
-          (uint16_t) ((data[1] << 8) | data[0]));
+          (uint16_t)((data[3] << 8) | data[2]),
+          (uint16_t)((data[1] << 8) | data[0]));
 }
 
 void DW1000Class::getPrintableDeviceMode(char msgBuffer[]) {
@@ -947,13 +947,13 @@ void DW1000Class::writeTransmitFrameControlRegister() {
  * ######################################################################### */
 
 void DW1000Class::setNetworkId(uint16_t val) {
-  _networkAndAddress[2] = (uint8_t) (val & 0xFF);
-  _networkAndAddress[3] = (uint8_t) ((val >> 8) & 0xFF);
+  _networkAndAddress[2] = (uint8_t)(val & 0xFF);
+  _networkAndAddress[3] = (uint8_t)((val >> 8) & 0xFF);
 }
 
 void DW1000Class::setDeviceAddress(uint16_t val) {
-  _networkAndAddress[0] = (uint8_t) (val & 0xFF);
-  _networkAndAddress[1] = (uint8_t) ((val >> 8) & 0xFF);
+  _networkAndAddress[0] = (uint8_t)(val & 0xFF);
+  _networkAndAddress[1] = (uint8_t)((val >> 8) & 0xFF);
 }
 
 uint8_t DW1000Class::nibbleFromChar(char c) {
@@ -1200,7 +1200,7 @@ DW1000Time DW1000Class::setDelay(const DW1000Time& delay) {
 void DW1000Class::setDataRate(uint8_t rate) {
   rate &= 0x03;
   _txfctrl[1] &= 0x83;
-  _txfctrl[1] |= (uint8_t) ((rate << 5) & 0xFF);
+  _txfctrl[1] |= (uint8_t)((rate << 5) & 0xFF);
   // special 110kbps flag
   if (rate == TRX_RATE_110KBPS) {
     setBit(_syscfg, LEN_SYS_CFG, RXM110K_BIT, true);
@@ -1236,9 +1236,9 @@ void DW1000Class::setDataRate(uint8_t rate) {
 void DW1000Class::setPulseFrequency(uint8_t freq) {
   freq &= 0x03;
   _txfctrl[2] &= 0xFC;
-  _txfctrl[2] |= (uint8_t) (freq & 0xFF);
+  _txfctrl[2] |= (uint8_t)(freq & 0xFF);
   _chanctrl[2] &= 0xF3;
-  _chanctrl[2] |= (uint8_t) ((freq << 2) & 0xFF);
+  _chanctrl[2] |= (uint8_t)((freq << 2) & 0xFF);
   _pulseFrequency = freq;
 }
 
@@ -1249,7 +1249,7 @@ uint8_t DW1000Class::getPulseFrequency() {
 void DW1000Class::setPreambleLength(uint8_t prealen) {
   prealen &= 0x0F;
   _txfctrl[2] &= 0xC3;
-  _txfctrl[2] |= (uint8_t) ((prealen << 2) & 0xFF);
+  _txfctrl[2] |= (uint8_t)((prealen << 2) & 0xFF);
   if (prealen == TX_PREAMBLE_LEN_64 || prealen == TX_PREAMBLE_LEN_128) {
     _pacSize = PAC_SIZE_8;
   } else if (prealen == TX_PREAMBLE_LEN_256 || prealen == TX_PREAMBLE_LEN_512) {
@@ -1321,7 +1321,7 @@ void DW1000Class::setDefaults() {
     setReceiverAutoReenable(true);
     // default mode when powering up the chip
     // still explicitly selected for later tuning
-    enableMode(MODE_LONGDATA_RANGE_ACCURACY);
+    enableMode (MODE_LONGDATA_RANGE_ACCURACY);
   }
 }
 
@@ -1337,9 +1337,9 @@ void DW1000Class::setData(uint8_t data[], uint16_t n) {
   }
   // transmit data and length
   writeBytes(TX_BUFFER, NO_SUB, data, n);
-  _txfctrl[0] = (uint8_t) (n & 0xFF);  // 1 uint8_t (regular length + 1 bit)
+  _txfctrl[0] = (uint8_t)(n & 0xFF);  // 1 uint8_t (regular length + 1 bit)
   _txfctrl[1] &= 0xE0;
-  _txfctrl[1] |= (uint8_t) ((n >> 8) & 0x03);  // 2 added bits if extended length
+  _txfctrl[1] |= (uint8_t)((n >> 8) & 0x03);  // 2 added bits if extended length
 }
 
 /*mwm no string
@@ -1478,7 +1478,7 @@ void DW1000Class::correctTimestamp(DW1000Time& timestamp) {
   // range bias [mm] to timestamp modification value conversion
   DW1000Time adjustmentTime;
   adjustmentTime.setTimestamp(
-      (int16_t) (rangeBias * DW1000Time::DISTANCE_OF_RADIO_INV * 0.001f));
+      (int16_t)(rangeBias * DW1000Time::DISTANCE_OF_RADIO_INV * 0.001f));
   // apply correction
   timestamp += adjustmentTime;
 }
@@ -1741,7 +1741,7 @@ void DW1000Class::readBytes(uint8_t cmd, uint16_t offset, uint8_t data[],
       headerLen++;
     } else {
       header[1] = RW_SUB_EXT | (uint8_t) offset;
-      header[2] = (uint8_t) (offset >> 7);
+      header[2] = (uint8_t)(offset >> 7);
       headerLen += 2;
     }
   }
@@ -1814,7 +1814,7 @@ void DW1000Class::writeBytes(uint8_t cmd, uint16_t offset, uint8_t data[],
       headerLen++;
     } else {
       header[1] = RW_SUB_EXT | (uint8_t) offset;
-      header[2] = (uint8_t) (offset >> 7);
+      header[2] = (uint8_t)(offset >> 7);
       headerLen += 2;
     }
   }

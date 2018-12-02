@@ -41,7 +41,7 @@
 namespace DW1000NS {
 
 class __EXPORT DW1000Class {
- public:
+public:
   /* ##### Init ################################################################ */
 
   static int configure();
@@ -348,7 +348,7 @@ class __EXPORT DW1000Class {
 
   /* debug pretty print registers. */
   static void getPrettyBytes(uint8_t cmd, uint16_t offset, char msgBuffer[],
-                             uint16_t n);
+      uint16_t n);
   static void getPrettyBytes(uint8_t data[], char msgBuffer[], uint16_t n);
 
   //convert from char to 4 bits (hexadecimal)
@@ -438,24 +438,23 @@ class __EXPORT DW1000Class {
    however this comes at the price of additional power consumption.
    (2)Decrease the TRX_RATE can help increase the data range.
    * */
-  static constexpr uint8_t MODE_LONGDATA_RANGE_LOWPOWER[] = { TRX_RATE_110KBPS,
-      TX_PULSE_FREQ_16MHZ, TX_PREAMBLE_LEN_2048 };
-  static constexpr uint8_t MODE_SHORTDATA_FAST_LOWPOWER[] = { TRX_RATE_6800KBPS,
-      TX_PULSE_FREQ_16MHZ, TX_PREAMBLE_LEN_128 };
-  static constexpr uint8_t MODE_LONGDATA_FAST_LOWPOWER[] = { TRX_RATE_6800KBPS,
-      TX_PULSE_FREQ_16MHZ, TX_PREAMBLE_LEN_1024 };
-  static constexpr uint8_t MODE_SHORTDATA_FAST_ACCURACY[] = { TRX_RATE_6800KBPS,
-      TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_128 };
-  static constexpr uint8_t MODE_LONGDATA_FAST_ACCURACY[] = { TRX_RATE_6800KBPS,
-      TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_1024 };
-  static constexpr uint8_t MODE_LONGDATA_RANGE_ACCURACY[] = { TRX_RATE_110KBPS,
-      TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_2048 };
+  static constexpr uint8_t MODE_LONGDATA_RANGE_LOWPOWER[] = {TRX_RATE_110KBPS,
+    TX_PULSE_FREQ_16MHZ, TX_PREAMBLE_LEN_2048};
+  static constexpr uint8_t MODE_SHORTDATA_FAST_LOWPOWER[] = {TRX_RATE_6800KBPS,
+    TX_PULSE_FREQ_16MHZ, TX_PREAMBLE_LEN_128};
+  static constexpr uint8_t MODE_LONGDATA_FAST_LOWPOWER[] = {TRX_RATE_6800KBPS,
+    TX_PULSE_FREQ_16MHZ, TX_PREAMBLE_LEN_1024};
+  static constexpr uint8_t MODE_SHORTDATA_FAST_ACCURACY[] = {TRX_RATE_6800KBPS,
+    TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_128};
+  static constexpr uint8_t MODE_LONGDATA_FAST_ACCURACY[] = {TRX_RATE_6800KBPS,
+    TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_1024};
+  static constexpr uint8_t MODE_LONGDATA_RANGE_ACCURACY[] = {TRX_RATE_110KBPS,
+    TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_2048};
 
-  static constexpr uint8_t MODE_SHORTDATA_MID_ACCURACY[] = { TRX_RATE_850KBPS,
-      TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_128 };
-  static constexpr uint8_t MODE_LONGDATA_MID_ACCURACY[] = { TRX_RATE_850KBPS,
-      TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_1024 };
-
+  static constexpr uint8_t MODE_SHORTDATA_MID_ACCURACY[] = {TRX_RATE_850KBPS,
+    TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_128};
+  static constexpr uint8_t MODE_LONGDATA_MID_ACCURACY[] = {TRX_RATE_850KBPS,
+    TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_1024};
 
 //private:
 
@@ -567,11 +566,11 @@ class __EXPORT DW1000Class {
 
   /* reading and writing bytes from and to DW1000 module. */
   static void readBytes(uint8_t cmd, uint16_t offset, uint8_t data[],
-                        uint16_t n);
+      uint16_t n);
   static void readBytesOTP(uint16_t address, uint8_t data[]);
   static void writeByte(uint8_t cmd, uint16_t offset, uint8_t data);
   static void writeBytes(uint8_t cmd, uint16_t offset, uint8_t data[],
-                         uint16_t n);
+      uint16_t n);
 
   /* writing numeric values to bytes. */
   static void writeValueToBytes(uint8_t data[], int32_t val, uint16_t n);
@@ -583,10 +582,10 @@ class __EXPORT DW1000Class {
   /* Register is 6 bit, 7 = write, 6 = sub-adressing, 5-0 = register value
    * Total header with sub-adressing can be 15 bit. */
   static const uint8_t WRITE = 0x80;  // regular write
-  static const uint8_t WRITE_SUB = 0xC0;  // write with sub address
-  static const uint8_t READ = 0x00;  // regular read
-  static const uint8_t READ_SUB = 0x40;  // read with sub address
-  static const uint8_t RW_SUB_EXT = 0x80;  // R/W with sub address extension
+  static const uint8_t WRITE_SUB = 0xC0;// write with sub address
+  static const uint8_t READ = 0x00;// regular read
+  static const uint8_t READ_SUB = 0x40;// read with sub address
+  static const uint8_t RW_SUB_EXT = 0x80;// R/W with sub address extension
 
   /* clocks available. */
   static const uint8_t AUTO_CLOCK = 0x00;
@@ -600,14 +599,14 @@ class __EXPORT DW1000Class {
   static const uint8_t BIAS_900_64_ZERO = 7;
 
   // range bias tables (500 MHz in [mm] and 900 MHz in [2mm] - to fit into bytes)
-  static constexpr uint8_t BIAS_500_16[] = { 198, 187, 179, 163, 143, 127, 109,
-      84, 59, 31, 0, 36, 65, 84, 97, 106, 110, 112 };
-  static constexpr uint8_t BIAS_500_64[] = { 110, 105, 100, 93, 82, 69, 51, 27,
-      0, 21, 35, 42, 49, 62, 71, 76, 81, 86 };
-  static constexpr uint8_t BIAS_900_16[] = { 137, 122, 105, 88, 69, 47, 25, 0,
-      21, 48, 79, 105, 127, 147, 160, 169, 178, 197 };
-  static constexpr uint8_t BIAS_900_64[] = { 147, 133, 117, 99, 75, 50, 29, 0,
-      24, 45, 63, 76, 87, 98, 116, 122, 132, 142 };
+  static constexpr uint8_t BIAS_500_16[] = {198, 187, 179, 163, 143, 127, 109,
+    84, 59, 31, 0, 36, 65, 84, 97, 106, 110, 112};
+  static constexpr uint8_t BIAS_500_64[] = {110, 105, 100, 93, 82, 69, 51, 27,
+    0, 21, 35, 42, 49, 62, 71, 76, 81, 86};
+  static constexpr uint8_t BIAS_900_16[] = {137, 122, 105, 88, 69, 47, 25, 0,
+    21, 48, 79, 105, 127, 147, 160, 169, 178, 197};
+  static constexpr uint8_t BIAS_900_64[] = {147, 133, 117, 99, 75, 50, 29, 0,
+    24, 45, 63, 76, 87, 98, 116, 122, 132, 142};
 
   static volatile unsigned _numInterrupts;
 };

@@ -121,7 +121,7 @@ void DW1000Time::setTimestamp(const DW1000Time& copy) {
  * @todo maybe replace by better function without float
  */
 void DW1000Time::setTime(float timeUs) {
-  _timestamp = (int64_t)(timeUs * TIME_RES_INV);
+  _timestamp = (int64_t) (timeUs * TIME_RES_INV);
 //	_timestamp %= TIME_OVERFLOW; // clean overflow
 }
 
