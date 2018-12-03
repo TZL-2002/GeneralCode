@@ -116,8 +116,8 @@ perf_counter_t pc_time_LoopResponder(
 
 // found these (bias, scale) based on visually inspecting the plot of true vs. measurement of range to anchors.
 // TODO: can be changed later on with more accurate method.
-float const RANGING_BIAS = -0.197f;  // in [m]: -0.20
-float const RANGING_SCALE = 1.02f;  // dimensionless: 1.05
+float const RANGING_BIAS = -0.193f;  // in [m]
+float const RANGING_SCALE = 1.000f;  // dimensionless
 
 P2PRanging::P2PRanging() {
   // message sent/received state
