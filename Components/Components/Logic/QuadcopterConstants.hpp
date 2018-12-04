@@ -210,6 +210,7 @@ class QuadcopterConstants {
         propellerTorqueFromThrust = 0.00808f;  // [N.m/N]
         prop0SpinDir = 1;  //prop zero spins upwards
 
+        motorType = ESC_MOTORS;
         ESCspeedToPWMConsts[0] = 999.0f;
         ESCspeedToPWMConsts[1] = 0.14f;
         motorMaxSpeed = GetMaxESCSpeedFromPWMConsts(ESCspeedToPWMConsts);
