@@ -246,7 +246,7 @@ int logicThread(int argc, char *argv[]) {
 //TODO, FIXME: we hardcode the positions here!
   logic.ClearRangingTargets();
 #if 1
-  logic.AddRangingTargetId(102, Vec3f(0, 0, 0));
+  logic.AddRangingTargetId(101, Vec3f(0, 0, 0));
 #elif 0
 //mwm office:
   logic.AddRangingTargetId(101, Vec3f(-1,+1,0));
