@@ -27,8 +27,15 @@ class P2PRanging {
 
   enum {  //some constants
     LEN_DATA = 19,
-    RESET_PERIOD_MS = 1,  // TODO: saman: changed it from 3 ms to 1 ms (for now best result: 1ms for quad, ~2-3 ms for anchors)
-    DELAY_TIME_US = 300,
+    //Tested as working:
+    // Preamble | Delay
+    //----------+--------
+    // 128      |  300
+    // 1024     | 1200
+    //----------+--------
+    MSG_TX_DELAY_TIME_us = 2400,
+    PROTOCOL_TIMEOUT_us = (MSG_TX_DELAY_TIME_us * 2 + MSG_TX_DELAY_TIME_us / 2),  //@Xiangyu
+    PROTOCOL_HACK_RESET_TIMEOUT_us = 50000,
   };
 
   P2PRanging();
@@ -38,7 +45,6 @@ class P2PRanging {
   static void SetVerbose(bool v) {
     _verbose = v;
   }
-  ;
 
   static void LoopFunction(void);
 
@@ -73,6 +79,7 @@ class P2PRanging {
   static bool isRxMessageConsistent();
 
   static void resetInactive();
+  static void hackReset();
 
   static void handleSent();
   static void handleReceived();

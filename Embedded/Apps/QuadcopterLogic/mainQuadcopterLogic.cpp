@@ -82,9 +82,14 @@ static volatile bool thread_running = false; /**< Daemon status flag */
 static int daemon_task; /**< Handle of daemon task / thread */
 static volatile bool syslink_ready = false;
 
+static volatile float rangingTests_latestMeas = -1.0f;
+static volatile bool rangingTests_haveNewResult = false;
+static volatile bool rangingTests_shouldStartNewUWBConversation = false;
+
 extern "C" __EXPORT int quad_main(int argc, char *argv[]);
 void OnTimer(void* p);
 int logicThread(int argc, char *argv[]);
+int RunTestRanging();
 
 const unsigned ONBOARD_FREQUENCY = 500;  //Hz
 
@@ -116,6 +121,9 @@ static void usage() {
   printf("To print ranging results, use `quad start v`\n");
   printf("\tTest modes:\n");
   printf("\t`quad test thrust 0.5` -> Test thrust = 0.5 weight\n");
+  printf("\t`quad test current` -> current sensor\n");
+  printf(
+      "\t`quad test ranging` -> UWB ranging (make sure to only define one anchor though!)\n");
   printf("\n");
   printf(
       "To change the quad type, change GetVehicleTypeFromID() in QuadcopterConstants.hpp\n");
@@ -343,6 +351,13 @@ int logicThread(int argc, char *argv[]) {
       qLog.uwb_responder_id = rangingReport.responderId;
       qLog.uwb_responder_range =
           rangingReport.failure ? -2 : rangingReport.range;
+
+      rangingTests_latestMeas = rangingReport.range;
+      if (rangingReport.failure) {
+        rangingTests_latestMeas = -1.23f;
+      }
+      rangingTests_haveNewResult = true;
+
       if (verbose) {
         if (!rangingReport.failure) {
           printf("%d, %.4f, ", rangingReport.responderId,
@@ -360,6 +375,8 @@ int logicThread(int argc, char *argv[]) {
         perf_count(pc_count_rangingRadioTimeouts);
         rangingRadioTimeoutDetection_areWaiting = false;
         logic.SetUWBMeasurement(0, 0, true);  //failure!
+        rangingTests_latestMeas = -2.34f;
+        rangingTests_haveNewResult = true;
         if (verbose) {
           printf("RANGING RADIO TIMEOUT!\n");
         }
@@ -670,6 +687,10 @@ int quad_main(int argc, char *argv[]) {
       }
       return 0;
     }
+
+    if (!strcmp(argv[2], "ranging")) {
+      return RunTestRanging();
+    }
   }
 
   if (!strcmp(argv[1], "setVehicleId")) {
@@ -743,4 +764,43 @@ int quad_main(int argc, char *argv[]) {
   printf("Unknown command\n");
   usage();
   return -1;
+}
+
+int RunTestRanging() {
+  printf("---------------------\n");
+  printf("  Ranging test \n");
+  printf("---------------------\n");
+  printf("Ranges are: \n\n");
+
+  float tFull = 10.0f;  // run test this long
+
+  Timer testTimer(&hwtimer);
+  testTimer.Reset();
+  unsigned measCounter_all = 0;
+  unsigned measCounter_valid = 0;
+  rangingTests_shouldStartNewUWBConversation = true;
+  for (;;) {
+    if (testTimer.GetSeconds_f() > tFull) {
+      break;
+    }
+
+    if (rangingTests_haveNewResult) {
+      rangingTests_haveNewResult = false;
+      printf("%6.6f,", double(rangingTests_latestMeas));
+      measCounter_all++;
+      if (rangingTests_latestMeas > 0) {
+        measCounter_valid++;
+      }
+    }
+
+    usleep(2000);
+  }
+  printf("\n");
+  printf("===============\n");
+  printf("Test complete\n");
+  printf("===============\n");
+  printf("\tin %3.3fsec, we got %d meas (of which %d were valid)\n",
+         double(testTimer.GetSeconds_f()), int(measCounter_all),
+         int(measCounter_valid));
+  return 0;
 }

@@ -35,8 +35,8 @@
 #include <visibility.h>
 #include <drivers/device/spi.h>
 
-#include "../dw1000ranging/DW1000Constants.h"
-#include "../dw1000ranging/DW1000Time.h"
+#include "DW1000Constants.h"
+#include "DW1000Time.h"
 
 namespace DW1000NS {
 
@@ -56,6 +56,55 @@ public:
   static int begin();
 
   /**
+   Selects a specific DW1000 chip for communication. In case of a single DW1000 chip in use
+   this call only needs to be done once at start up, but is still mandatory. Other than a call
+   to `reselect()` this function performs an initial setup of the now-selected chip.
+
+   @param[in] ss The chip select line/pin that connects the to-be-selected chip with the
+   Arduino.
+   */
+//	mwm: static void select(uint8_t ss);
+  /**
+   (Re-)selects a specific DW1000 chip for communication. In case of a single DW1000 chip in use
+   this call is not needed; only a call to `select()` has to be performed once at start up. Other
+   than a call to `select()` this function does not perform an initial setup of the (again-)selected
+   chips and assumes it to have a valid configuration loaded.
+
+   @param[in] ss The chip select line/pin that connects the to-be-selected chip with the
+   Arduino.
+   */
+  //mwm: static void reselect(uint8_t ss);
+  /**
+   Tells the driver library that no communication to a DW1000 will be required anymore.
+   This basically just frees SPI and the previously used pins.
+   */
+  //mwm: static void end();
+  /**
+   Enable debounce Clock, used to clock the LED blinking
+   */
+  static void enableDebounceClock();
+
+  /**
+   Enable led blinking feature
+   */
+  static void enableLedBlinking();
+
+  /**
+   Set GPIO mode
+   */
+  static void setGPIOMode(uint8_t msgp, uint8_t mode);
+
+  /**
+   Enable deep sleep mode
+   */
+  static void deepSleep();
+
+  /**
+   Wake-up from deep sleep by toggle chip select pin
+   */
+  static void spiWakeup();
+
+  /**
    Resets all connected or the currently selected DW1000 chip. A hard reset of all chips
    is preferred, although a soft reset of the currently selected one is executed if no
    reset pin has been specified (when using `begin(int)`, instead of `begin(int, int)`).
@@ -73,7 +122,7 @@ public:
    are the letters "DECA" plus the	version and revision numbers of the chip.
 
    @param[out] msgBuffer The String buffer to be filled with printable device information.
-   Provide 128 uint8_ts, this should be sufficient.
+   Provide 128 bytes, this should be sufficient.
    */
   static void getPrintableDeviceIdentifier(char msgBuffer[]);
 
@@ -85,7 +134,7 @@ public:
    Generates a String representation of the extended unique identifier (EUI) of the chip.
 
    @param[out] msgBuffer The String buffer to be filled with printable device information.
-   Provide 128 uint8_ts, this should be sufficient.
+   Provide 128 bytes, this should be sufficient.
    */
   static void getPrintableExtendedUniqueIdentifier(char msgBuffer[]);
 
@@ -96,7 +145,7 @@ public:
    defined for the respective chip.
 
    @param[out] msgBuffer The String buffer to be filled with printable device information.
-   Provide 128 uint8_ts, this should be sufficient.
+   Provide 128 bytes, this should be sufficient.
    */
   static void getPrintableNetworkIdAndShortAddress(char msgBuffer[]);
 
@@ -105,7 +154,7 @@ public:
    includes data rate, pulse repetition frequency, preamble and channel settings.
 
    @param[out] msgBuffer The String buffer to be filled with printable device information.
-   Provide 128 uint8_ts, this should be sufficient.
+   Provide 128 bytes, this should be sufficient.
    */
   static void getPrintableDeviceMode(char msgBuffer[]);
 
@@ -128,8 +177,8 @@ public:
   static void setDeviceAddress(uint16_t val);
   // TODO MAC and filters
 
-  static void setEUI(const char eui[]);
-  static void setEUI(const uint8_t eui[]);
+  static void setEUI(char eui[]);
+  static void setEUI(uint8_t eui[]);
 
   /* ##### General device configuration ######################################## */
   /**
@@ -155,7 +204,7 @@ public:
 
   /**
    Specifies whether to suppress any frame check measures while sending or receiving messages.
-   If suppressed, no 2-uint8_t checksum is appended to the message before sending and this
+   If suppressed, no 2-byte checksum is appended to the message before sending and this
    checksum is also not expected at receiver side. Note that when suppressing frame checks,
    the error event handler	(attached via `attachReceiveErrorHandler()`) will not be triggered
    if received data is corrupted.
@@ -203,17 +252,17 @@ public:
   /* transmit and receive configuration. */
   static DW1000Time setDelay(const DW1000Time& delay);
   static void receivePermanently(bool val);
-  static void setTxData(uint8_t data[], uint16_t n);
-  static void getRxData(uint8_t data[], uint16_t n);
+  static void setData(uint8_t data[], uint16_t n);
+  //static void         setData(const String& data);
+  static void getData(uint8_t data[], uint16_t n);
+  //static void         getData(String& data);
   static uint16_t getDataLength();
   static void getTransmitTimestamp(DW1000Time& time);
   static void getReceiveTimestamp(DW1000Time& time);
-  static void getReceiveTimestampRaw(uint8_t data[DW1000Constants::LEN_RX_STAMP]);
   static void getSystemTimestamp(DW1000Time& time);
-  static void getTransmitTimestamp(uint8_t data[DW1000Constants::LEN_TX_STAMP]);
-  static void getSystemTimestamp(uint8_t data[DW1000Constants::LEN_SYS_TIME]);
-
-  static void correctRawTimestamp(uint8_t const rxTimeBytes[DW1000Constants::LEN_RX_STAMP], DW1000Time& outTime);
+  static void getTransmitTimestamp(uint8_t data[]);
+  static void getReceiveTimestamp(uint8_t data[]);
+  static void getSystemTimestamp(uint8_t data[]);
 
   /* receive quality information. */
   static float getReceivePower();
@@ -229,27 +278,28 @@ public:
   static void interruptOnAutomaticAcknowledgeTrigger(bool val);
 
   /* callback handler management. */
-  static void attachErrorHandler(void (* handleError)(void)) {
+  static void attachErrorHandler(void (*handleError)(void)) {
     _handleError = handleError;
   }
 
-  static void attachSentHandler(void (* handleSent)(void)) {
+  static void attachSentHandler(void (*handleSent)(void)) {
     _handleSent = handleSent;
   }
 
-  static void attachReceivedHandler(void (* handleReceived)(void)) {
+  static void attachReceivedHandler(void (*handleReceived)(void)) {
     _handleReceived = handleReceived;
   }
 
-  static void attachReceiveFailedHandler(void (* handleReceiveFailed)(void)) {
+  static void attachReceiveFailedHandler(void (*handleReceiveFailed)(void)) {
     _handleReceiveFailed = handleReceiveFailed;
   }
 
-  static void attachReceiveTimeoutHandler(void (* handleReceiveTimeout)(void)) {
+  static void attachReceiveTimeoutHandler(void (*handleReceiveTimeout)(void)) {
     _handleReceiveTimeout = handleReceiveTimeout;
   }
 
-  static void attachReceiveTimestampAvailableHandler(void (* handleReceiveTimestampAvailable)(void)) {
+  static void attachReceiveTimestampAvailableHandler(
+      void (*handleReceiveTimestampAvailable)(void)) {
     _handleReceiveTimestampAvailable = handleReceiveTimestampAvailable;
   }
 
@@ -297,12 +347,13 @@ public:
   static void setDefaults();
 
   /* debug pretty print registers. */
-  static void getPrettyBytes(uint8_t cmd, uint16_t offset, char msgBuffer[], uint16_t n);
+  static void getPrettyBytes(uint8_t cmd, uint16_t offset, char msgBuffer[],
+      uint16_t n);
   static void getPrettyBytes(uint8_t data[], char msgBuffer[], uint16_t n);
 
   //convert from char to 4 bits (hexadecimal)
   static uint8_t nibbleFromChar(char c);
-  static void convertToByte(const char string[], uint8_t* eui_uint8_t);
+  static void convertToByte(char string[], uint8_t* eui_byte);
 
   // host-initiated reading of temperature and battery voltage
   static void getTempAndVbat(float& temp, float& vbat);
@@ -365,24 +416,55 @@ public:
   static constexpr uint8_t FRAME_LENGTH_NORMAL = 0x00;
   static constexpr uint8_t FRAME_LENGTH_EXTENDED = 0x03;
 
-  /* pre-defined modes of operation (3 uint8_ts for data rate, pulse frequency and
+  /* pre-defined modes of operation (3 bytes for data rate, pulse frequency and
    preamble length). */
-  static constexpr uint8_t MODE_LONGDATA_RANGE_LOWPOWER[] = {TRX_RATE_110KBPS, TX_PULSE_FREQ_16MHZ, TX_PREAMBLE_LEN_2048};
-  static constexpr uint8_t MODE_SHORTDATA_FAST_LOWPOWER[] = {TRX_RATE_6800KBPS, TX_PULSE_FREQ_16MHZ, TX_PREAMBLE_LEN_128};
-  static constexpr uint8_t MODE_LONGDATA_FAST_LOWPOWER[] = {TRX_RATE_6800KBPS, TX_PULSE_FREQ_16MHZ, TX_PREAMBLE_LEN_1024};
-  static constexpr uint8_t MODE_SHORTDATA_FAST_ACCURACY[] = {TRX_RATE_6800KBPS, TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_128};
-  static constexpr uint8_t MODE_LONGDATA_FAST_ACCURACY[] = {TRX_RATE_6800KBPS, TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_1024};
-  static constexpr uint8_t MODE_LONGDATA_RANGE_ACCURACY[] = {TRX_RATE_110KBPS, TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_2048};
+  /*
+   * WORK
+   MODE_SHORTDATA_FAST_LOWPOWER[] = { 6800KBPS, 16MHZ, 128 };
+   MODE_SHORTDATA_FAST_ACCURACY[] = { 6800KBPS, 64MHZ, 128 };
+   MODE_LONGDATA_FAST_LOWPOWER[]  = { 6800KBPS, 16MHZ, 1024 };
+   MODE_LONGDATA_FAST_ACCURACY[]  = { 6800KBPS, 64MHZ, 1024 };
+   MODE_SHORTDATA_MID_ACCURACY[]  = { 850KBPS, 64MHZ, 128};
+   MODE_LONGDATA_MID_ACCURACY[]   = { 850KBPS, 64MHZ, 1024};
+   * Don't work (Very rarely works)
+   MODE_LONGDATA_RANGE_ACCURACY[] = {  110KBPS, 64MHZ, 2048 };
+   MODE_LONGDATA_RANGE_LOWPOWER[] = {  110KBPS, 16MHZ, 2048 };
+
+   */
+  /*
+   From the manual:
+   (1)The higher PRF gives more accuracy on the first path timestamp and
+   perhaps slightly improved operating range,
+   however this comes at the price of additional power consumption.
+   (2)Decrease the TRX_RATE can help increase the data range.
+   * */
+  static constexpr uint8_t MODE_LONGDATA_RANGE_LOWPOWER[] = {TRX_RATE_110KBPS,
+    TX_PULSE_FREQ_16MHZ, TX_PREAMBLE_LEN_2048};
+  static constexpr uint8_t MODE_SHORTDATA_FAST_LOWPOWER[] = {TRX_RATE_6800KBPS,
+    TX_PULSE_FREQ_16MHZ, TX_PREAMBLE_LEN_128};
+  static constexpr uint8_t MODE_LONGDATA_FAST_LOWPOWER[] = {TRX_RATE_6800KBPS,
+    TX_PULSE_FREQ_16MHZ, TX_PREAMBLE_LEN_1024};
+  static constexpr uint8_t MODE_SHORTDATA_FAST_ACCURACY[] = {TRX_RATE_6800KBPS,
+    TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_128};
+  static constexpr uint8_t MODE_LONGDATA_FAST_ACCURACY[] = {TRX_RATE_6800KBPS,
+    TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_1024};
+  static constexpr uint8_t MODE_LONGDATA_RANGE_ACCURACY[] = {TRX_RATE_110KBPS,
+    TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_2048};
+
+  static constexpr uint8_t MODE_SHORTDATA_MID_ACCURACY[] = {TRX_RATE_850KBPS,
+    TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_128};
+  static constexpr uint8_t MODE_LONGDATA_MID_ACCURACY[] = {TRX_RATE_850KBPS,
+    TX_PULSE_FREQ_64MHZ, TX_PREAMBLE_LEN_1024};
 
 //private:
 
   /* callbacks. */
-  static void (* _handleError)(void);
-  static void (* _handleSent)(void);
-  static void (* _handleReceived)(void);
-  static void (* _handleReceiveFailed)(void);
-  static void (* _handleReceiveTimeout)(void);
-  static void (* _handleReceiveTimestampAvailable)(void);
+  static void (*_handleError)(void);
+  static void (*_handleSent)(void);
+  static void (*_handleReceived)(void);
+  static void (*_handleReceiveFailed)(void);
+  static void (*_handleReceiveTimeout)(void);
+  static void (*_handleReceiveTimestampAvailable)(void);
 
   /* register caches. */
   static uint8_t _syscfg[DW1000Constants::LEN_SYS_CFG];
@@ -416,6 +498,9 @@ public:
 
   // whether RX or TX is active
   static uint8_t _deviceMode;
+
+  // whether debounce clock is active
+  static bool _debounceClockEnabled;
 
   /* Arduino interrupt handler */
   static int handleInterrupt(int irq, FAR void *context, void* args);
@@ -452,7 +537,6 @@ public:
 
   /* interrupt state handling */
   static void clearInterrupts();
-  static void clearAllStatusHARD();
   static void clearAllStatus();
   static void clearReceiveStatus();
   static void clearReceiveTimestampAvailableStatus();
@@ -480,17 +564,19 @@ public:
   /* timestamp correction. */
   static void correctTimestamp(DW1000Time& timestamp);
 
-  /* reading and writing uint8_ts from and to DW1000 module. */
-  static void readBytes(uint8_t cmd, uint16_t offset, uint8_t data[], uint16_t n);
+  /* reading and writing bytes from and to DW1000 module. */
+  static void readBytes(uint8_t cmd, uint16_t offset, uint8_t data[],
+      uint16_t n);
   static void readBytesOTP(uint16_t address, uint8_t data[]);
   static void writeByte(uint8_t cmd, uint16_t offset, uint8_t data);
-  static void writeBytes(uint8_t cmd, uint16_t offset, uint8_t data[], uint16_t n);
+  static void writeBytes(uint8_t cmd, uint16_t offset, uint8_t data[],
+      uint16_t n);
 
-  /* writing numeric values to uint8_ts. */
+  /* writing numeric values to bytes. */
   static void writeValueToBytes(uint8_t data[], int32_t val, uint16_t n);
 
-  /* internal helper for bit operations on multi-uint8_ts. */
-  static bool getBit(uint8_t const data[], uint16_t n, uint16_t bit);
+  /* internal helper for bit operations on multi-bytes. */
+  static bool getBit(uint8_t data[], uint16_t n, uint16_t bit);
   static void setBit(uint8_t data[], uint16_t n, uint16_t bit, bool val);
 
   /* Register is 6 bit, 7 = write, 6 = sub-adressing, 5-0 = register value
@@ -512,11 +598,15 @@ public:
   static const uint8_t BIAS_900_16_ZERO = 7;
   static const uint8_t BIAS_900_64_ZERO = 7;
 
-  // range bias tables (500 MHz in [mm] and 900 MHz in [2mm] - to fit into uint8_ts)
-  static constexpr uint8_t BIAS_500_16[] = {198, 187, 179, 163, 143, 127, 109, 84, 59, 31, 0, 36, 65, 84, 97, 106, 110, 112};
-  static constexpr uint8_t BIAS_500_64[] = {110, 105, 100, 93, 82, 69, 51, 27, 0, 21, 35, 42, 49, 62, 71, 76, 81, 86};
-  static constexpr uint8_t BIAS_900_16[] = {137, 122, 105, 88, 69, 47, 25, 0, 21, 48, 79, 105, 127, 147, 160, 169, 178, 197};
-  static constexpr uint8_t BIAS_900_64[] = {147, 133, 117, 99, 75, 50, 29, 0, 24, 45, 63, 76, 87, 98, 116, 122, 132, 142};
+  // range bias tables (500 MHz in [mm] and 900 MHz in [2mm] - to fit into bytes)
+  static constexpr uint8_t BIAS_500_16[] = {198, 187, 179, 163, 143, 127, 109,
+    84, 59, 31, 0, 36, 65, 84, 97, 106, 110, 112};
+  static constexpr uint8_t BIAS_500_64[] = {110, 105, 100, 93, 82, 69, 51, 27,
+    0, 21, 35, 42, 49, 62, 71, 76, 81, 86};
+  static constexpr uint8_t BIAS_900_16[] = {137, 122, 105, 88, 69, 47, 25, 0,
+    21, 48, 79, 105, 127, 147, 160, 169, 178, 197};
+  static constexpr uint8_t BIAS_900_64[] = {147, 133, 117, 99, 75, 50, 29, 0,
+    24, 45, 63, 76, 87, 98, 116, 122, 132, 142};
 
   static volatile unsigned _numInterrupts;
 };
