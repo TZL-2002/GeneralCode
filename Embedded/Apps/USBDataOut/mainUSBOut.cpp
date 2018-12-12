@@ -114,11 +114,6 @@ int usbDataOut_main(int argc, char *argv[]) {
       return 0;
     }
 
-//    if (0 != param_get(param_find("VEHICLE_ID"), &vehId)) {
-//      printf("Failed to get param <VEHICLE_ID>\n");
-//      vehId = 0;
-//    }
-
     // Set priority to 180 so that logic is higher priority than other processes
     // This allows the logic to run more consistently at 0.002s per loop
     daemon_task = px4_task_spawn_cmd("usbOut", SCHED_DEFAULT,
