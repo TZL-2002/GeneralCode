@@ -35,18 +35,6 @@ int usbOut_thread(int argc, char *argv[]);
 
 static HardwareTimer hwtimer;
 
-//int32_t vehId = 0;
-
-//set this to >1 to write many lines at once. Testing shows that 1 is best though (fewest drop-outs)
-#define LOG_BUFF_LENGTH 1
-
-#pragma pack(push, 1)
-struct USBOutStruct {
-  uint8_t id_responder;
-  int16_t range_mm;
-};
-#pragma pack(pop)
-
 static void usage() {
   printf("usage:\n");
   printf(
@@ -71,7 +59,8 @@ int usbOut_thread(int argc, char *argv[]) {
 
   const unsigned POLL_TIMEOUT_ms = 50;  //We don't really use this
 
-  static USBOutStruct l;
+  uint8_t id_responder;
+  int32_t range_mm;
 
   hiperlab_quad_log_s qLog;
 
@@ -96,18 +85,18 @@ int usbOut_thread(int argc, char *argv[]) {
       continue;
     }
 
-    l.id_responder = qLog.uwb_responder_id;
+    id_responder = qLog.uwb_responder_id;
     if (qLog.uwb_responder_range > 0) {
-      l.range_mm = uint16_t(qLog.uwb_responder_range * 1000 + 0.5f);
+      range_mm = uint16_t(qLog.uwb_responder_range * 1000 + 0.5f);
     } else {
       //failed, for some reason.
-      l.range_mm = 0;
+      range_mm = 0;
     }
 
     //todo: this is very inefficient.
     // better would be to pipe this out as chars, can get everything out using 3bytes, currently use way
     // more than that. But, this is good enough for now.
-    printf("%d:%d\n", int(l.id_responder), int(l.range_mm));
+    printf("%d:%d\n", int(id_responder), int(range_mm));
   }
 
   return 0;
