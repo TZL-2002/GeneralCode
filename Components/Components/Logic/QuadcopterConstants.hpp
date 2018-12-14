@@ -194,12 +194,9 @@ class QuadcopterConstants {
         valid = true;
         break;
       case QC_TYPE_CF_MINIQUAD:
-        mass = 0.300;  // [kg]
-        //inertia_xx = 92.7e-6f;  // Measured from CAD, [kg*m^2]
-        inertia_xx = 300e-6f;     // Estimated using parallel axis theorem for 300 g payload
-        //inertia_zz = 167.57e-6f;
-        inertia_zz = 267e-6f;  // Estimated using parallel axis theorem for 300 g payload
-        armLength = 65e-3f;  //[m]
+        mass = 0.137;  // [kg]
+        inertia_xx = 92.7e-6f;  // Measured from CAD, [kg*m^2]
+        inertia_zz = 167.57e-6f;
 
         IMU_yaw = 0;   //[rad]
         IMU_pitch = 0;
@@ -217,7 +214,7 @@ class QuadcopterConstants {
         maxThrustPerPropeller = propellerThrustFromSpeedSqr
             * powf(motorMaxSpeed, 2);
         minThrustPerPropeller = 0.03f;  //[N], 1/10 of hover thrust
-        maxCmdTotalThrust = 1.15f * (maxThrustPerPropeller * 4);
+        maxCmdTotalThrust = 0.7f * (maxThrustPerPropeller * 4);
 
         lowBatteryThreshold = 1 * perCellLowVoltage;  //2 cell lipo with voltage sensing taking half of voltage
 
