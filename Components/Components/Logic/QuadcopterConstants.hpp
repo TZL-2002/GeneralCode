@@ -197,6 +197,7 @@ class QuadcopterConstants {
         mass = 0.137;  // [kg]
         inertia_xx = 92.7e-6f;  // Measured from CAD, [kg*m^2]
         inertia_zz = 167.57e-6f;
+        armLength = 65e-3f;  //[m]
 
         IMU_yaw = 0;   //[rad]
         IMU_pitch = 0;

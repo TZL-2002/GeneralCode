@@ -47,8 +47,8 @@ __END_DECLS
 #include <drivers/drv_adc.h>
 
 int fd_adc = -1;
-int const currentSensorChannel = 2; // Pin 1 on crazyflie right header
-int const voltageSensorChannel = 3; // Pin 2 on crazyflie right header
+int const currentSensorChannel = 2;  // Pin 1 on crazyflie right header
+int const voltageSensorChannel = 3;  // Pin 2 on crazyflie right header
 float voltage_calibration = 0.0f;
 int quadType = 0;
 
