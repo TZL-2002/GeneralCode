@@ -68,7 +68,7 @@ int GetCurrentMeasurement(void) {
   unsigned channels = count / sizeof(data[0]);
   if (quadType
       == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_MINIQUAD) {
-    voltage_calibration = 0.002482f;
+    voltage_calibration = 0.0041f;
   }
   if (quadType
       == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_LARGEQUAD) {
