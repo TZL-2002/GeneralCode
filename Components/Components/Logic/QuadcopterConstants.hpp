@@ -194,7 +194,7 @@ class QuadcopterConstants {
         valid = true;
         break;
       case QC_TYPE_CF_MINIQUAD:
-        mass = 0.137;  // [kg]
+        mass = 0.148;  // [kg]
         inertia_xx = 92.7e-6f;  // Measured from CAD, [kg*m^2]
         inertia_zz = 167.57e-6f;
         armLength = 65e-3f;  //[m]
@@ -208,7 +208,8 @@ class QuadcopterConstants {
         propellerTorqueFromThrust = 0.00808f;  // [N.m/N]
         prop0SpinDir = 1;  //prop zero spins upwards
 
-        ESCspeedToPWMConsts[0] = 999.0f;
+        motorType = ESC_MOTORS;
+        ESCspeedToPWMConsts[0] = 975.0f;
         ESCspeedToPWMConsts[1] = 0.14f;
         motorMaxSpeed = GetMaxESCSpeedFromPWMConsts(ESCspeedToPWMConsts);
         maxThrustPerPropeller = propellerThrustFromSpeedSqr
@@ -318,6 +319,7 @@ class QuadcopterConstants {
       case 19:
         return QC_TYPE_CF_LARGEQUAD;
       case 16:
+      case 20:
       case 21:
       case 26:
         return QC_TYPE_CF_MINIQUAD;

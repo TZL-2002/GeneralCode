@@ -100,14 +100,10 @@ int pwm_value_from_speed(const float speed) {
     desPWM = ESC_PERIOD_MAX;
   }
 
-  // We must scale the value sent to ioctl due to the fact that the clock frequency is scaled
-  if (currentQuadType == QuadcopterConstants::QC_TYPE_CF_LARGEQUAD) {
+  // We must scale the value sent to ioctl due to the fact that the clock frequency is scale
     // Because a high motor signal pulls the line low, invert the signal
     // We need to do this because of the pullup resistor added in place of the CF motors
-    return (int)(period - desPWM)*TIM_SCALE;
-  } else {
-    return (int)(desPWM)*TIM_SCALE;
-  }
+  return (int)(period - desPWM)*TIM_SCALE;
 }
 
 int testESCMotors(float desiredSpeed[4]) {
