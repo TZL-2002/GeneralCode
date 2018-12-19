@@ -416,28 +416,20 @@ public:
   static constexpr uint8_t FRAME_LENGTH_NORMAL = 0x00;
   static constexpr uint8_t FRAME_LENGTH_EXTENDED = 0x03;
 
-  /* pre-defined modes of operation (3 bytes for data rate, pulse frequency and
-   preamble length). */
-  /*
-   * WORK
-   MODE_SHORTDATA_FAST_LOWPOWER[] = { 6800KBPS, 16MHZ, 128 };
-   MODE_SHORTDATA_FAST_ACCURACY[] = { 6800KBPS, 64MHZ, 128 };
-   MODE_LONGDATA_FAST_LOWPOWER[]  = { 6800KBPS, 16MHZ, 1024 };
-   MODE_LONGDATA_FAST_ACCURACY[]  = { 6800KBPS, 64MHZ, 1024 };
-   MODE_SHORTDATA_MID_ACCURACY[]  = { 850KBPS, 64MHZ, 128};
-   MODE_LONGDATA_MID_ACCURACY[]   = { 850KBPS, 64MHZ, 1024};
-   * Don't work (Very rarely works)
-   MODE_LONGDATA_RANGE_ACCURACY[] = {  110KBPS, 64MHZ, 2048 };
-   MODE_LONGDATA_RANGE_LOWPOWER[] = {  110KBPS, 16MHZ, 2048 };
-
-   */
   /*
    From the manual:
    (1)The higher PRF gives more accuracy on the first path timestamp and
    perhaps slightly improved operating range,
    however this comes at the price of additional power consumption.
    (2)Decrease the TRX_RATE can help increase the data range.
+   (3)64MHz pulse frequency offers a better ranging accuracy than 16MHz.
+
+   Experiments done by Xiangyu noticed negligible power consumption difference
+   between 64MHz and 16MHz pulse frequency. Thus we should always use 64MHz.
    * */
+
+  /* pre-defined modes of operation (3 bytes for data rate, pulse frequency and
+   preamble length). */
   static constexpr uint8_t MODE_LONGDATA_RANGE_LOWPOWER[] = {TRX_RATE_110KBPS,
     TX_PULSE_FREQ_16MHZ, TX_PREAMBLE_LEN_2048};
   static constexpr uint8_t MODE_SHORTDATA_FAST_LOWPOWER[] = {TRX_RATE_6800KBPS,

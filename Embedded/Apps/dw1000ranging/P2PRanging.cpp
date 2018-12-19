@@ -47,11 +47,6 @@ ranging_report_s P2PRanging::_rangingRept;
 float P2PRanging::_rangingBias;
 float P2PRanging::_rangingScale;
 
-//uint8_t P2PRanging::_resultTargetId;
-//float P2PRanging::_resultRange;
-//float P2PRanging::_resultTargetPos[3];
-//float P2PRanging::_resultTargetPosCov[6];
-
 unsigned volatile countMsgRx_MSG_RANGING_INIT = 0;
 unsigned volatile countMsgRx_MSG_RANGING_REPLY1 = 0;
 unsigned volatile countMsgRx_MSG_RANGING_REPLY2 = 0;
@@ -76,8 +71,6 @@ unsigned volatile countMsgRx_UNEXPECTED_REPLY2 = 0;
 unsigned volatile countMsgRx_UNEXPECTED_REPORT = 0;
 unsigned volatile countMsgRx_UNEXPECTED_FAILED = 0;
 unsigned volatile countMsgRx_UNHANDLED_TYPE = 0;
-
-unsigned volatile countNumHackResets = 0;
 
 unsigned volatile expected_init = 0;
 unsigned volatile expected_reply1 = 0;
@@ -213,38 +206,8 @@ void P2PRanging::resetInactive() {
   noteActivity();
   rangingReceiver();
 
-  //do this only occasionally
-  if (_numResets % 100 == 0) {
-    hackReset();
-  }
 }
 
-void P2PRanging::hackReset() {
-  //ugly low level hack. It seems there should be a low level timing issue that
-  //doesn't allow the radio to work continuously.
-  //Just workaround to clear everything, and start from the beginning (idle mode).
-  //
-  //Further emperical results: We tested the necessity of the code below when running
-  //the system with a single anchor and CF. Commenting it out resulted in a ~30Hz
-  //increase in the successful ranging rate, as well as +4% increased success in
-  //the (init -> reply1) round of the protocol. However, with this came an
-  //inconsistent but recurring bug of the anchor freezing (and thus halting all
-  //communication until a hard reset on the anchor was performed). Ultimately,
-  //robustness of the protocol is more important than the performance boost,
-  //which is why this code remains here.
-
-//Note: disallow the hack when we sent a ranging report, just to make sure that
-//msg actually goes out.
-
-//  countNumHackResets++;
-//  DW1000.idle();
-//  DW1000.clearReceiveStatus();
-//  DW1000.writeSystemEventMaskRegister();
-//  // sets the radio to default, and restarts the radio permanently every time.
-//  rangingReceiver();
-//
-//  return;
-}
 
 void P2PRanging::clearSysStatus() {
   DW1000.printStatus();
@@ -831,7 +794,6 @@ void P2PRanging::printStatus() {
 
   printf("\tNum unexpected messages = %d\n", _numUnexpectedMsg);
 
-  printf("\tNum hack resets: %d\n", int(countNumHackResets));
   printf("\tTime since last activity %dms\n",
          int(DW1000Class::getCPUTimeMillis() - _lastActivityTime_ms));
 

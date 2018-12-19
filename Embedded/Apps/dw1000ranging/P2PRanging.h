@@ -29,13 +29,14 @@ class P2PRanging {
     LEN_DATA = 19,
     //Tested as working:
     // Preamble | Delay
-    //----------+--------
+    // Length	|
+	//----------+--------
     // 128      |  300
     // 1024     | 1200
+	// 2048		| 2400
     //----------+--------
     MSG_TX_DELAY_TIME_us = 2400,
-    PROTOCOL_TIMEOUT_us = (MSG_TX_DELAY_TIME_us * 2 + MSG_TX_DELAY_TIME_us / 2),  //@Xiangyu
-    PROTOCOL_HACK_RESET_TIMEOUT_us = 50000,
+    PROTOCOL_TIMEOUT_us = (MSG_TX_DELAY_TIME_us * 2 + MSG_TX_DELAY_TIME_us / 2),
   };
 
   P2PRanging();
@@ -79,7 +80,6 @@ class P2PRanging {
   static bool isRxMessageConsistent();
 
   static void resetInactive();
-  static void hackReset();
 
   static void handleSent();
   static void handleReceived();
@@ -115,14 +115,6 @@ class P2PRanging {
   static volatile bool _haveUnhandledReceiveTimestampAvailable;
   // protocol error state
   static volatile bool _protocolFailed;
-
-  // timestamps to remember
-//  static volatile uint8_t _timestampRaw_RangingInit_tx[LEN_RX_STAMP];
-//  static volatile uint8_t _timestampRaw_RangingInit_rx[LEN_RX_STAMP];
-//  static volatile uint8_t _timestampRaw_Reply1_tx[LEN_RX_STAMP];
-//  static volatile uint8_t _timestampRaw_Reply1_rx[LEN_RX_STAMP];
-//  static volatile uint8_t _timestampRaw_Reply2_tx[LEN_RX_STAMP];
-//  static volatile uint8_t _timestampRaw_Reply2_rx[LEN_RX_STAMP];
 
   // timestamps to remember
   static DW1000Time _timeRangingInitSent;
@@ -162,11 +154,6 @@ class P2PRanging {
 
   static float _rangingBias;  // in [m]
   static float _rangingScale;  // dimensionless
-//  static uint8_t _resultTargetId;
-//  static float _resultRange;
-//  static float _resultTargetPos[3];
-//  static float _resultTargetPosCov[6];
-
 };
 
 }  // namespace DW1000NS
