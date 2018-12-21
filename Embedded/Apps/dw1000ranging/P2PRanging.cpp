@@ -1,6 +1,6 @@
 #include "P2PRanging.h"
 
-#include <systemlib/perf_counter.h>
+#include <perf/perf_counter.h>
 #include <drivers/drv_hrt.h>
 
 #include "DW1000.h"
@@ -47,11 +47,6 @@ ranging_report_s P2PRanging::_rangingRept;
 float P2PRanging::_rangingBias;
 float P2PRanging::_rangingScale;
 
-//uint8_t P2PRanging::_resultTargetId;
-//float P2PRanging::_resultRange;
-//float P2PRanging::_resultTargetPos[3];
-//float P2PRanging::_resultTargetPosCov[6];
-
 unsigned volatile countMsgRx_MSG_RANGING_INIT = 0;
 unsigned volatile countMsgRx_MSG_RANGING_REPLY1 = 0;
 unsigned volatile countMsgRx_MSG_RANGING_REPLY2 = 0;
@@ -75,11 +70,13 @@ unsigned volatile countMsgRx_UNEXPECTED_REPLY1 = 0;
 unsigned volatile countMsgRx_UNEXPECTED_REPLY2 = 0;
 unsigned volatile countMsgRx_UNEXPECTED_REPORT = 0;
 unsigned volatile countMsgRx_UNEXPECTED_FAILED = 0;
+unsigned volatile countMsgRx_UNHANDLED_TYPE = 0;
 
 unsigned volatile expected_init = 0;
 unsigned volatile expected_reply1 = 0;
 unsigned volatile expected_reply2 = 0;
 unsigned volatile expected_report = 0;
+unsigned volatile expected_UNHANDLED_TYPE = 0;
 
 perf_counter_t pc_timeout(perf_alloc(PC_COUNT, "dw1000_timeout"));
 
@@ -112,8 +109,8 @@ perf_counter_t pc_time_LoopResponder(
 
 // found these (bias, scale) based on visually inspecting the plot of true vs. measurement of range to anchors.
 // TODO: can be changed later on with more accurate method.
-float const RANGING_BIAS = -0.197f;  // in [m]: -0.20
-float const RANGING_SCALE = 1.02f;  // dimensionless: 1.05
+float const RANGING_BIAS = -0.193f;  // in [m]
+float const RANGING_SCALE = 1.000f;  // dimensionless
 
 P2PRanging::P2PRanging() {
   // message sent/received state
@@ -151,7 +148,9 @@ int P2PRanging::Initialize(uint8_t deviceId, uint16_t networkId) {
   _myId = deviceId;
   _networkId = networkId;
   // initialize the driver
-  DW1000.begin();
+  if (DW1000.begin()) {
+    return -2;
+  }
   if (DW1000.configure()) {
     return -1;
   }
@@ -160,7 +159,7 @@ int P2PRanging::Initialize(uint8_t deviceId, uint16_t networkId) {
   DW1000.setDefaults();
   DW1000.setDeviceAddress(uint16_t(_myId));
   DW1000.setNetworkId(_networkId);
-  DW1000.enableMode(DW1000.MODE_SHORTDATA_FAST_ACCURACY);  //mwm TODO why do other modes fail???
+//  DW1000.enableMode(DW1000.MODE_SHORTDATA_FAST_ACCURACY); just change default value in driver
   DW1000.commitConfiguration();
 
   DW1000.enableAllLeds();
@@ -175,15 +174,14 @@ int P2PRanging::Initialize(uint8_t deviceId, uint16_t networkId) {
       P2PRanging::handleReceiveTimestampAvailable);
 
   DW1000.interruptOnReceived(true);
+  DW1000.interruptOnSent(true);
+  DW1000.interruptOnReceiveFailed(true);
+  DW1000.interruptOnAutomaticAcknowledgeTrigger(true);
+  DW1000.setReceiverAutoReenable(true);
+
 //	DW1000.interruptOnReceiveFailed(true);
 //	DW1000.interruptOnReceiveTimeout(true);
-  DW1000.interruptOnSent(true);
-
-  //try:
-  DW1000.interruptOnReceiveFailed(false);
-  DW1000.interruptOnReceiveTimestampAvailable(false);
-  DW1000.interruptOnAutomaticAcknowledgeTrigger(false);
-  DW1000.setReceiverAutoReenable(true);
+//  DW1000.interruptOnReceiveTimestampAvailable(false);
 
   DW1000.writeSystemEventMaskRegister();
   resetInactive();
@@ -207,7 +205,9 @@ void P2PRanging::resetInactive() {
   _expectedMsg = MSG_RANGING_INIT;  //listen for this, if we don't know what else is going on.
   noteActivity();
   rangingReceiver();
+
 }
+
 
 void P2PRanging::clearSysStatus() {
   DW1000.printStatus();
@@ -264,9 +264,10 @@ void P2PRanging::transmitRangingInit() {
   _txData[MSG_FIELD_SENDER_ID] = _myId;
   _txData[MSG_FIELD_TARGET_ID] = _commPartnerId;
   // delay the same amount as ranging tag
-  DW1000Time deltaTime = DW1000Time(DELAY_TIME_US, DW1000Time::MICROSECONDS);
+  DW1000Time deltaTime = DW1000Time(MSG_TX_DELAY_TIME_us,
+                                    DW1000Time::MICROSECONDS);
   DW1000.setDelay(deltaTime);
-  DW1000.setTxData(_txData, LEN_DATA);
+  DW1000.setData(_txData, LEN_DATA);
   DW1000.startTransmit();
   _numMsgSentInit++;
   _expectedMsg = MSG_RANGING_REPLY1;
@@ -284,9 +285,10 @@ void P2PRanging::transmitRangingReply1() {
   _txData[MSG_FIELD_SENDER_ID] = _myId;
   _txData[MSG_FIELD_TARGET_ID] = _commPartnerId;
   // delay the same amount as ranging tag
-  DW1000Time deltaTime = DW1000Time(DELAY_TIME_US, DW1000Time::MICROSECONDS);
+  DW1000Time deltaTime = DW1000Time(MSG_TX_DELAY_TIME_us,
+                                    DW1000Time::MICROSECONDS);
   DW1000.setDelay(deltaTime);
-  DW1000.setTxData(_txData, LEN_DATA);
+  DW1000.setData(_txData, LEN_DATA);
   DW1000.startTransmit();
   _numMsgSentInit++;
   _expectedMsg = MSG_RANGING_REPLY2;
@@ -300,12 +302,13 @@ void P2PRanging::transmitRangingReply2() {
   _txData[MSG_FIELD_SENDER_ID] = _myId;
   _txData[MSG_FIELD_TARGET_ID] = _commPartnerId;
   // delay sending the message and remember expected future sent timestamp
-  DW1000Time deltaTime = DW1000Time(DELAY_TIME_US, DW1000Time::MICROSECONDS);
+  DW1000Time deltaTime = DW1000Time(MSG_TX_DELAY_TIME_us,
+                                    DW1000Time::MICROSECONDS);
   _timeRangingReply2Sent = DW1000.setDelay(deltaTime);
   _timeRangingInitSent.getTimestamp(&_txData[MSG_FIELD_DATA_START]);
   _timeRangingReply1Received.getTimestamp(&_txData[MSG_FIELD_DATA_START] + 5);
   _timeRangingReply2Sent.getTimestamp(&_txData[MSG_FIELD_DATA_START] + 10);
-  DW1000.setTxData(_txData, LEN_DATA);
+  DW1000.setData(_txData, LEN_DATA);
   DW1000.startTransmit();
   _numMsgSentInit++;
   _expectedMsg = MSG_RANGING_REPORT;
@@ -321,13 +324,13 @@ void P2PRanging::transmitRangeReport(const uint32_t curRange_um) {
   // write final ranging result
   memcpy(&_txData[MSG_FIELD_DATA_START], &curRange_um, 4);
   // delay the same amount as ranging tag
-  DW1000Time deltaTime = DW1000Time(DELAY_TIME_US, DW1000Time::MICROSECONDS);
+  DW1000Time deltaTime = DW1000Time(MSG_TX_DELAY_TIME_us,
+                                    DW1000Time::MICROSECONDS);
   DW1000.setDelay(deltaTime);
-  DW1000.setTxData(_txData, LEN_DATA);
+  DW1000.setData(_txData, LEN_DATA);
   DW1000.startTransmit();
   _numMsgSentInit++;
   _expectedMsg = MSG_RANGING_INIT;
-  //NOTE: cannot reset here, would cancel transmission resetInactive();
 }
 
 void P2PRanging::transmitRangeFailed() {
@@ -337,7 +340,7 @@ void P2PRanging::transmitRangeFailed() {
   _txData[MSG_FIELD_TYPE] = _lastTxMsg;
   _txData[MSG_FIELD_SENDER_ID] = _myId;
   _txData[MSG_FIELD_TARGET_ID] = _commPartnerId;
-  DW1000.setTxData(_txData, LEN_DATA);
+  DW1000.setData(_txData, LEN_DATA);
   DW1000.startTransmit();
   _numMsgSentInit++;
   //NOTE: cannot reset here, would cancel transmission resetInactive();
@@ -421,7 +424,7 @@ void P2PRanging::runLoop() {
         resetInactive();
         break;
 
-      // Don't check for MSG_RANGING_FAILED case here because never occurs
+        // Don't check for MSG_RANGING_FAILED case here because never occurs
 
       default:
         //???
@@ -438,7 +441,7 @@ void P2PRanging::runLoop() {
     perf_begin(pc_time_loopRxSec);
     _haveUnhandledReceivedMsg = false;
     // get message and parse
-    DW1000.getRxData(_rxData, LEN_DATA);
+    DW1000.getData(_rxData, LEN_DATA);
     P2PRanging::MessageTypes msgId = P2PRanging::MessageTypes(
         _rxData[MSG_FIELD_TYPE]);
 
@@ -453,7 +456,7 @@ void P2PRanging::runLoop() {
     }
 
     if (msgId != _expectedMsg && msgId != MSG_RANGING_INIT) {
-      // Received unexpected message. Starting protocol over 
+      // Received unexpected message. Starting protocol over
       // causes permanent drop in ranging rate that cannot be
       // recovered until a hard reset on the CF is done. Ignoring
       // and proceeding as if this were the expected message
@@ -466,7 +469,7 @@ void P2PRanging::runLoop() {
         printf(">\n");
       }
 
-      switch(msgId) {
+      switch (msgId) {
         case MSG_RANGING_REPLY1:
           countMsgRx_UNEXPECTED_REPLY1++;
           break;
@@ -479,9 +482,12 @@ void P2PRanging::runLoop() {
         case MSG_RANGING_FAILED:
           countMsgRx_UNEXPECTED_FAILED++;
           break;
+        default:
+          countMsgRx_UNHANDLED_TYPE++;
+          break;
       }
 
-      switch(_expectedMsg) {
+      switch (_expectedMsg) {
         case MSG_RANGING_INIT:
           expected_init++;
           break;
@@ -494,11 +500,14 @@ void P2PRanging::runLoop() {
         case MSG_RANGING_REPORT:
           expected_report++;
           break;
+        default:
+          expected_UNHANDLED_TYPE++;
+          break;
       }
 
       _numUnexpectedMsg++;
     }
-    
+
     switch (msgId) {
       case MSG_RANGING_INIT:
         countMsgRx_MSG_RANGING_INIT++;
@@ -590,7 +599,7 @@ void P2PRanging::runLoop() {
             avgDistanceCount = 0;
           }
         } else {
-          //mwm: do we ever execute this?
+          //mwm: do we ever execute this? Doesn't look like it.
           transmitRangeFailed();
         }
 
@@ -632,7 +641,10 @@ void P2PRanging::runLoop() {
         _numRangingsCompletedReceived++;
         break;
 
+      case MSG_RANGING_FAILED:
+        break;
         //Don't check for MSG_RANGING_FAILED case here because never occurs
+
     }
 
     perf_end(pc_time_loopRxSec);
@@ -645,31 +657,11 @@ void P2PRanging::runLoop() {
       transmitRangingInit();
       return;
     }
-
-    //ugly low level hack. It seems there should be a low level timing issue that
-    //doesn't allow the radio to work continuously.
-    //Just workaround to clear everything, and start from the beginning (idle mode).
-    //
-    //Further emperical results: We tested the necessity of the code below when running
-    //the system with a single anchor and CF. Commenting it out resulted in a ~30Hz
-    //increase in the successful ranging rate, as well as +4% increased success in
-    //the (init -> reply1) round of the protocol. However, with this came an 
-    //inconsistent but recurring bug of the anchor freezing (and thus halting all 
-    //communication until a hard reset on the anchor was performed). Ultimately,
-    //robustness of the protocol is more important than the performance boost,
-    //which is why this code remains here.
-    DW1000.idle();
-    DW1000.clearReceiveStatus();
-    DW1000.writeSystemEventMaskRegister();
-    // sets the radio to default, and restarts the radio permanently every time.
-    rangingReceiver();
-
-    return;
   }
 
   //communication in progress, because we're expecting a message other than init
-  if ((DW1000Class::getCPUTimeMillis() - _lastActivityTime_ms > RESET_PERIOD_MS)
-      || _protocolFailed) {
+  if (((DW1000Class::getCPUTimeMillis() - _lastActivityTime_ms) * 1000
+      > PROTOCOL_TIMEOUT_us) || _protocolFailed) {
     //timeout
     //mean that comms failed!
 
@@ -787,16 +779,23 @@ void P2PRanging::printStatus() {
          countMsgRx_MSG_RANGING_REPORT);
   printf("\t\t MSG_RANGING_FAILED: %d, %d\n", countMsgTx_MSG_RANGING_FAILED,
          countMsgRx_MSG_RANGING_FAILED);
-  printf("\t\t countMsgRx_UNEXPECTED_REPLY1: %d\n", countMsgRx_UNEXPECTED_REPLY1);
-  printf("\t\t countMsgRx_UNEXPECTED_REPLY2: %d\n", countMsgRx_UNEXPECTED_REPLY2);
-  printf("\t\t countMsgRx_UNEXPECTED_REPORT: %d\n", countMsgRx_UNEXPECTED_REPORT);
-  printf("\t\t countMsgRx_UNEXPECTED_FAILED: %d\n", countMsgRx_UNEXPECTED_FAILED);
+  printf("\t\t countMsgRx_UNEXPECTED_REPLY1: %d\n",
+         countMsgRx_UNEXPECTED_REPLY1);
+  printf("\t\t countMsgRx_UNEXPECTED_REPLY2: %d\n",
+         countMsgRx_UNEXPECTED_REPLY2);
+  printf("\t\t countMsgRx_UNEXPECTED_REPORT: %d\n",
+         countMsgRx_UNEXPECTED_REPORT);
+  printf("\t\t countMsgRx_UNEXPECTED_FAILED: %d\n",
+         countMsgRx_UNEXPECTED_FAILED);
   printf("\t\t expected_init: %d\n", expected_init);
   printf("\t\t expected_reply1: %d\n", expected_reply1);
   printf("\t\t expected_reply2: %d\n", expected_reply2);
   printf("\t\t expected_report: %d\n", expected_report);
-  
+
   printf("\tNum unexpected messages = %d\n", _numUnexpectedMsg);
+
+  printf("\tTime since last activity %dms\n",
+         int(DW1000Class::getCPUTimeMillis() - _lastActivityTime_ms));
 
   printf("----DW1000 driver status----\n");
   DW1000.printStatus();

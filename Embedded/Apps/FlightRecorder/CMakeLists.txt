@@ -2,12 +2,12 @@ include_directories(${CMAKE_SOURCE_DIR}/src/lib/Common/)
 include_directories(${CMAKE_SOURCE_DIR}/src/lib/Components/)
 
 px4_add_module(
-	MODULE Apps__TrajectoryGeneratorExample
+	MODULE Apps__FlightRecorder
 	COMPILE_FLAGS
         -D_MICROCONTROLLER
-	MAIN trajectory_generator_example
+	MAIN flightrecorder
 	SRCS
-		main.cpp
+		mainFlightRecorder.cpp
 	DEPENDS
 		platforms__common
 		lib__Common

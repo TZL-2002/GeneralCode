@@ -27,28 +27,38 @@ class P2PRanging {
 
   enum {  //some constants
     LEN_DATA = 19,
-    RESET_PERIOD_MS = 1,  // TODO: saman: changed it from 3 ms to 1 ms (for now best result: 1ms for quad, ~2-3 ms for anchors)
-    DELAY_TIME_US = 300,
+    //Tested as working:
+    // Preamble | Delay
+    // Length	|
+	//----------+--------
+    // 128      |  300
+    // 1024     | 1200
+	// 2048		| 2400
+    //----------+--------
+    MSG_TX_DELAY_TIME_us = 2400,
+    PROTOCOL_TIMEOUT_us = (MSG_TX_DELAY_TIME_us * 2 + MSG_TX_DELAY_TIME_us / 2),
   };
 
   P2PRanging();
 
   static int Initialize(uint8_t deviceId, uint16_t networkId);
 
-  static void SetVerbose(bool v) { _verbose = v;};
+  static void SetVerbose(bool v) {
+    _verbose = v;
+  }
 
   static void LoopFunction(void);
 
-  static bool HaveNewResult(){
+  static bool HaveNewResult() {
     return _haveNewResult;
   }
 
-  static ranging_report_s GetLatestResult(){
+  static ranging_report_s GetLatestResult() {
     _haveNewResult = false;
     return _rangingRept;
   }
 
-  static void SetNewRangingRequest(uint8_t targetId){
+  static void SetNewRangingRequest(uint8_t targetId) {
     _newRangingRequestId = targetId;
   }
 
@@ -59,7 +69,7 @@ class P2PRanging {
 
   inline static float CalibratedRange(uint32_t raw_range_um) {
     // Converts raw range measurements in [um] to calibrated range measurements in [m].
-    return _rangingScale * (float(raw_range_um)*1e-6f) + _rangingBias;
+    return _rangingScale * (float(raw_range_um) * 1e-6f) + _rangingBias;
   }
 
  private:
@@ -107,14 +117,6 @@ class P2PRanging {
   static volatile bool _protocolFailed;
 
   // timestamps to remember
-//  static volatile uint8_t _timestampRaw_RangingInit_tx[LEN_RX_STAMP];
-//  static volatile uint8_t _timestampRaw_RangingInit_rx[LEN_RX_STAMP];
-//  static volatile uint8_t _timestampRaw_Reply1_tx[LEN_RX_STAMP];
-//  static volatile uint8_t _timestampRaw_Reply1_rx[LEN_RX_STAMP];
-//  static volatile uint8_t _timestampRaw_Reply2_tx[LEN_RX_STAMP];
-//  static volatile uint8_t _timestampRaw_Reply2_rx[LEN_RX_STAMP];
-
-  // timestamps to remember
   static DW1000Time _timeRangingInitSent;
   static DW1000Time _timeRangingInitReceived;
   static DW1000Time _timeRangingReply1Sent;
@@ -151,12 +153,7 @@ class P2PRanging {
   static ranging_report_s _rangingRept;
 
   static float _rangingBias;  // in [m]
-  static float _rangingScale; // dimensionless
-//  static uint8_t _resultTargetId;
-//  static float _resultRange;
-//  static float _resultTargetPos[3];
-//  static float _resultTargetPosCov[6];
-
+  static float _rangingScale;  // dimensionless
 };
 
 }  // namespace DW1000NS

@@ -14,8 +14,7 @@
 
 #include <nuttx/sched.h>
 
-#include <systemlib/systemlib.h>
-#include <systemlib/perf_counter.h>
+#include <perf/perf_counter.h>
 #include <systemlib/err.h>
 
 #include <uORB/uORB.h>
@@ -27,7 +26,7 @@
 #include <uORB/uORB.h>
 #include <uORB/topics/actuator_direct.h>
 
-#include <systemlib/param/param.h>
+#include <parameters/param.h>
 
 #include "Common/Time/HardwareTimer.hpp"
 #include "Common/Time/Timer.hpp"

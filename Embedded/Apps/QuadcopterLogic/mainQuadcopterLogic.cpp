@@ -14,10 +14,9 @@
 #include <px4_tasks.h>
 #include <px4_posix.h>
 
-#include <systemlib/systemlib.h>
-#include <systemlib/perf_counter.h>
+#include <perf/perf_counter.h>
 #include <systemlib/err.h>
-#include <systemlib/param/param.h>
+#include <parameters/param.h>
 
 #include <uORB/uORB.h>
 #include <uORB/topics/battery_status.h>
@@ -29,8 +28,10 @@
 #include <uORB/topics/radio_received.h>
 #include <uORB/topics/radio_send.h>
 #include <uORB/topics/radio_send_ready.h>
+#include <uORB/topics/hiperlab_quad_log.h>
 
 #include <drivers/drv_led.h> // to turn on red LED for flight...
+#include <drivers/drv_board_led.h> // to turn on red LED for flight...
 __BEGIN_DECLS
 extern void led_on(int led);
 extern void led_off(int led);
@@ -92,9 +93,14 @@ static volatile bool thread_running = false; /**< Daemon status flag */
 static int daemon_task; /**< Handle of daemon task / thread */
 static volatile bool syslink_ready = false;
 
+static volatile float rangingTests_latestMeas = -1.0f;
+static volatile bool rangingTests_haveNewResult = false;
+static volatile bool rangingTests_shouldStartNewUWBConversation = false;
+
 extern "C" __EXPORT int quad_main(int argc, char *argv[]);
 void OnTimer(void* p);
 int logicThread(int argc, char *argv[]);
+int RunTestRanging();
 
 const unsigned ONBOARD_FREQUENCY = 500;  //Hz
 
@@ -125,6 +131,9 @@ static void usage() {
   printf("To print ranging results, use `quad start v`\n");
   printf("\tTest modes:\n");
   printf("\t`quad test thrust 0.5` -> Test thrust = 0.5 weight\n");
+  printf("\t`quad test current` -> current sensor\n");
+  printf(
+      "\t`quad test ranging` -> UWB ranging (make sure to only define one anchor though!)\n");
   printf("\n");
   printf(
       "To change the quad type, change GetVehicleTypeFromID() in QuadcopterConstants.hpp\n");
@@ -135,9 +144,11 @@ static void usage() {
 static orb_advert_t orb_pub_actuatorCmds = 0;
 static orb_advert_t orb_pub_rangingRequest = 0;
 static orb_advert_t orb_pub_radioSend = 0;
+static orb_advert_t orb_pub_quadLog = 0;
 static struct actuator_direct_s actuatorCmds;
 static struct ranging_request_s rangingRequest;
 static struct radio_send_s radio_send;
+static struct hiperlab_quad_log_s qLog;
 static int orb_sub_battery = 0;
 static int orb_sub_imuAccel = 0;
 static int orb_sub_imuGyro = 0;
@@ -164,6 +175,11 @@ int logicThread(int argc, char *argv[]) {
   if (!orb_pub_radioSend) {
     memset(&radio_send, 0, sizeof(radio_send));
     orb_pub_radioSend = orb_advertise(ORB_ID(radio_send), &radio_send);
+  }
+
+  if (!orb_pub_quadLog) {
+    memset(&qLog, 0, sizeof(qLog));
+    orb_pub_quadLog = orb_advertise(ORB_ID(hiperlab_quad_log), &qLog);
   }
 
   if (!orb_sub_battery) {
@@ -247,8 +263,8 @@ int logicThread(int argc, char *argv[]) {
 
 //TODO, FIXME: we hardcode the positions here!
   logic.ClearRangingTargets();
-#if 0
-  logic.AddRangingTargetId(105, Vec3f(0,0,0));
+#if 1
+  logic.AddRangingTargetId(101, Vec3f(0, 0, 0));
 #elif 0
 //mwm office:
   logic.AddRangingTargetId(101, Vec3f(-1,+1,0));
@@ -343,13 +359,27 @@ int logicThread(int argc, char *argv[]) {
       orb_copy(ORB_ID(ranging_report), orb_sub_rangingReport, &rangingReport);
       logic.SetUWBMeasurement(rangingReport.range, rangingReport.responderId,
                               rangingReport.failure);
+
+      qLog.uwb_responder_id = rangingReport.responderId;
+      qLog.uwb_responder_range =
+          rangingReport.failure ? -2 : rangingReport.range;
+
+      rangingTests_latestMeas = rangingReport.range;
+      if (rangingReport.failure) {
+        rangingTests_latestMeas = -1.23f;
+      }
+      rangingTests_haveNewResult = true;
+
       if (verbose) {
         if (!rangingReport.failure) {
           printf("%d, %.4f, ", rangingReport.responderId,
                  double(rangingReport.range));
         }
       }
+    } else {
+      qLog.uwb_responder_id = 0;  //nothing to log now.
     }
+
     //P2P ranging bug workaround:
     if (rangingRadioTimeoutDetection_areWaiting) {
       if (rangingRadioTimeoutDetection_timeSinceRequest.GetMicroSeconds()
@@ -357,6 +387,8 @@ int logicThread(int argc, char *argv[]) {
         perf_count(pc_count_rangingRadioTimeouts);
         rangingRadioTimeoutDetection_areWaiting = false;
         logic.SetUWBMeasurement(0, 0, true);  //failure!
+        rangingTests_latestMeas = -2.34f;
+        rangingTests_haveNewResult = true;
         if (verbose) {
           printf("RANGING RADIO TIMEOUT!\n");
         }
@@ -370,7 +402,8 @@ int logicThread(int argc, char *argv[]) {
       memset(&raw, 0, sizeof(raw));
       orb_copy(ORB_ID(radio_received), orb_sub_radioReceived, &raw);
 
-      logic.SetRadioMessage(RadioTypes::RadioMessageDecoded(raw.data));
+      RadioTypes::RadioMessageDecoded msgDecoded(raw.data);
+      logic.SetRadioMessage(msgDecoded);
     }
 
     logic.SetGyroCalibration(
@@ -425,12 +458,9 @@ int logicThread(int argc, char *argv[]) {
       rangingRadioTimeoutDetection_timeSinceRequest.Reset();
       orbErr |= orb_publish(ORB_ID(ranging_request), orb_pub_rangingRequest,
                             &rangingRequest);
-    }
-
-    if (orbErr) {
-      thread_running = false;
-      printf("Error publishing to uorb!\n");
-      continue;
+      qLog.uwb_request_id = rangingRequest.desiredResponderId;
+    } else {
+      qLog.uwb_request_id = 0;
     }
 
     if (logic.GetFlightState() == Onboard::QuadcopterLogic::FS_IDLE) {
@@ -448,6 +478,12 @@ int logicThread(int argc, char *argv[]) {
       }
     }
 
+    if (!logic.GetAreMotorsRunning()) {
+      qLog.is_idle = true;
+    } else {
+      qLog.is_idle = false;
+    }
+
     //Run the LEDs:
     if (logic.GetGyroCalibration()) {
       //Turn on LED when we're calibrating
@@ -456,11 +492,11 @@ int logicThread(int argc, char *argv[]) {
       //tell the user about panics (as appropriate):
       switch (logic.GetFlightState()) {
         case Onboard::QuadcopterLogic::FS_KILLED: {
-          int const KILLED_BLINK_FREQ = 10;  //Hz
+          unsigned const KILLED_BLINK_FREQ = 10;  //Hz
           float const KILLED_BLINK_DUTY_CYCLE = 0.8f;  //between 0 and 1
 
           if ((KILLED_BLINK_FREQ * loopCounter) % ONBOARD_FREQUENCY
-              < int(KILLED_BLINK_DUTY_CYCLE * ONBOARD_FREQUENCY)) {
+              < unsigned(KILLED_BLINK_DUTY_CYCLE * ONBOARD_FREQUENCY)) {
             led_on(LED_RED);
           } else {
             led_off(LED_RED);
@@ -491,6 +527,25 @@ int logicThread(int argc, char *argv[]) {
           led_off(LED_RED);
           break;
       }
+    }
+
+    //populate the logger:
+    {
+      uint64_t curTime = hwtimer.GetMicroSeconds() / 1000;
+      qLog.time_ms = curTime % (1 << 16);
+      qLog.sensor_acc_x = logic.GetAccelerometer().x;
+      qLog.sensor_acc_y = logic.GetAccelerometer().y;
+      qLog.sensor_acc_z = logic.GetAccelerometer().z;
+      qLog.sensor_gyro_x = logic.GetRateGyroBiasCorrected().x;
+      qLog.sensor_gyro_y = logic.GetRateGyroBiasCorrected().y;
+      qLog.sensor_gyro_z = logic.GetRateGyroBiasCorrected().z;
+      orbErr |= orb_publish(ORB_ID(hiperlab_quad_log), orb_pub_quadLog, &qLog);
+    }
+
+    if (orbErr) {
+      thread_running = false;
+      printf("Error publishing to uorb!\n");
+      continue;
     }
 
     perf_end(perf_timer_obLogic);
@@ -532,6 +587,11 @@ int quad_main(int argc, char *argv[]) {
       vehId = 0;
     }
     quadType = Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehId);
+
+    if (quadType == Onboard::QuadcopterConstants::QC_TYPE_INVALID) {
+      printf("Invalid quad type (change vehicle ID to fix). Exiting.\n");
+      return 0;
+    }
 
     //Read the propeller correction factors:
     float propCorr0, propCorr1, propCorr2, propCorr3;
@@ -639,6 +699,10 @@ int quad_main(int argc, char *argv[]) {
       }
       return 0;
     }
+
+    if (!strcmp(argv[2], "ranging")) {
+      return RunTestRanging();
+    }
   }
 
   if (!strcmp(argv[1], "setVehicleId")) {
@@ -712,4 +776,43 @@ int quad_main(int argc, char *argv[]) {
   printf("Unknown command\n");
   usage();
   return -1;
+}
+
+int RunTestRanging() {
+  printf("---------------------\n");
+  printf("  Ranging test \n");
+  printf("---------------------\n");
+  printf("Ranges are: \n\n");
+
+  float tFull = 10.0f;  // run test this long
+
+  Timer testTimer(&hwtimer);
+  testTimer.Reset();
+  unsigned measCounter_all = 0;
+  unsigned measCounter_valid = 0;
+  rangingTests_shouldStartNewUWBConversation = true;
+  for (;;) {
+    if (testTimer.GetSeconds_f() > tFull) {
+      break;
+    }
+
+    if (rangingTests_haveNewResult) {
+      rangingTests_haveNewResult = false;
+      printf("%6.6f,", double(rangingTests_latestMeas));
+      measCounter_all++;
+      if (rangingTests_latestMeas > 0) {
+        measCounter_valid++;
+      }
+    }
+
+    usleep(2000);
+  }
+  printf("\n");
+  printf("===============\n");
+  printf("Test complete\n");
+  printf("===============\n");
+  printf("\tin %3.3fsec, we got %d meas (of which %d were valid)\n",
+         double(testTimer.GetSeconds_f()), int(measCounter_all),
+         int(measCounter_valid));
+  return 0;
 }

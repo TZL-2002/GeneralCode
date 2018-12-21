@@ -45,10 +45,10 @@
 
 #include <nuttx/sched.h>
 
-#include <systemlib/systemlib.h>
+//#include <systemlib/systemlib.h>
 #include <systemlib/err.h>
-#include <systemlib/perf_counter.h>
-#include <systemlib/param/param.h>
+#include <perf/perf_counter.h>
+#include <parameters/param.h>
 
 #include <drivers/drv_hrt.h>
 
@@ -283,10 +283,10 @@ int ranging_thread_main(int argc, char *argv[]) {
   sem_t _sem;
   sem_init(&_sem, 0, 0);
 
-  unsigned const APP_FREQ  = 1000; //Hz
+  unsigned const APP_FREQ = 1000;  //Hz
   const hrt_abstime updatePeriod = 1000000 / APP_FREQ;
-  hrt_call_every(&ol_tick_call, updatePeriod, updatePeriod, &OnTimerP2PR, &_sem);
-
+  hrt_call_every(&ol_tick_call, updatePeriod, updatePeriod, &OnTimerP2PR,
+                 &_sem);
 
   bool updated;
   ranging_request_s rangingRequest;

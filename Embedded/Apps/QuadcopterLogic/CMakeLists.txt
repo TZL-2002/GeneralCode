@@ -8,7 +8,7 @@ px4_add_module(
 	MAIN quad
 	STACK_MAIN 4000
 	SRCS
-		main.cpp
+		mainQuadcopterLogic.cpp
 	DEPENDS
 		platforms__common
 		lib__Common

@@ -8,7 +8,7 @@ px4_add_module(
 	MAIN cf_motors
 	STACK_MAIN 4000
 	SRCS
-		main.cpp
+		mainCFMotors.cpp
 	DEPENDS
 		platforms__common
 		lib__Common
