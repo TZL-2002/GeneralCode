@@ -209,7 +209,7 @@ class QuadcopterConstants {
         prop0SpinDir = 1;  //prop zero spins upwards
 
         motorType = ESC_MOTORS;
-        ESCspeedToPWMConsts[0] = 975.0f;
+        ESCspeedToPWMConsts[0] = 999.0f;
         ESCspeedToPWMConsts[1] = 0.14f;
         motorMaxSpeed = GetMaxESCSpeedFromPWMConsts(ESCspeedToPWMConsts);
         maxThrustPerPropeller = propellerThrustFromSpeedSqr
@@ -321,6 +321,8 @@ class QuadcopterConstants {
       case 16:
       case 20:
       case 21:
+      case 22:
+      case 23:
       case 26:
         return QC_TYPE_CF_MINIQUAD;
       default:
