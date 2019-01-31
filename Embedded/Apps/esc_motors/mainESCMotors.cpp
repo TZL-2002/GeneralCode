@@ -99,6 +99,10 @@ int pwm_value_from_speed(const float speed) {
     desPWM = ESC_PERIOD_MAX;
   }
 
+  if (speed == 0) {
+    return (int)(period - ESC_PERIOD_MIN)*TIM_SCALE;
+  }
+
   // We must scale the value sent to ioctl due to the fact that the clock frequency is scale
     // Because a high motor signal pulls the line low, invert the signal
     // We need to do this because of the pullup resistor added in place of the CF motors
@@ -126,7 +130,7 @@ int testESCMotors(float desiredSpeed[4]) {
 
   // Wait a couple seconds to arm ESCs
   while(t.GetSeconds<float>() < 5.0f){
-    // Send idle commands for 2 seconds
+    // Send idle commands for 5 seconds
     for (int i = 0; i < 4; i++) {
       ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]), pwm_value_from_speed(0));
     }
