@@ -99,6 +99,8 @@ int pwm_value_from_speed(const float speed) {
     desPWM = ESC_PERIOD_MAX;
   }
 
+  // When speed is zero sets PWM to ESC_PERIOD_MIN instead of ESCspeedToPWMConsts[0]
+  // Allows ESCs with a ESCspeedToPWMConsts[0] > 975 to properly arm
   if (speed == 0) {
     return (int)(period - ESC_PERIOD_MIN)*TIM_SCALE;
   }

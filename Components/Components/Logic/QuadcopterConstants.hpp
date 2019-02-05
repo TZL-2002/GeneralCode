@@ -322,7 +322,7 @@ class QuadcopterConstants {
       case 20:
       case 21:
       case 22:
-      case 23:
+      case 24:
       case 26:
         return QC_TYPE_CF_MINIQUAD;
       default:
