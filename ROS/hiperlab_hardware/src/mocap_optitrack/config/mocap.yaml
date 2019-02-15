@@ -49,5 +49,19 @@ vehicles:
         pose: mocap_output22
     '23':
         pose: mocap_output23
+    '24':
+        pose: mocap_output24
+    '25':
+        pose: mocap_output25
+    '26':
+        pose: mocap_output26
+    '27':
+        pose: mocap_output27
+    '28':
+        pose: mocap_output28
+    '29':
+        pose: mocap_output29
+    '30':
+        pose: mocap_output30
 optitrack_config:
         multicast_address: 239.255.42.99
