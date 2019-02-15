@@ -217,7 +217,7 @@ class QuadcopterConstants {
         minThrustPerPropeller = 0.03f;  //[N], 1/10 of hover thrust
         maxCmdTotalThrust = 0.7f * (maxThrustPerPropeller * 4);
 
-        lowBatteryThreshold = 1 * perCellLowVoltage;  //2 cell lipo with voltage sensing taking half of voltage
+        lowBatteryThreshold = 2 * perCellLowVoltage;
 
         posControl_natFreq = 2.0f;  //3.0f;
         posControl_damping = 0.7f;
