@@ -159,7 +159,6 @@ void KalmanFilter6DOF::Predict(Vec3f const measGyro, Vec3f const measAcc) {
   _angVel = measGyro;
 
   float rotMat[9];
-  //att.Inverse().GetRotationMatrix(rotMat);
   att.GetRotationMatrix(rotMat);
   SquareMatrix<float, NUM_STATES> f = ZeroMatrix<float, NUM_STATES, NUM_STATES>();
 
