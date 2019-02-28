@@ -56,6 +56,10 @@ class QuadcopterMixer {
     }
   }
 
+  float GetPropellerCorrectionFactors(unsigned const i) const {
+    return _corrFac[i];
+  }
+
   void GetMotorForces(const float totF, const Vec3f t, float outF[4]) {
     //outF is the output (similar to pass-bz-reference)
 

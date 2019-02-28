@@ -786,11 +786,10 @@ void QuadcopterLogic::PrintStatus() const  //for debugging purposes
          double(_desMotorSpeeds[3]));
   printf("\tPropeller correction factors:\n");
   printf("\t\t[%.3f, %.3f, %.3f, %.3f]\n",
-         double(_propellerCalibration.activeFactors[0]),
-         double(_propellerCalibration.activeFactors[1]),
-         double(_propellerCalibration.activeFactors[2]),
-         double(_propellerCalibration.activeFactors[3]));
-
+         double(_mixer.GetPropellerCorrectionFactors(0)),
+         double(_mixer.GetPropellerCorrectionFactors(1)),
+         double(_mixer.GetPropellerCorrectionFactors(2)),
+         double(_mixer.GetPropellerCorrectionFactors(3)));
   printf("\tRadio:\n");
   printf("\t\tcount = %d, type = %d, flags = %d\n\t\t", _radioMessage.count,
          _radioMessage.msg.type, _radioMessage.msg.flags);
