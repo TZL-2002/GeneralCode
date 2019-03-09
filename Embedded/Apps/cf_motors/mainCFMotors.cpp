@@ -74,7 +74,7 @@ static void usage() {
   printf(
       "\t\tIf you provide only one speed, all motors spin at same speed: cf_motors testSpeed N\n");
   printf(
-      "\tPWM test operation (replace <Ni> with desired PWM for the four motors between 1000 and 2000 microseconds):\n");
+      "\tPWM test operation (replace <Ni> with desired PWM for the four motors between 0 and 255):\n");
   printf(
       "\tcf_motors testPWM N1 N2 N3 N4 or esc_motors testPWM N (spins all at same PWM)");
   return;
