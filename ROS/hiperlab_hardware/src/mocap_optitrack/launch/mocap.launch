@@ -7,10 +7,14 @@
   <node pkg="hiperlab_hardware"
         type="mocap_optitrack"
         name="mocap_optitrack"
-	output="screen"
+		output="screen"
         respawn="false"
         launch-prefix=""
         required="true">
     <rosparam file="$(arg mocap_config_file)" command="load" />
   </node>
+  <node pkg="hiperlab_rostools" 
+  		name="bagAutorecorder"
+  		type="bagAutorecorder.sh"
+  		output="screen" />
 </launch>
