@@ -37,7 +37,7 @@ static volatile bool thread_running = false; /**< Daemon status flag */
 static int daemon_task; /**< Handle of daemon task / thread */
 
 extern "C" __EXPORT int cf_motors_main(int argc, char *argv[]);
-int testMotors(float desiredSpeed[4]);
+int testMotors(float input[4], bool usingPWM);
 int cf_motors_thread(int argc, char *argv[]);
 int pwm_value_from_speed(const float speed, float battV);
 
@@ -58,20 +58,25 @@ using namespace Onboard;
 
 float CFspeedToPWMConsts[3][2];
 
-perf_counter_t perf_timer_loop; //Times how long loop takes to run
-perf_counter_t perf_timer_run; //Times how long it takes cf_motors logic to run
+perf_counter_t perf_timer_loop;  //Times how long loop takes to run
+perf_counter_t perf_timer_run;  //Times how long it takes cf_motors logic to run
 
 // timer_index_of_motor[i] returns the timer index of ith motor
 // timers are defined in timer_io_channels in /PX4-firmware/src/drivers/boards/crazyflie/crazyflie_timer_config.c
-static int timer_index_of_motor[4] = {0,3,1,2};
+static int timer_index_of_motor[4] = { 0, 3, 1, 2 };
 
 static void usage() {
   printf("usage:\n");
-  printf("Normal operation: cf_motors {start|stop|status}\n");
+  printf("Normal operation: cf_motors {start|stop|status|testSpeed|testPWM}\n");
   printf(
-      "\tTest operation (replace <Ni> with desired speed for the four motors [rad/s]: cf_motors test N1 N2 N3 N4\n");
+      "\tSpeed test operation (replace <Ni> with desired speed for the four motors in rad/s):\n");
+  printf("\t\tcf_motors testSpeed N1 N2 N3 N4\n");
   printf(
-      "\t\tif you provide only one, all motors spin at same speed: cf_motors test N\n");
+      "\t\tIf you provide only one speed, all motors spin at same speed: cf_motors testSpeed N\n");
+  printf(
+      "\tPWM test operation (replace <Ni> with desired PWM for the four motors between 0 and 255):\n");
+  printf(
+      "\tcf_motors testPWM N1 N2 N3 N4 or esc_motors testPWM N (spins all at same PWM)");
   return;
 }
 
@@ -102,7 +107,7 @@ int pwm_value_from_speed(const float speed, float battV) {
   return outpwm;
 }
 
-int testMotors(float desiredSpeed[4]) {
+int testMotors(float input[4], bool usingPWM) {
   orb_sub_battery = orb_subscribe(ORB_ID(battery_status));
   printf("orb_sub_battery  = %d\n", orb_sub_battery);
 
@@ -147,13 +152,22 @@ int testMotors(float desiredSpeed[4]) {
     }
 
     for (int i = 0; i < 4; i++) {
-      int ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]),
-                      pwm_value_from_speed(desiredSpeed[i], batt_v));
+      int ret;
+      if (usingPWM) {
+        ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]), input[i]);
+      } else {
+        ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]),
+                    pwm_value_from_speed(input[i], batt_v));
+      }
 
       if (ret != OK) {
-        err(1, "PWM_SERVO_SET(timer_index_of_motor[%d]) = %d (%.3f)", i,
-            pwm_value_from_speed(desiredSpeed[i], batt_v),
-            double(desiredSpeed[i]));
+        if (usingPWM) {
+          err(1, "PWM_SERVO_SET(timer_index_of_motor[%d]) = %d (%.3f PWM)", i,
+              int(input[i]), double(input[i]));
+        } else {
+          err(1, "PWM_SERVO_SET(timer_index_of_motor[%d]) = %d (%.3f rad/s)", i,
+              pwm_value_from_speed(input[i], batt_v), double(input[i]));
+        }
       }
     }
 
@@ -265,8 +279,8 @@ int cf_motors_thread(int argc, char *argv[]) {
         int ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]), pwmVal);
 
         if (ret != OK) {
-          err(1, "PWM_SERVO_SET(timer_index_of_motor[%d]) = %d (%.3f)", i, pwmVal,
-              double(actuatorCmds.values[i]));
+          err(1, "PWM_SERVO_SET(timer_index_of_motor[%d]) = %d (%.3f)", i,
+              pwmVal, double(actuatorCmds.values[i]));
         }
       }
     }
@@ -302,35 +316,44 @@ int cf_motors_main(int argc, char *argv[]) {
     printf("Failed to get param <VEHICLE_ID>\n");
     vehId = 0;
   }
-  int currentQuadType = Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehId);
-  QuadcopterConstants consts(static_cast<QuadcopterConstants::QuadcopterType>(currentQuadType));
-  for(int i = 0; i < 3; i++) {
-    for(int j = 0; j < 2; j++) {
+  int currentQuadType = Onboard::QuadcopterConstants::GetVehicleTypeFromID(
+      vehId);
+  QuadcopterConstants consts(
+      static_cast<QuadcopterConstants::QuadcopterType>(currentQuadType));
+  for (int i = 0; i < 3; i++) {
+    for (int j = 0; j < 2; j++) {
       CFspeedToPWMConsts[i][j] = consts.CFspeedToPWMConsts[i][j];
     }
   }
 
-  if (!strcmp(argv[1], "test")) {
+  if (!strcmp(argv[1], "testSpeed") || !strcmp(argv[1], "testPWM")) {
     if (thread_running) {
       printf("A thread already running\n");
       return -1;
     }
 
-    float desSpeed[4];
+    float input[4];
     if (argc == 3) {
       for (int i = 0; i < 4; i++) {
-        desSpeed[i] = atof(argv[2]);
+        input[i] = atof(argv[2]);
       }
     } else if (argc == 6) {
       for (int i = 0; i < 4; i++) {
-        desSpeed[i] = atof(argv[2 + i]);
+        input[i] = atof(argv[2 + i]);
       }
     } else {
       usage();
       return -1;
     }
 
-    testMotors(desSpeed);
+    bool usingPWM;
+    if (!strcmp(argv[1], "testSpeed")) {
+      usingPWM = false;
+      testMotors(input, usingPWM);
+    } else if (!strcmp(argv[1], "testPWM")) {
+      usingPWM = true;
+      testMotors(input, usingPWM);
+    }
 
     usleep(100 * 1000);
 

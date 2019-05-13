@@ -38,10 +38,9 @@ static volatile bool thread_running = false; /**< Daemon status flag */
 static int daemon_task; /**< Handle of daemon task / thread */
 
 extern "C" __EXPORT int esc_motors_main(int argc, char *argv[]);
-int testESCMotors(float desiredSpeed[4]);
+int testESCMotors(float input[4], bool usingPWM);
 int esc_motors_thread(int argc, char *argv[]);
 int pwm_value_from_speed(const float speed);
-
 
 const unsigned LOOP_FREQUENCY = 1000;  //Hz
 const uint32_t updatePeriod_us = 1000000 / LOOP_FREQUENCY;
@@ -56,29 +55,36 @@ static HardwareTimer hwtimer;
 // Min and Max PPM widths in us
 const int ESC_PERIOD_MIN = 950;
 const int ESC_PERIOD_MAX = 2000;
+const float ESC_ARM_TIME = 5.0f;  // Time to wait for ESCs to arm when running motor test
 
 using namespace Onboard;
 int currentQuadType = QuadcopterConstants::QC_TYPE_INVALID;
 
-int PWM_RATE = 396; // Used for ESC control only (Hz)
-float period = 1000000/PWM_RATE; // PWM period in us
+int PWM_RATE = 396;  // Used for ESC control only (Hz)
+float period = 1000000 / PWM_RATE;  // PWM period in us
 
 float ESCspeedToPWMConsts[2];
 
-perf_counter_t perf_timer_loop_esc; //Times how long loop takes to run
-perf_counter_t perf_timer_run_esc; //Times how long it takes esc_motors logic to run
+perf_counter_t perf_timer_loop_esc;  //Times how long loop takes to run
+perf_counter_t perf_timer_run_esc;  //Times how long it takes esc_motors logic to run
 
 // timer_index_of_motor[i] returns the timer index of ith motor
 // timers generate PWM and are defined in timer_io_channels in /PX4-firmware/src/drivers/boards/crazyflie/crazyflie_timer_config.c
-static int timer_index_of_motor[4] = {0,3,1,2};
+static int timer_index_of_motor[4] = { 0, 3, 1, 2 };
 
 static void usage() {
   printf("usage:\n");
-  printf("Normal operation: esc_motors {start|stop|status}\n");
   printf(
-      "\tTest operation (replace <Ni> with desired speed for the four motors [rad/s]: esc_motors test N1 N2 N3 N4\n");
+      "Normal operation: esc_motors {start|stop|status|testSpeed|testPWM}\n");
   printf(
-      "\t\tif you provide only one, all motors spin at same speed: esc_motors test N\n");
+      "\tSpeed test operation (replace <Ni> with desired speed for the four motors in rad/s):\n");
+  printf("\t\tesc_motors testSpeed N1 N2 N3 N4\n");
+  printf(
+      "\t\tIf you provide only one speed, all motors spin at same speed: esc_motors testSpeed N\n");
+  printf(
+      "\tPWM test operation (replace <Ni> with desired PWM for the four motors between 1000 and 2000 microseconds):\n");
+  printf(
+      "\tesc_motors testPWM N1 N2 N3 N4 or esc_motors testPWM N (spins all at same PWM)");
   return;
 }
 
@@ -91,7 +97,7 @@ int pwm_value_from_speed(const float speed) {
   // p = # of poles of motor (12 for EMAX motors)
   // Speed of motor (in rad/s) = eRPM*(2/p)*(2*pi/60)
   // Mapping should be desPWM = ESC_PERIOD_MIN + (ESC_PERIOD_MAX - ESC_PERIOD_MIN)/(eRPM_max*(2/p)*(2*pi/60))*desSpeed
-  float desPWM = ESCspeedToPWMConsts[0] + ESCspeedToPWMConsts[1]*speed;
+  float desPWM = ESCspeedToPWMConsts[0] + ESCspeedToPWMConsts[1] * speed;
 
   if (desPWM < ESC_PERIOD_MIN) {
     desPWM = ESC_PERIOD_MIN;
@@ -102,16 +108,16 @@ int pwm_value_from_speed(const float speed) {
   // When speed is zero sets PWM to ESC_PERIOD_MIN instead of ESCspeedToPWMConsts[0]
   // Allows ESCs with a ESCspeedToPWMConsts[0] > 975 to properly arm
   if (speed == 0) {
-    return (int)(period - ESC_PERIOD_MIN)*TIM_SCALE;
+    return (int) (period - ESC_PERIOD_MIN) * TIM_SCALE;
   }
 
   // We must scale the value sent to ioctl due to the fact that the clock frequency is scale
-    // Because a high motor signal pulls the line low, invert the signal
-    // We need to do this because of the pullup resistor added in place of the CF motors
-  return (int)(period - desPWM)*TIM_SCALE;
+  // Because a high motor signal pulls the line low, invert the signal
+  // We need to do this because of the pullup resistor added in place of the CF motors
+  return (int) (period - desPWM) * TIM_SCALE;
 }
 
-int testESCMotors(float desiredSpeed[4]) {
+int testESCMotors(float input[4], bool usingPWM) {
   printf("sleep  = %d\n", int(updatePeriod_us));
 
   /* open for ioctl only */
@@ -131,14 +137,15 @@ int testESCMotors(float desiredSpeed[4]) {
   const float RUN_TIME = 10.0f;
 
   // Wait a couple seconds to arm ESCs
-  while(t.GetSeconds<float>() < 5.0f){
+  while (t.GetSeconds<float>() < ESC_ARM_TIME) {
     // Send idle commands for 5 seconds
     for (int i = 0; i < 4; i++) {
-      ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]), pwm_value_from_speed(0));
+      ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]),
+            pwm_value_from_speed(0));
     }
     usleep(updatePeriod_us);
   }
-  t.AdjustTimeBySeconds(-5.0);
+  t.AdjustTimeBySeconds(-ESC_ARM_TIME);
 
   unsigned const printPeriod_us = 500000;
   unsigned nextPrintTime = 0;
@@ -150,13 +157,25 @@ int testESCMotors(float desiredSpeed[4]) {
     }
 
     for (int i = 0; i < 4; i++) {
-      int ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]),
-                      pwm_value_from_speed(desiredSpeed[i]));
+      int ret;
+      if (usingPWM) {
+        ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]),
+                    (int) (period - input[i]) * TIM_SCALE);
+      } else {
+        ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]),
+                    pwm_value_from_speed(input[i]));
+      }
 
       if (ret != OK) {
-        err(1, "PWM_SERVO_SET(timer_index_of_motor[%d]) = %d (%.3f)", i,
-            pwm_value_from_speed(desiredSpeed[i]),
-            double(desiredSpeed[i]));
+        if (usingPWM) {
+          err(1,
+              "PWM_SERVO_SET(timer_index_of_motor[%d]) = %d (%.3f PWM command)",
+              i, (int) (period - input[i]) * TIM_SCALE, double(input[i]));
+        } else {
+          err(1,
+              "PWM_SERVO_SET(timer_index_of_motor[%d]) = %d (%.3f rad/s command)",
+              i, pwm_value_from_speed(input[i]), double(input[i]));
+        }
       }
     }
 
@@ -165,7 +184,8 @@ int testESCMotors(float desiredSpeed[4]) {
 
   //Make sure we exit with motors off:
   for (int i = 0; i < 4; i++) {
-    int ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]), pwm_value_from_speed(0));
+    int ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]),
+                    pwm_value_from_speed(0));
 
     if (ret != OK) {
       err(1, "PWM_SERVO_SET(timer_index_of_motor[%d])", i);
@@ -256,8 +276,8 @@ int esc_motors_thread(int argc, char *argv[]) {
         int ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]), pwmVal);
 
         if (ret != OK) {
-          err(1, "PWM_SERVO_SET(timer_index_of_motor[%d]) = %d (%.3f)", i, pwmVal,
-              double(actuatorCmds.values[i]));
+          err(1, "PWM_SERVO_SET(timer_index_of_motor[%d]) = %d (%.3f)", i,
+              pwmVal, double(actuatorCmds.values[i]));
         }
       }
     }
@@ -267,7 +287,8 @@ int esc_motors_thread(int argc, char *argv[]) {
 
   //Make sure we exit with motors off:
   for (int i = 0; i < 4; i++) {
-    int ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]), pwm_value_from_speed(0));
+    int ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]),
+                    pwm_value_from_speed(0));
 
     if (ret != OK) {
       err(1, "PWM_SERVO_SET(timer_index_of_motor[%d])", i);
@@ -294,31 +315,39 @@ int esc_motors_main(int argc, char *argv[]) {
     vehId = 0;
   }
   currentQuadType = Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehId);
-  QuadcopterConstants consts(static_cast<QuadcopterConstants::QuadcopterType>(currentQuadType));
+  QuadcopterConstants consts(
+      static_cast<QuadcopterConstants::QuadcopterType>(currentQuadType));
   ESCspeedToPWMConsts[0] = consts.ESCspeedToPWMConsts[0];
   ESCspeedToPWMConsts[1] = consts.ESCspeedToPWMConsts[1];
 
-  if (!strcmp(argv[1], "test")) {
+  if (!strcmp(argv[1], "testSpeed") || !strcmp(argv[1], "testPWM")) {
     if (thread_running) {
       printf("A thread already running\n");
       return -1;
     }
 
-    float desSpeed[4];
+    float input[4];
     if (argc == 3) {
       for (int i = 0; i < 4; i++) {
-        desSpeed[i] = atof(argv[2]);
+        input[i] = atof(argv[2]);
       }
     } else if (argc == 6) {
       for (int i = 0; i < 4; i++) {
-        desSpeed[i] = atof(argv[2 + i]);
+        input[i] = atof(argv[2 + i]);
       }
     } else {
       usage();
       return -1;
     }
 
-    testESCMotors(desSpeed);
+    bool usingPWM;
+    if (!strcmp(argv[1], "testSpeed")) {
+      usingPWM = false;
+      testESCMotors(input, usingPWM);
+    } else if (!strcmp(argv[1], "testPWM")) {
+      usingPWM = true;
+      testESCMotors(input, usingPWM);
+    }
 
     usleep(100 * 1000);
 
