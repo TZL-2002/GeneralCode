@@ -675,9 +675,13 @@ int quad_main(int argc, char *argv[]) {
         return -1;
       }
       printf("argc=%d\n", int(argc));
-      const unsigned TEST_TIME = 5;
+      
+      // If the 5th argument was provided, use that value for running
+      // motors for x  seconds; if not, default to 5 seconds
+      const unsigned TEST_TIME = (argc == 5)? atof(argv[4]):5;
+
       float thrustFrac = atof(argv[3]);
-      printf("Running thrust test for %ds, @ %.3f*weight\n", TEST_TIME,
+      printf("Running thrust test for %fs, @ %.3f*weight\n", TEST_TIME,
              double(thrustFrac));
       //TODO: test modes
       logic.TestMotors(true, thrustFrac);
