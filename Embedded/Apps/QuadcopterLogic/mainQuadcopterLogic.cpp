@@ -679,8 +679,8 @@ int quad_main(int argc, char *argv[]) {
       
       // If the 5th argument was provided, use that value for running
       // motors for x integer seconds; if not, default to 5 seconds
-      const unsigned TEST_TIME = 5;
-      if (argc > 5) {
+      unsigned TEST_TIME = 5;
+      if (argc > 4) {
         int temp = atoi(argv[4]);
         TEST_TIME = (temp >= 1) ? temp : 1;
       }
