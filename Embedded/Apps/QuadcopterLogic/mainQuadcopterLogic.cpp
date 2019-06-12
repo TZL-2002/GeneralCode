@@ -679,7 +679,7 @@ int quad_main(int argc, char *argv[]) {
       
       // If the 5th argument was provided, use that value for running
       // motors for x  seconds; if not, default to 5 seconds
-      const unsigned TEST_TIME = (argc == 5)? atof(argv[4]):5;
+      const unsigned TEST_TIME = (argc == 5)? atoi(argv[4]):5;
 
       float thrustFrac = atof(argv[3]);
       printf("Running thrust test for %fs, @ %.3f*weight\n", double(TEST_TIME),
