@@ -131,7 +131,7 @@ static void usage() {
   printf("To print ranging results, use `quad start v`\n");
   printf("\tTest modes:\n");
   printf("\t`quad test thrust 0.5` -> Test thrust = 0.5 * weight (at 5 second default)\n");
-  printf("\t`quad test thrust 0.1 1` -> Test thrust = 0.1 * weight at 1 second\n");
+  printf("\t`quad test thrust 0.1 1` -> Test thrust = 0.1 * weight at 1 integer second\n");
   printf("\t`quad test current` -> current sensor\n");
   printf(
       "\t`quad test ranging` -> UWB ranging (make sure to only define one anchor though!)\n");
@@ -678,7 +678,7 @@ int quad_main(int argc, char *argv[]) {
       printf("argc=%d\n", int(argc));
       
       // If the 5th argument was provided, use that value for running
-      // motors for x  seconds; if not, default to 5 seconds
+      // motors for x integer seconds; if not, default to 5 seconds
       const unsigned TEST_TIME = (argc == 5)? atoi(argv[4]):5;
 
       float thrustFrac = atof(argv[3]);
