@@ -682,7 +682,7 @@ int quad_main(int argc, char *argv[]) {
       const unsigned TEST_TIME = (argc == 5)? atof(argv[4]):5;
 
       float thrustFrac = atof(argv[3]);
-      printf("Running thrust test for %fs, @ %.3f*weight\n", TEST_TIME,
+      printf("Running thrust test for %fs, @ %.3f*weight\n", double(TEST_TIME),
              double(thrustFrac));
       //TODO: test modes
       logic.TestMotors(true, thrustFrac);
