@@ -681,11 +681,10 @@ int quad_main(int argc, char *argv[]) {
              double(thrustFrac));
       //TODO: test modes
       logic.TestMotors(true, thrustFrac);
-      usleep(1 * 1000 * 1000);
+      usleep(TEST_TIME * 1000 * 1000);
       if (verbose) {
         logic.PrintStatus();
       }
-      usleep((TEST_TIME - 1) * 1000 * 1000);
       logic.TestMotors(false, 0);
       return 0;
     }
