@@ -130,7 +130,8 @@ static void usage() {
       "Normal operation: quad {start|stop|status|test|setVehicleId|resetPropCalib}\n");
   printf("To print ranging results, use `quad start v`\n");
   printf("\tTest modes:\n");
-  printf("\t`quad test thrust 0.5` -> Test thrust = 0.5 weight\n");
+  printf("\t`quad test thrust 0.5` -> Test thrust = 0.5 * weight (at 5 second default)\n");
+  printf("\t`quad test thrust 0.1 1` -> Test thrust = 0.1 * weight at 1 second\n");
   printf("\t`quad test current` -> current sensor\n");
   printf(
       "\t`quad test ranging` -> UWB ranging (make sure to only define one anchor though!)\n");
