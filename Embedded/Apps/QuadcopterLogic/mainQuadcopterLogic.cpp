@@ -674,7 +674,6 @@ int quad_main(int argc, char *argv[]) {
         usage();
         return -1;
       }
-      printf("argc=%d\n", int(argc));
       const unsigned TEST_TIME = 5;
       float thrustFrac = atof(argv[3]);
       printf("Running thrust test for %ds, @ %.3f*weight\n", TEST_TIME,
