@@ -20,6 +20,7 @@
 
 /*
  * Modified by Gaurav Jalan @HiPeRLab Berkeley
+ * made compatible with "Real" data type
  * Added new root storing method
  * Discarded imaginary root finder part
  * Added new Quartic namespace
@@ -36,16 +37,18 @@ namespace Quartic {
 // In case 3 real roots: => x[0], x[1], x[2], return 3
 //         2 real roots: x[0], x[1],          return 2
 //         1 real root : x[0], x[1] ± i*x[2], return 1
-unsigned int solveP3(double a,double b,double c, double *x) {
-  double a2 = a*a;
-      double q  = (a2 - 3*b)/9;
-  double r  = (a*(2*a2-9*b) + 27*c)/54;
-      double r2 = r*r;
-  double q3 = q*q*q;
-  double A,B;
+template <typename Real>
+
+unsigned int solveP3(Real a,Real b,Real c, Real* x) {
+  Real a2 = a*a;
+      Real q  = (a2 - 3*b)/9;
+  Real r  = (a*(2*a2-9*b) + 27*c)/54;
+      Real r2 = r*r;
+  Real q3 = q*q*q;
+  Real A,B;
       if(r2<q3)
       {
-        double t=r/sqrt(q3);
+        Real t=r/sqrt(q3);
         if( t<-1) t=-1;
         if( t> 1) t= 1;
         t=acos(t);
@@ -74,23 +77,27 @@ unsigned int solveP3(double a,double b,double c, double *x) {
 //---------------------------------------------------------------------------
 // solve quartic equation x^4 + a*x^3 + b*x^2 + c*x + d
 // Attention - this function returns dynamically allocated array. It has to be released afterwards.
-size_t solve_quartic(const double& a, const double& b,
-                        const double& c, const double& d,
-                        double root[])
+
+template<typename Real>
+
+
+unsigned int solve_quartic(const Real& a, const Real& b,
+                        const Real& c, const Real& d,
+                        Real* root)
 {
-  double a3 = -b;
-  double b3 =  a*c -4.*d;
-  double c3 = -a*a*d - c*c + 4.*b*d;
+  Real a3 = -b;
+  Real b3 =  a*c -4.*d;
+  Real c3 = -a*a*d - c*c + 4.*b*d;
 
   //initialise counters for real and imaginary roots
   int rCnt = 0;
   // cubic resolvent
   // y^3 − b*y^2 + (ac−4d)*y − a^2*d−c^2+4*b*d = 0
 
-  double x3[3];
+  Real x3[3];
   unsigned int iZeroes = solveP3(a3, b3, c3, x3);
 
-  double q1, q2, p1, p2, D, sqD, y;
+  Real q1, q2, p1, p2, D, sqD, y;
 
   y = x3[0];
   // The essence - choosing Y with maximal absolute value.
@@ -156,3 +163,10 @@ size_t solve_quartic(const double& a, const double& b,
 }
 }
 
+
+// if new data type added in the future, add definition with that type below
+
+template unsigned int Quartic::solveP3<float>(float a, float b, float c, float* d);
+template unsigned int Quartic::solveP3<double>(double a, double b, double c, double* d);
+template unsigned int Quartic::solve_quartic<float>(const float& a, const float& b, const float& c, const float& d, float* root);
+template unsigned int Quartic::solve_quartic<double>(const double& a, const double& b, const double& c, const double& d, double* root);

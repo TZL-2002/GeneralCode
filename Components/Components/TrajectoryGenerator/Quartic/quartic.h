@@ -20,6 +20,7 @@
 
 /*
  * Modified by Gaurav Jalan @HiPeRLab Berkeley
+ * made compatible with "Real" data type
  * Changed function arguments
  * Added new Quartic namespace
  */
@@ -37,45 +38,24 @@ const double eps=1e-12;
 
 typedef std::complex<double> DComplex;
 
-//---------------------------------------------------------------------------
-// useful for testing
- inline DComplex polinom_2(DComplex x, double a, double b)
- {
-   //Horner's scheme for x*x + a*x + b
-   return x * (x + a) + b;
- }
-
-//---------------------------------------------------------------------------
-// useful for testing
- inline DComplex polinom_3(DComplex x, double a, double b, double c)
- {
-   //Horner's scheme for x*x*x + a*x*x + b*x + c;
-   return x * (x * (x + a) + b) + c;
- }
-
-//---------------------------------------------------------------------------
-// useful for testing
- inline DComplex polinom_4(DComplex x, double a, double b, double c, double d)
- {
-   //Horner's scheme for x*x*x*x + a*x*x*x + b*x*x + c*x + d;
-   return x * (x * (x * (x + a) + b) + c) + d;
- }
-
-//---------------------------------------------------------------------------
+template<typename Real>
 // x - array of size 3
 // In case 3 real roots: => x[0], x[1], x[2], return 3
 //         2 real roots: x[0], x[1],          return 2
 //         1 real root : x[0], x[1] ± i*x[2], return 1
-unsigned int solveP3(double a, double b, double c, double* x);
+unsigned int solveP3(Real a, Real b, Real c, Real* x);
 
 //---------------------------------------------------------------------------
 // solve quartic equation x^4 + a*x^3 + b*x^2 + c*x + d
 // Attention - this function returns dynamically allocated array. It has to be released afterwards.
-size_t solve_quartic(const double& a, const double& b,
-                        const double& c, const double& d,
-                        double root[]);
 
+template<typename Real>
 
-#endif // QUARTIC_H_INCLUDED
+unsigned int solve_quartic(const Real& a, const Real& b,
+                        const Real& c, const Real& d,
+                        Real* root);
+
 }
+#endif // QUARTIC_H_INCLUDED
+
 
