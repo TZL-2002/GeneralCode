@@ -189,7 +189,7 @@ add_dependencies(simulator ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED
 
 add_executable(testMotors src/TestMotors/main.cpp)
 target_link_libraries(testMotors ${catkin_LIBRARIES})
-add_dependencies(simulator ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+add_dependencies(testMotors ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
 add_executable(quad_joystick_acceleration_control src/JoystickAccelerationControl/main.cpp)
 target_link_libraries(quad_joystick_acceleration_control ${catkin_LIBRARIES})

@@ -61,7 +61,7 @@ class QuadcopterMixer {
   }
 
   void GetMotorForces(const float totF, const Vec3f t, float outF[4]) {
-    //outF is the output (similar to pass-bz-reference)
+    //outF is the output (similar to pass-by-reference)
 
     //saturate the thrust, if needed
     float desF = totF > _maxCmdTotalThrust ? _maxCmdTotalThrust : totF;
@@ -71,7 +71,7 @@ class QuadcopterMixer {
     outF[2] = (+t.x / _d + t.y / _d - t.z / _kt + desF) / 4.0f;
     outF[3] = (+t.x / _d - t.y / _d + t.z / _kt + desF) / 4.0f;
 
-    //cap corces:
+    //cap forces:
     for (int i = 0; i < 4; i++) {
       if (outF[i] < _minThrustPerPropeller) {
         outF[i] = _minThrustPerPropeller;
@@ -104,7 +104,7 @@ class QuadcopterMixer {
   }
 
  private:
-  float _d;  //distance from COM to propeller centre, in each component (=armlength/sqrt(2))
+  float _d;  //distance from COM to propeller center, in each component (=armlength/sqrt(2))
   float _kt;  //prop torque constant, [N.m/N]
   float _kf;  //prop force constant, [N/(rad/s)**2]
   float _maxCmdTotalThrust;  // a saturation on the thrust we produce, to ensure we have something left for attitude control.
