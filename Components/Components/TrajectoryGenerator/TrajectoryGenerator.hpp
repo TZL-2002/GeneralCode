@@ -38,7 +38,7 @@ Changes:
 #include "SingleAxisTrajectory.hpp"
 #include <algorithm>
 #include <limits>
-#include "Quartic/quartic.h"
+#include "Common/Math/quartic.h"
 #include <cerrno>
 
 namespace RapidQuadrocopterTrajectoryGenerator

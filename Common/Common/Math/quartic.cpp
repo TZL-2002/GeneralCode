@@ -27,7 +27,7 @@
  */
 
 #include <cmath>
-#include "TrajectoryGenerator/Quartic/quartic.h"
+#include "quartic.h"
 
 namespace Quartic {
 
