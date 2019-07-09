@@ -682,7 +682,7 @@ int quad_main(int argc, char *argv[]) {
       unsigned TEST_TIME = 5;
       if (argc > 4) {
         int temp = atoi(argv[4]);
-        TEST_TIME = (temp >= 1) ? temp : 1;
+        TEST_TIME = (temp >= 1 || temp <= 30) ? temp : 1;
       }
 
       float thrustFrac = atof(argv[3]);
