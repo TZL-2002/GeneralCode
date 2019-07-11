@@ -122,7 +122,8 @@ int main(int argc, char **argv) {
     for (ros::master::V_TopicInfo::iterator it = master_topics.begin();
         it != master_topics.end(); it++) {
       const ros::master::TopicInfo& info = *it;
-      if (regex_match(info.name, regex(".*simulator.*"))) {
+      if (regex_match(info.name, regex(".*simulator.*"))
+          || regex_match(info.name, regex(".*gazebo.*"))) {
         // At least one simulator is running
         simulator_running = true;
       }
