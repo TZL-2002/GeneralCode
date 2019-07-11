@@ -44,11 +44,11 @@ struct JSValues {
 
 volatile JSValues keyvals;
 
-void readKeyThread(){
+void readKeyThread() {
   char c;
-  while(!shouldExit){
+  while (!shouldExit) {
     // Wait for keypress (NOTE: read() blocks thread execution until a key is pressed)
-    if(read(kfd, &c, 1) < 0) {
+    if (read(kfd, &c, 1) < 0) {
       perror("read():");
       exit(-1);
     }
@@ -57,8 +57,8 @@ void readKeyThread(){
 //    printf("value: 0x%02X\n", c); // Uncomment to find key values
     {
       // Make sure we don't write values while the other thread is reading them
-      std::lock_guard<std::mutex> guard(keyboardMutex);
-      switch(c) {
+      std::lock_guard < std::mutex > guard(keyboardMutex);
+      switch (c) {
         case S_KEY:
           keyvals.buttonStart = true;
           break;
@@ -83,8 +83,8 @@ int main(int argc, char **argv) {
   ros::init(argc, argv, "joystick_controller");
 
   ros::NodeHandle n;
-  ros::Publisher pubJs = n.advertise<hiperlab_rostools::joystick_values>(
-      "joystick_values", 1);
+  ros::Publisher pubJs = n.advertise < hiperlab_rostools::joystick_values
+      > ("joystick_values", 1);
   ros::master::V_TopicInfo master_topics;
 
   printf("Using keyboard to emulate joystick. NOT FOR USE IN FLIGHT\n");
@@ -99,12 +99,13 @@ int main(int argc, char **argv) {
   cout << "Yellow = 'y'\n";
   TerminalColors::ResetTerminalColor();
 
-  printf("This node will NOT publish joystick commands unless a simulator node is running.\n\n");
+  printf(
+      "This node will NOT publish joystick commands unless a simulator node is running.\n\n");
 
   // get the console in raw mode
   tcgetattr(kfd, &cooked);
   memcpy(&raw, &cooked, sizeof(struct termios));
-  raw.c_lflag &=~ (ICANON | ECHO);
+  raw.c_lflag &= ~(ICANON | ECHO);
   raw.c_cc[VEOL] = 1;
   raw.c_cc[VEOF] = 2;
   tcsetattr(kfd, TCSANOW, &raw);
@@ -118,9 +119,10 @@ int main(int argc, char **argv) {
     // Check that a simulation is running (i.e. prevent this node from being used in flight)
     bool simulator_running = false;
     ros::master::getTopics(master_topics);
-    for (ros::master::V_TopicInfo::iterator it = master_topics.begin() ; it != master_topics.end(); it++) {
+    for (ros::master::V_TopicInfo::iterator it = master_topics.begin();
+        it != master_topics.end(); it++) {
       const ros::master::TopicInfo& info = *it;
-      if(regex_match(info.name, regex(".*simulator.*"))){
+      if (regex_match(info.name, regex(".*simulator.*"))) {
         // At least one simulator is running
         simulator_running = true;
       }
@@ -129,9 +131,9 @@ int main(int argc, char **argv) {
     // Read button input values
     bool buttonStart, buttonStop, buttonYellow, buttonBlue, buttonGreen;
     {
-      std::lock_guard<std::mutex> guard(keyboardMutex);
-      if(keyvals.buttonStart) {
-        if(simulator_running) {
+      std::lock_guard < std::mutex > guard(keyboardMutex);
+      if (keyvals.buttonStart) {
+        if (simulator_running) {
           buttonStart = true;
           keyvals.buttonStart = false;
           printf("Start\n");
@@ -143,8 +145,8 @@ int main(int argc, char **argv) {
       } else {
         buttonStart = false;
       }
-      if(keyvals.buttonGreen) {
-        if(simulator_running) {
+      if (keyvals.buttonGreen) {
+        if (simulator_running) {
           buttonGreen = true;
           keyvals.buttonGreen = false;
           printf("Green\n");
@@ -156,8 +158,8 @@ int main(int argc, char **argv) {
       } else {
         buttonGreen = false;
       }
-      if(keyvals.buttonStop) {
-        if(simulator_running) {
+      if (keyvals.buttonStop) {
+        if (simulator_running) {
           buttonStop = true;
           keyvals.buttonStop = false;
           printf("Stop\n");
@@ -169,8 +171,8 @@ int main(int argc, char **argv) {
       } else {
         buttonStop = false;
       }
-      if(keyvals.buttonBlue) {
-        if(simulator_running) {
+      if (keyvals.buttonBlue) {
+        if (simulator_running) {
           buttonBlue = true;
           keyvals.buttonBlue = false;
           printf("Blue\n");
@@ -182,8 +184,8 @@ int main(int argc, char **argv) {
       } else {
         buttonBlue = false;
       }
-      if(keyvals.buttonYellow) {
-        if(simulator_running) {
+      if (keyvals.buttonYellow) {
+        if (simulator_running) {
           buttonYellow = true;
           keyvals.buttonYellow = false;
           printf("Yellow\n");
@@ -200,10 +202,10 @@ int main(int argc, char **argv) {
     //Publish the commands:
     hiperlab_rostools::joystick_values jv;
     jv.header.stamp = ros::Time::now();
-    jv.axes[0] = 0; // thrust
-    jv.axes[1] = 0; // yaw
-    jv.axes[2] = 0; // pitch
-    jv.axes[3] = 0; // roll
+    jv.axes[0] = 0;  // thrust
+    jv.axes[1] = 0;  // yaw
+    jv.axes[2] = 0;  // pitch
+    jv.axes[3] = 0;  // roll
 
     jv.buttonStart = buttonStart;
     jv.buttonRed = buttonStop;
@@ -218,7 +220,7 @@ int main(int argc, char **argv) {
   printf("Press any key to exit.\n");
   shouldExit = true;
   keyboardThread.join();
-  tcsetattr(kfd, TCSANOW, &cooked); // Reset terminal?
+  tcsetattr(kfd, TCSANOW, &cooked);  // Reset terminal?
   printf("Done.\n");
 
   return 0;
