@@ -130,7 +130,8 @@ static void usage() {
       "Normal operation: quad {start|stop|status|test|setVehicleId|resetPropCalib}\n");
   printf("To print ranging results, use `quad start v`\n");
   printf("\tTest modes:\n");
-  printf("\t`quad test thrust 0.5` -> Test thrust = 0.5 weight\n");
+  printf("\t`quad test thrust 0.5` -> Test thrust = 0.5 * weight (at 5 second default)\n");
+  printf("\t`quad test thrust 0.1 1` -> Test thrust = 0.1 * weight at 1 integer second\n");
   printf("\t`quad test current` -> current sensor\n");
   printf(
       "\t`quad test ranging` -> UWB ranging (make sure to only define one anchor though!)\n");
@@ -675,9 +676,17 @@ int quad_main(int argc, char *argv[]) {
         return -1;
       }
       printf("argc=%d\n", int(argc));
-      const unsigned TEST_TIME = 5;
+      
+      // If the 5th argument was provided, use that value for running
+      // motors for x integer seconds; if not, default to 5 seconds
+      unsigned TEST_TIME = 5;
+      if (argc > 4) {
+        int temp = atoi(argv[4]);
+        TEST_TIME = (temp >= 1 && temp <= 30) ? temp : 1;
+      }
+
       float thrustFrac = atof(argv[3]);
-      printf("Running thrust test for %ds, @ %.3f*weight\n", TEST_TIME,
+      printf("Running thrust test for %fs, @ %.3f*weight\n", double(TEST_TIME),
              double(thrustFrac));
       //TODO: test modes
       logic.TestMotors(true, thrustFrac);
