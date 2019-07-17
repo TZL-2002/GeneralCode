@@ -159,10 +159,14 @@ def parse_bag(fname):
             for k in out[topic].keys():
                 if k == 't':
                     continue
-                out[topic][k] += [getattr(msg,k)]
+                attr = msg
+                for m in k.split('.'):
+                    attr = getattr(attr,m)
+                out[topic][k] += [attr]
                 
-        except:
+        except Exception as e:
             print('Exception parsing topic <'+topic+'>, skipping...')
+            print(e)
             skipTopics += [topic]
 
 
