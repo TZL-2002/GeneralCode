@@ -38,7 +38,7 @@ for j in range(3):
 
 figPos.axes[0].legend()
 
-if False:
+if True:
     figAtt = plt.figure()
     figAtt.suptitle(fname)
     n = 2  # num sub-plots
@@ -54,15 +54,16 @@ if False:
     for j in range(3):
         axNo = 0*3+j
         angle = ['yaw','pitch','roll'][j]
-        #figAtt.axes[axNo].plot(*removeInvalids(time, df['estimator__att'+angle].values),color='b', label='est')
-        #figAtt.axes[axNo].plot(*removeInvalids(time, df['mocap_output__att'+angle].values),color='r', label='mocap')
-        #figAtt.axes[axNo].set_ylabel(angle)
+
+        figAtt.axes[axNo].plot(dat['/estimator'+vehID]['t'], dat['/estimator'+vehID]['att'+angle], color='b', label='est')
+        figAtt.axes[axNo].plot(dat['/mocap_output'+vehID]['t'], dat['/mocap_output'+vehID]['att'+angle], color='r', label='mocap')
+        figAtt.axes[axNo].set_ylabel(angle)
     #plot ang velocity
     for j in range(3):
         axNo = 1*3+j
-        #figAtt.axes[axNo].plot(*removeInvalids(time, df['estimator__angvel'+'xyz'[j]].values),color='b', label='est')
-        #figAtt.axes[axNo].plot(*removeInvalids(time, df['telemetry__rateGyro'+'012'[j]].values),color='g', label='gyro')
-        #figAtt.axes[axNo].plot(*removeInvalids(time, df['radio_command__debugvals'+'123'[j]].values),color='r', label='cmd')
+        figAtt.axes[axNo].plot(dat['/estimator'+vehID]['t'], dat['/estimator'+vehID]['angvel'+'xyz'[j]],color='b', label='est')
+        figAtt.axes[axNo].plot(dat['/telemetry'+vehID]['t'], dat['/telemetry'+vehID]['rateGyro'][:,j],color='g', label='gyro')
+        figAtt.axes[axNo].plot(dat['/radio_command'+vehID]['t'], dat['/radio_command'+vehID]['debugvals'][:,1+j],color='r', label='cmd')
         figAtt.axes[axNo].set_ylabel('AngVel_'+'xyz'[j])
 
     figAtt.axes[0].legend()
