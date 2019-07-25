@@ -28,15 +28,11 @@
 #ifndef QUARTIC_H_INCLUDED
 #define QUARTIC_H_INCLUDED
 
-#include <complex>
-
 namespace Quartic {
 
 const double PI = 3.141592653589793238463L;
 const double M_2PI = 2*PI;
 const double eps=1e-12;
-
-typedef std::complex<double> DComplex;
 
 template<typename Real>
 // x - array of size 3
