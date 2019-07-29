@@ -30,9 +30,21 @@
 
 namespace Quartic {
 
-const double PI = 3.141592653589793238463L;
-const double M_2PI = 2*PI;
-const double eps=1e-12;
+
+const float PI = 3.141592653589793238463;
+
+const float M_2PI = 2*PI;
+
+const float eps= 1e-12;
+
+float tsrt(float in);
+double tsqrt(double in);
+float tcos(float in);
+double tcos(double in);
+float tacos(float in);
+double tacos(double in);
+float tabs(float in);
+double tabs(double in);
 
 template<typename Real>
 // x - array of size 3
