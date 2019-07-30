@@ -31,35 +31,35 @@
 
 namespace Quartic {
 
-inline float tsqrt(float in){
+inline float tsqrt(float in) {
   return sqrtf(in);
 }
 
-inline double tsqrt(double in){
+inline double tsqrt(double in) {
   return sqrt(in);
 }
 
-inline float tcos(float in){
+inline float tcos(float in) {
   return cosf(in);
 }
 
-inline double tcos(double in){
+inline double tcos(double in) {
   return cos(in);
 }
 
-inline float tacos(float in){
+inline float tacos(float in) {
   return acosf(in);
 }
 
-inline double tacos(double in){
+inline double tacos(double in) {
   return acos(in);
 }
 
-inline float tabs(float in){
+inline float tabs(float in) {
   return fabsf(in);
 }
 
-inline double tabs(double in){
+inline double tabs(double in) {
   return fabs(in);
 }
 
@@ -69,41 +69,45 @@ inline double tabs(double in){
 // In case 3 real roots: => x[0], x[1], x[2], return 3
 //         2 real roots: x[0], x[1],          return 2
 //         1 real root : x[0], x[1] ± i*x[2], return 1
-template <typename Real>
+template<typename Real>
 
-unsigned int solveP3(Real a,Real b,Real c, Real* x) {
-  Real a2 = a*a;
-      Real q  = (a2 - 3*b)/9;
-  Real r  = (a*(2*a2-9*b) + 27*c)/54;
-      Real r2 = r*r;
-  Real q3 = q*q*q;
-  Real A,B;
-      if(r2<q3)
-      {
-        Real t=r/tsqrt(q3);
-        if( t<-1) t=-1;
-        if( t> 1) t= 1;
-        t=tacos(t);
-        a/=3; q=-2*tsqrt(q);
-        x[0]=q*tcos(t/3)-a;
-        x[1]=q*tcos((t+Real(M_2PI))/Real(3))-a;
-        x[2]=q*tcos((t-Real(M_2PI))/Real(3))-a;
-        return 3;
-      }
-      else
-      {
-        A =-pow(tabs(r)+tsqrt(r2-q3),1./3);
-        if( r<0 ) A=-A;
-        B = (tabs(A)<Real(eps) ? 0 : q/A);
+unsigned int solveP3(Real a, Real b, Real c, Real* x) {
+  Real a2 = a * a;
+  Real q = (a2 - 3 * b) / 9;
+  Real r = (a * (2 * a2 - 9 * b) + 27 * c) / 54;
+  Real r2 = r * r;
+  Real q3 = q * q * q;
+  Real A, B;
+  if (r2 < q3) {
+    Real t = r / tsqrt(q3);
+    if (t < -1)
+      t = -1;
+    if (t > 1)
+      t = 1;
+    t = tacos(t);
+    a /= 3;
+    q = -2 * tsqrt(q);
+    x[0] = q * tcos(t / 3) - a;
+    x[1] = q * tcos((t + Real(M_2PI)) / Real(3)) - a;
+    x[2] = q * tcos((t - Real(M_2PI)) / Real(3)) - a;
+    return 3;
+  } else {
+    A = -pow(tabs(r) + tsqrt(r2 - q3), 1. / 3);
+    if (r < 0)
+      A = -A;
+    B = (tabs(A) < Real(eps) ? 0 : q / A);
 
-    a/=3;
-    x[0] = (A+B)-a;
-    x[1] = Real(-0.5)*(A+B)-a;
-    x[2] = Real(0.5)*tsqrt(Real(3.))*(A-B);
-    if(tabs(x[2])<Real(eps)) { x[2]=x[1]; return 2; }
+    a /= 3;
+    x[0] = (A + B) - a;
+    x[1] = Real(-0.5) * (A + B) - a;
+    x[2] = Real(0.5) * tsqrt(Real(3.)) * (A - B);
+    if (tabs(x[2]) < Real(eps)) {
+      x[2] = x[1];
+      return 2;
+    }
 
     return 1;
-        }
+  }
 }
 
 //---------------------------------------------------------------------------
@@ -112,14 +116,11 @@ unsigned int solveP3(Real a,Real b,Real c, Real* x) {
 
 template<typename Real>
 
-
-unsigned int solve_quartic(const Real& a, const Real& b,
-                        const Real& c, const Real& d,
-                        Real* root)
-{
+unsigned int solve_quartic(const Real& a, const Real& b, const Real& c,
+                           const Real& d, Real* root) {
   Real a3 = -b;
-  Real b3 =  a*c -Real(4.)*d;
-  Real c3 = -a*a*d - c*c + Real(4.)*b*d;
+  Real b3 = a * c - Real(4.) * d;
+  Real c3 = -a * a * d - c * c + Real(4.) * b * d;
 
   //initialise counters for real and imaginary roots
   int rCnt = 0;
@@ -133,70 +134,75 @@ unsigned int solve_quartic(const Real& a, const Real& b,
 
   y = x3[0];
   // The essence - choosing Y with maximal absolute value.
-  if(iZeroes != 1)
-  {
-    if(tabs(x3[1]) > tabs(y)) y = x3[1];
-    if(tabs(x3[2]) > tabs(y)) y = x3[2];
+  if (iZeroes != 1) {
+    if (tabs(x3[1]) > tabs(y))
+      y = x3[1];
+    if (tabs(x3[2]) > tabs(y))
+      y = x3[2];
   }
 
   // h1+h2 = y && h1*h2 = d  <=>  h^2 -y*h + d = 0    (h === q)
 
-  D = y*y - 4*d;
-  if(tabs(D) < Real(eps)) //in other words - D==0
-  {
+  D = y * y - 4 * d;
+  if (tabs(D) < Real(eps))  //in other words - D==0
+      {
     q1 = q2 = y * Real(0.5);
     // g1+g2 = a && g1+g2 = b-y   <=>   g^2 - a*g + b-y = 0    (p === g)
-    D = a*a - Real(4)*(b-y);
-    if(tabs(D) < Real(eps)) //in other words - D==0
+    D = a * a - Real(4) * (b - y);
+    if (tabs(D) < Real(eps))  //in other words - D==0
       p1 = p2 = a * Real(0.5);
 
-    else
-    {
+    else {
       sqD = tsqrt(D);
       p1 = (a + sqD) * Real(0.5);
       p2 = (a - sqD) * Real(0.5);
     }
-  }
-  else
-  {
+  } else {
     sqD = tsqrt(D);
     q1 = (y + sqD) * Real(0.5);
     q2 = (y - sqD) * Real(0.5);
     // g1+g2 = a && g1*h2 + g2*h1 = c       ( && g === p )  Krammer
-    p1 = (a*q1-c)/(q1-q2);
-    p2 = (c-a*q2)/(q1-q2);
+    p1 = (a * q1 - c) / (q1 - q2);
+    p2 = (c - a * q2) / (q1 - q2);
   }
 
-
   // solving quadratic eq. - x^2 + p1*x + q1 = 0
-  D = p1*p1 - 4*q1;
-  if(!(D < Real(0.0)))
-  {
+  D = p1 * p1 - 4 * q1;
+  if (!(D < Real(0.0))) {
     // real roots filled from left
     sqD = tsqrt(D);
-    root[rCnt] = (-p1 + sqD) * Real(0.5) ;
+    root[rCnt] = (-p1 + sqD) * Real(0.5);
     ++rCnt;
-    root[rCnt] = (-p1 - sqD) * Real(0.5) ;
+    root[rCnt] = (-p1 - sqD) * Real(0.5);
     ++rCnt;
   }
 
   // solving quadratic eq. - x^2 + p2*x + q2 = 0
-  D = p2*p2 - 4*q2;
-  if (!(D < Real(0.0)))
-  {
+  D = p2 * p2 - 4 * q2;
+  if (!(D < Real(0.0))) {
     sqD = tsqrt(D);
-    root[rCnt] = (-p2 + sqD) * Real(0.5) ;
+    root[rCnt] = (-p2 + sqD) * Real(0.5);
     ++rCnt;
-    root[rCnt] = (-p2 - sqD) * Real(0.5) ;
+    root[rCnt] = (-p2 - sqD) * Real(0.5);
     ++rCnt;
   }
 
-    return rCnt;
+  return rCnt;
 }
 
 }
 // if new data type added in the future, add definition with that type below
-template unsigned int Quartic::solveP3<float>(float a, float b, float c, float* d);
-template unsigned int Quartic::solveP3<double>(double a, double b, double c, double* d);
-template unsigned int Quartic::solve_quartic<float>(const float& a, const float& b, const float& c, const float& d, float* root);
-template unsigned int Quartic::solve_quartic<double>(const double& a, const double& b, const double& c, const double& d, double* root);
+template unsigned int Quartic::solveP3<float>(float a, float b, float c,
+                                              float* d);
+template unsigned int Quartic::solveP3<double>(double a, double b, double c,
+                                               double* d);
+template unsigned int Quartic::solve_quartic<float>(const float& a,
+                                                    const float& b,
+                                                    const float& c,
+                                                    const float& d,
+                                                    float* root);
+template unsigned int Quartic::solve_quartic<double>(const double& a,
+                                                     const double& b,
+                                                     const double& c,
+                                                     const double& d,
+                                                     double* root);

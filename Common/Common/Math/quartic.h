@@ -30,12 +30,11 @@
 
 namespace Quartic {
 
-
 const float PI = 3.141592653589793238463;
 
-const float M_2PI = 2*PI;
+const float M_2PI = 2 * PI;
 
-const float eps= 1e-12;
+const float eps = 1e-12;
 
 float tsrt(float in);
 double tsqrt(double in);
@@ -59,11 +58,9 @@ unsigned int solveP3(Real a, Real b, Real c, Real* x);
 
 template<typename Real>
 
-unsigned int solve_quartic(const Real& a, const Real& b,
-                        const Real& c, const Real& d,
-                        Real* root);
+unsigned int solve_quartic(const Real& a, const Real& b, const Real& c,
+                           const Real& d, Real* root);
 
 }
 #endif // QUARTIC_H_INCLUDED
-
 
