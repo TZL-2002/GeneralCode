@@ -21,57 +21,42 @@
 /*
  * Modified by Gaurav Jalan @HiPeRLab Berkeley
  * made compatible with "Real" data type
- * Added new root storing method
- * Discarded imaginary root finder part
+ * Changed function arguments
  * Added new Quartic namespace
  */
 
-#include <cmath>
-#include "quartic.h"
+/*
+ * Modified by Nathan Bucki
+ * Moved everything into header file
+ * Changed conventions to match lab code
+ * Changed namespace from "Quartic" to "RootFinder" because 3rd order polynomials are included
+ */
 
-namespace Quartic {
+#pragma once
 
-inline float tsqrt(float in) {
-  return sqrtf(in);
-}
+namespace RootFinder {
 
-inline double tsqrt(double in) {
-  return sqrt(in);
-}
+const float PI = 3.141592653589793238463;
 
-inline float tcos(float in) {
-  return cosf(in);
-}
+const float M_2PI = 2 * PI;
 
-inline double tcos(double in) {
-  return cos(in);
-}
+const float eps = 1e-12;
 
-inline float tacos(float in) {
-  return acosf(in);
-}
+float tsrt(float in);
+double tsqrt(double in);
+float tcos(float in);
+double tcos(double in);
+float tacos(float in);
+double tacos(double in);
+float tabs(float in);
+double tabs(double in);
 
-inline double tacos(double in) {
-  return acos(in);
-}
-
-inline float tabs(float in) {
-  return fabsf(in);
-}
-
-inline double tabs(double in) {
-  return fabs(in);
-}
-
-//---------------------------------------------------------------------------
-// solve cubic equation x^3 + a*x^2 + b*x + c
+template<typename Real>
 // x - array of size 3
 // In case 3 real roots: => x[0], x[1], x[2], return 3
 //         2 real roots: x[0], x[1],          return 2
 //         1 real root : x[0], x[1] ± i*x[2], return 1
-template<typename Real>
-
-unsigned int solveP3(Real a, Real b, Real c, Real* x) {
+unsigned int solve_cubic(Real a, Real b, Real c, Real* x) {
   Real a2 = a * a;
   Real q = (a2 - 3 * b) / 9;
   Real r = (a * (2 * a2 - 9 * b) + 27 * c) / 54;
@@ -128,7 +113,7 @@ unsigned int solve_quartic(const Real& a, const Real& b, const Real& c,
   // y^3 − b*y^2 + (ac−4d)*y − a^2*d−c^2+4*b*d = 0
 
   Real x3[3];
-  unsigned int iZeroes = solveP3(a3, b3, c3, x3);
+  unsigned int iZeroes = solve_cubic(a3, b3, c3, x3);
 
   Real q1, q2, p1, p2, D, sqD, y;
 
@@ -190,19 +175,37 @@ unsigned int solve_quartic(const Real& a, const Real& b, const Real& c,
   return rCnt;
 }
 
+inline float tsqrt(float in) {
+  return sqrtf(in);
 }
-// if new data type added in the future, add definition with that type below
-template unsigned int Quartic::solveP3<float>(float a, float b, float c,
-                                              float* d);
-template unsigned int Quartic::solveP3<double>(double a, double b, double c,
-                                               double* d);
-template unsigned int Quartic::solve_quartic<float>(const float& a,
-                                                    const float& b,
-                                                    const float& c,
-                                                    const float& d,
-                                                    float* root);
-template unsigned int Quartic::solve_quartic<double>(const double& a,
-                                                     const double& b,
-                                                     const double& c,
-                                                     const double& d,
-                                                     double* root);
+
+inline double tsqrt(double in) {
+  return sqrt(in);
+}
+
+inline float tcos(float in) {
+  return cosf(in);
+}
+
+inline double tcos(double in) {
+  return cos(in);
+}
+
+inline float tacos(float in) {
+  return acosf(in);
+}
+
+inline double tacos(double in) {
+  return acos(in);
+}
+
+inline float tabs(float in) {
+  return fabsf(in);
+}
+
+inline double tabs(double in) {
+  return fabs(in);
+}
+
+}
+
