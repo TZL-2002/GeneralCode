@@ -25,13 +25,20 @@ Changes:
   - merged RapidTrajectoryGenerator.cpp and RapidTrajectoryGenerator.hpp into this single file
 */
 
+/*
+ * Modified by Gaurav Jalan (gaurav.jalan@berkeley/edu)
+ *
+ * Changes:
+ * - implemented new Serbian root solver (CMakeLists.txt under Components also modified)
+ * - templates for tsqrt moved from old "root solver" library to here
+ */
+
 #pragma once
 #include "Common/Math/Vec3.hpp"
-#include "RootFinder/quartic.hpp"
+#include "SingleAxisTrajectory.hpp"
 #include <algorithm>
 #include <limits>
-#include "SingleAxisTrajectory.hpp"
-
+#include "Common/Math/quartic.h"
 #include <cerrno>
 
 namespace RapidQuadrocopterTrajectoryGenerator
@@ -70,6 +77,7 @@ class RapidTrajectoryGenerator
   static inline Real tacos(Real in);
   static inline Real tpow(Real base, Real power);
   static inline Real tabs(Real in);
+  static inline Real tsqrt(Real in);
 
 public:
 
@@ -223,11 +231,11 @@ public:
     size_t rootCount;
     if(tabs(c[0]) > Real(1e-6))
     {
-      rootCount = magnet::math::quarticSolve(c[1] / c[0], c[2] / c[0], c[3] / c[0], c[4] / c[0], roots[2], roots[3], roots[4], roots[5]);
+      rootCount = Quartic::solve_quartic(c[1] / c[0], c[2] / c[0], c[3] / c[0], c[4] / c[0], roots + 2);
     }
     else
     {
-      rootCount = magnet::math::cubicSolve(c[2] / c[1], c[3] / c[1], c[4] / c[1], roots[2], roots[3], roots[4]);
+      rootCount = Quartic::solveP3(c[2] / c[1], c[3] / c[1], c[4] / c[1], roots + 2);
     }
 
     for(unsigned i=0; i<(rootCount+2); i++)
@@ -414,6 +422,14 @@ inline float RapidTrajectoryGenerator<float>::tabs(float in){
 template<>
 inline double RapidTrajectoryGenerator<double>::tabs(double in){
   return fabs(in);
+}
+template<>
+inline float RapidTrajectoryGenerator<float>::tsqrt(float in){
+  return sqrtf(in);
+}
+template<>
+inline double RapidTrajectoryGenerator<double>::tsqrt(double in){
+  return sqrt(in);
 }
 
 

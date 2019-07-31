@@ -115,9 +115,13 @@ catkin_package(
 ## Your package locations should be listed before other locations
 include_directories(src/)
 
+file(GLOB_RECURSE LIB_SOURCES
+	"src/Common/*.cpp"
+)
+
 ## Declare a C++ library
 add_library(${PROJECT_NAME}
-	src/Common/blank.cpp
+	${LIB_SOURCES}
 )
 
 ## Add cmake target dependencies of the library
