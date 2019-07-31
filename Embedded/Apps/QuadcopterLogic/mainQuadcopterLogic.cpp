@@ -675,6 +675,8 @@ int quad_main(int argc, char *argv[]) {
         usage();
         return -1;
       }
+      const unsigned TEST_TIME = 5;
+
       printf("argc=%d\n", int(argc));
       
       // If the 5th argument was provided, use that value for running
@@ -690,9 +692,10 @@ int quad_main(int argc, char *argv[]) {
              double(thrustFrac));
       //TODO: test modes
       logic.TestMotors(true, thrustFrac);
-      usleep(1 * 1000 * 1000);
-      logic.PrintStatus();
-      usleep((TEST_TIME - 1) * 1000 * 1000);
+      usleep(TEST_TIME * 1000 * 1000);
+      if (verbose) {
+        logic.PrintStatus();
+      }
       logic.TestMotors(false, 0);
       return 0;
     }
