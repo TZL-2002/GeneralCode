@@ -84,7 +84,7 @@ static void usage() {
   printf(
       "\tPWM test operation (replace <Ni> with desired PWM for the four motors between 1000 and 2000 microseconds):\n");
   printf(
-      "\tesc_motors testPWM N1 N2 N3 N4 or esc_motors testPWM N (spins all at same PWM)");
+      "\tesc_motors testPWM N1 N2 N3 N4 or esc_motors testPWM N (spins all at same PWM)\n\n");
   return;
 }
 
@@ -395,6 +395,15 @@ int esc_motors_main(int argc, char *argv[]) {
   }
 
   if (!strcmp(argv[1], "status")) {
+
+    printf("\tmotors is running.\n");
+
+    printf("Quad type = <%s>\n",
+        QuadcopterConstants::GetNameString(
+            QuadcopterConstants::QuadcopterType(currentQuadType)));
+    printf("\t\tPWM mapping consts c0=%.3f, c1=%.3f\n", ESCspeedToPWMConsts[0],
+           ESCspeedToPWMConsts[1]);
+
     if (thread_running) {
       printf("\tmotors is running.\n");
       printf("\tNum timeouts = %d, num cmds = %d\n", numESCTimeouts,
