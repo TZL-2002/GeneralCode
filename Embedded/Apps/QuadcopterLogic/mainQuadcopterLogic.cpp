@@ -689,13 +689,13 @@ int quad_main(int argc, char *argv[]) {
              double(thrustFrac));
       //TODO: test modes
       logic.TestMotors(true, thrustFrac);
-      usleep(double(TEST_TIME) / 2 * 1000 * 1000);
+      usleep(TEST_TIME * 1000 * 1000 / 2);
       if (verbose) {
         // Print status in the middle of test to show
         // stats of the vehicle while in action
         logic.PrintStatus();
       }
-      usleep(double(TEST_TIME) / 2 * 1000 * 1000);
+      usleep(TEST_TIME * 1000 * 1000 / 2);
       logic.TestMotors(false, 0);
       return 0;
     }
