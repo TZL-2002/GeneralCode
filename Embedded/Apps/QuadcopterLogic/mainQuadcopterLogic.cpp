@@ -675,9 +675,6 @@ int quad_main(int argc, char *argv[]) {
         usage();
         return -1;
       }
-      const unsigned TEST_TIME = 5;
-
-      printf("argc=%d\n", int(argc));
       
       // If the 5th argument was provided, use that value for running
       // motors for x integer seconds; if not, default to 5 seconds
@@ -692,10 +689,13 @@ int quad_main(int argc, char *argv[]) {
              double(thrustFrac));
       //TODO: test modes
       logic.TestMotors(true, thrustFrac);
-      usleep(TEST_TIME * 1000 * 1000);
+      usleep(TEST_TIME * 1000 * 1000 / 2);
       if (verbose) {
+        // Print status in the middle of test to show
+        // stats of the vehicle while in action
         logic.PrintStatus();
       }
+      usleep(TEST_TIME * 1000 * 1000 / 2);
       logic.TestMotors(false, 0);
       return 0;
     }
