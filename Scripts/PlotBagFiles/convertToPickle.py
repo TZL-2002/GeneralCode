@@ -123,18 +123,12 @@ def parse_bag(fname):
     dispNextPercent = 0
     dispPercentGap = 10
 
-    skipTopics = ['/tf']
-
     for topic, msg, t in bag.read_messages():
         count += 1
 
         if count*100//numRowsData > dispNextPercent:
             print(str(dispNextPercent)+'% done')
             dispNextPercent += dispPercentGap
-
-
-        if topic in skipTopics:
-            continue
 
         try:
             if not topic in out.keys():
@@ -162,7 +156,8 @@ def parse_bag(fname):
                 attr = msg
                 for m in k.split('.'):
                     attr = getattr(attr,m)
-                out[topic][k] += [attr]
+                if type(attr) != list:
+                    out[topic][k] += [attr]
                 
         except Exception as e:
             print('Exception parsing topic <'+topic+'>, skipping...')
