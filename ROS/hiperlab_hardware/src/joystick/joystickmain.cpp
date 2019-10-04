@@ -135,6 +135,10 @@ int main(int argc, char **argv) {
         cout << "Wireless joystick detected.\n";
         jsOpenedOK = true;
         break;
+      } else if (0 == string(name_of_joystick).find("Generic X-Box pad")) {
+        cout << "Wireless joystick detected.\n";
+        jsOpenedOK = true;
+        break;
       }
       failedJoystickNames << "  - " << name_of_joystick << "\n";
       numJsTried++;
