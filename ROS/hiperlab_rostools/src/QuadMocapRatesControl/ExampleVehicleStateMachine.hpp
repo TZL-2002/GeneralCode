@@ -22,6 +22,7 @@ class ExampleVehicleStateMachine {
  public:
   enum FlightStage {
     StageWaitForStart,
+    StageSpoolUp,
     StageTakeoff,
     StageFlight,
     StageLanding,
@@ -40,18 +41,18 @@ class ExampleVehicleStateMachine {
   }
 
   void Initialize(int id, std::string name, ros::NodeHandle &n,
-                  BaseTimer* timer, double systemLatencyTime);
+                  BaseTimer *timer, double systemLatencyTime);
 
-  void CallbackEstimator(const hiperlab_rostools::mocap_output& msg);
-  void CallbackTelemetry(const hiperlab_rostools::telemetry& msg);
+  void CallbackEstimator(const hiperlab_rostools::mocap_output &msg);
+  void CallbackTelemetry(const hiperlab_rostools::telemetry &msg);
 
   void Run(bool shouldStart, bool shouldStop);
 
   void PublishEstimate(MocapStateEstimator::MocapEstimatedState estState);
 
   hiperlab_rostools::radio_command RunControllerAndUpdateEstimator(
-      MocapStateEstimator::MocapEstimatedState estState,
-      Vec3d desPos, Vec3d desVel, Vec3d desAcc);
+      MocapStateEstimator::MocapEstimatedState estState, Vec3d desPos,
+      Vec3d desVel, Vec3d desAcc);
 
   void SetDesiredPosition(Vec3d newPos) {
     _desiredPosition = newPos;

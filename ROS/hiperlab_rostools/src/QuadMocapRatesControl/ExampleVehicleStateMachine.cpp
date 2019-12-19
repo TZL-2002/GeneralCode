@@ -20,7 +20,7 @@ ExampleVehicleStateMachine::ExampleVehicleStateMachine() {
 }
 
 void ExampleVehicleStateMachine::CallbackEstimator(
-    const hiperlab_rostools::mocap_output& msg) {
+    const hiperlab_rostools::mocap_output &msg) {
   if (_est->GetID() == msg.vehicleID) {
     _est->UpdateWithMeasurement(
         Vec3d(msg.posx, msg.posy, msg.posz),
@@ -29,13 +29,13 @@ void ExampleVehicleStateMachine::CallbackEstimator(
 }
 
 void ExampleVehicleStateMachine::CallbackTelemetry(
-    const hiperlab_rostools::telemetry& msg) {
+    const hiperlab_rostools::telemetry &msg) {
   _lastTelWarnings = msg.warnings;
 }
 
 void ExampleVehicleStateMachine::Initialize(int id, std::string name,
                                             ros::NodeHandle &n,
-                                            BaseTimer* timer,
+                                            BaseTimer *timer,
                                             double systemLatencyTime) {
   _id = id;
   stringstream ss;
@@ -109,13 +109,50 @@ void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
         cout << _name << "Waiting for start signal.\n";
       }
       if (shouldStart) {
+        _flightStage = StageSpoolUp;
+      }
+      break;
+
+    case StageSpoolUp:
+      if (stageChange) {
+        cout << _name << "Spooling up motors.\n";
+      }
+
+      if (!_safetyNet->GetIsSafe()) {
+        _flightStage = StageEmergency;
+      }
+
+      if (_stageTimer->GetSeconds<double>() > 0.5) {  // Spool up time
         _flightStage = StageTakeoff;
+      }
+
+      {
+        _est->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
+        double cmdThrust = 9.81 * 0.5;  // g times desired thrust as a fraction of weight
+        Vec3d cmdAngVel(0, 0, 0);
+        RadioTypes::RadioMessageDecoded::CreateRatesCommand(0, float(cmdThrust),
+                                                            Vec3f(cmdAngVel),
+                                                            rawMsg);
+        cmdMsg.debugtype = RadioTypes::externalRatesCmd;
+        cmdMsg.debugvals[0] = float(cmdThrust);
+        cmdMsg.debugvals[1] = float(cmdAngVel.x);
+        cmdMsg.debugvals[2] = float(cmdAngVel.y);
+        cmdMsg.debugvals[3] = float(cmdAngVel.z);
+        for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE;
+            i++) {
+          cmdMsg.raw[i] = rawMsg[i];
+        }
+      }
+
+      if (HaveLowBattery()) {
+        printf("LOW BATTERY!\n");
+        _flightStage = StageLanding;
       }
       break;
 
     case StageTakeoff:
       if (stageChange) {
-        cout << _name << "Taking off\n";
+        cout << _name << "Taking off.\n";
         _initPosition = estState.pos;
       }
 
