@@ -20,7 +20,7 @@ ExampleVehicleStateMachine::ExampleVehicleStateMachine() {
 }
 
 void ExampleVehicleStateMachine::CallbackEstimator(
-    const hiperlab_rostools::mocap_output &msg) {
+    const hiperlab_rostools::mocap_output& msg) {
   if (_est->GetID() == msg.vehicleID) {
     _est->UpdateWithMeasurement(
         Vec3d(msg.posx, msg.posy, msg.posz),
@@ -29,7 +29,7 @@ void ExampleVehicleStateMachine::CallbackEstimator(
 }
 
 void ExampleVehicleStateMachine::CallbackTelemetry(
-    const hiperlab_rostools::telemetry &msg) {
+    const hiperlab_rostools::telemetry& msg) {
   _lastTelWarnings = msg.warnings;
 }
 

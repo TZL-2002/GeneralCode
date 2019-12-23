@@ -41,10 +41,10 @@ class ExampleVehicleStateMachine {
   }
 
   void Initialize(int id, std::string name, ros::NodeHandle &n,
-                  BaseTimer *timer, double systemLatencyTime);
+                  BaseTimer* timer, double systemLatencyTime);
 
-  void CallbackEstimator(const hiperlab_rostools::mocap_output &msg);
-  void CallbackTelemetry(const hiperlab_rostools::telemetry &msg);
+  void CallbackEstimator(const hiperlab_rostools::mocap_output& msg);
+  void CallbackTelemetry(const hiperlab_rostools::telemetry& msg);
 
   void Run(bool shouldStart, bool shouldStop);
 
