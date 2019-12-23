@@ -35,7 +35,7 @@ void ExampleVehicleStateMachine::CallbackTelemetry(
 
 void ExampleVehicleStateMachine::Initialize(int id, std::string name,
                                             ros::NodeHandle &n,
-                                            BaseTimer *timer,
+                                            BaseTimer* timer,
                                             double systemLatencyTime) {
   _id = id;
   stringstream ss;
