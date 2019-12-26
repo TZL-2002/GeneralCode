@@ -109,13 +109,53 @@ void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
         cout << _name << "Waiting for start signal.\n";
       }
       if (shouldStart) {
-        _flightStage = StageTakeoff;
+        _flightStage = StageSpoolUp;
+      }
+      break;
+
+    case StageSpoolUp:
+      if (stageChange) {
+        cout << _name << "Spooling up motors.\n";
+      }
+
+      if (!_safetyNet->GetIsSafe()) {
+        _flightStage = StageEmergency;
+      }
+
+      {
+        double const motorSpoolUpTime = 0.5;  //[s]
+        double const spoolUpThrustByWeight = 0.25;  //[]
+
+        _est->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
+        double cmdThrust = 9.81 * spoolUpThrustByWeight;
+        Vec3d cmdAngVel(0, 0, 0);
+        RadioTypes::RadioMessageDecoded::CreateRatesCommand(0, float(cmdThrust),
+                                                            Vec3f(cmdAngVel),
+                                                            rawMsg);
+        cmdMsg.debugtype = RadioTypes::externalRatesCmd;
+        cmdMsg.debugvals[0] = float(cmdThrust);
+        cmdMsg.debugvals[1] = float(cmdAngVel.x);
+        cmdMsg.debugvals[2] = float(cmdAngVel.y);
+        cmdMsg.debugvals[3] = float(cmdAngVel.z);
+        for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE;
+            i++) {
+          cmdMsg.raw[i] = rawMsg[i];
+        }
+
+        if (_stageTimer->GetSeconds<double>() > motorSpoolUpTime) {
+          _flightStage = StageTakeoff;
+        }
+      }
+
+      if (HaveLowBattery()) {
+        printf("LOW BATTERY!\n");
+        _flightStage = StageLanding;
       }
       break;
 
     case StageTakeoff:
       if (stageChange) {
-        cout << _name << "Taking off\n";
+        cout << _name << "Taking off.\n";
         _initPosition = estState.pos;
       }
 
