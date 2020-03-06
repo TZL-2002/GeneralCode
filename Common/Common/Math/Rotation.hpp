@@ -106,11 +106,14 @@ class Rotation {
   }
 
   static Rotation FromVectorPartOfQuaternion(const Vec3<Real> in) {
-    Real tmp = in.GetNorm2Squared();
-    if (tmp > 1.0f)
-      return Rotation::Identity();
+    Vec3<Real> v(in);
+    Real tmp = v.GetNorm2Squared();
+    if (tmp > 1.0f) {
+      v = v.GetUnitVector();
+      tmp = 1.0f;
+    }
     Real a0 = sqrt(1 - tmp);
-    return Rotation(a0, in.x, in.y, in.z);
+    return Rotation(a0, v.x, v.y, v.z);
   }
 
   // rotation multiplication: r2*r1, corresponds to a rotation r1 followed by rotation r2
@@ -216,9 +219,9 @@ class Rotation {
     Real R[9];
     GetRotationMatrix(R);
     Matrix<Real, 3, 3> rotMat;
-    for(int i=0; i<3; i++){
-      for(int j=0; j<3; j++){
-        rotMat(i,j) = R[3*i + j];
+    for (int i = 0; i < 3; i++) {
+      for (int j = 0; j < 3; j++) {
+        rotMat(i, j) = R[3 * i + j];
       }
     }
     return rotMat;
