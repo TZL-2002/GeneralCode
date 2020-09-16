@@ -358,10 +358,10 @@ int logicThread(int argc, char *argv[]) {
     if (updated) {
       rangingRadioTimeoutDetection_areWaiting = false;
       orb_copy(ORB_ID(ranging_report), orb_sub_rangingReport, &rangingReport);
-      logic.SetUWBMeasurement(rangingReport.range, rangingReport.responderId,
+      logic.SetUWBMeasurement(rangingReport.range, rangingReport.responder_id,
                               rangingReport.failure);
 
-      qLog.uwb_responder_id = rangingReport.responderId;
+      qLog.uwb_responder_id = rangingReport.responder_id;
       qLog.uwb_responder_range =
           rangingReport.failure ? -2 : rangingReport.range;
 
@@ -373,7 +373,7 @@ int logicThread(int argc, char *argv[]) {
 
       if (verbose) {
         if (!rangingReport.failure) {
-          printf("%d, %.4f, ", rangingReport.responderId,
+          printf("%d, %.4f, ", rangingReport.responder_id,
                  double(rangingReport.range));
         }
       }
@@ -418,7 +418,7 @@ int logicThread(int argc, char *argv[]) {
       actuatorCmds.values[i] = logic.GetMotorSpeedCmd(i);
     }
 
-    rangingRequest.desiredResponderId = logic.GetNextUWBRangingTarget();
+    rangingRequest.desired_responder_id = logic.GetNextUWBRangingTarget();
 
     //do the uORB stuff
     bool orbErr = false;
@@ -438,13 +438,13 @@ int logicThread(int argc, char *argv[]) {
       // assemble the telemetry
       logic.GetTelemetryDataPackets(dataPacket1, dataPacket2);
 
-      /* numPackets = number of packets to be grouped together in a single transmission
+      /* num_packets = number of packets to be grouped together in a single transmission
        For the telemetry, we send two packets. The first contains imu data (accel and gyro)
        and the second contains estimator states. Packets are grouped together to ensure that
        the uwb radio ATTEMPTS to send the whole group one after the other.
        Note: this does not ensure receival of the entire group, as individual packets can still
        get dropped. */
-      radio_send.numPackets = 2;
+      radio_send.num_packets = 2;
       memset(radio_send.data1, 0, sizeof(radio_send.data1));
       memcpy(radio_send.data1, &dataPacket1,
              sizeof(TelemetryPacket::data_packet_t));
@@ -459,7 +459,7 @@ int logicThread(int argc, char *argv[]) {
       rangingRadioTimeoutDetection_timeSinceRequest.Reset();
       orbErr |= orb_publish(ORB_ID(ranging_request), orb_pub_rangingRequest,
                             &rangingRequest);
-      qLog.uwb_request_id = rangingRequest.desiredResponderId;
+      qLog.uwb_request_id = rangingRequest.desired_responder_id;
     } else {
       qLog.uwb_request_id = 0;
     }

@@ -298,7 +298,7 @@ int ranging_thread_main(int argc, char *argv[]) {
     if (updated) {
       orb_copy(ORB_ID(ranging_request), orb_sub_rangingRequest,
                &rangingRequest);
-      p2pRanging.SetNewRangingRequest(rangingRequest.desiredResponderId);
+      p2pRanging.SetNewRangingRequest(rangingRequest.desired_responder_id);
     }
 
     p2pRanging.runLoop();
