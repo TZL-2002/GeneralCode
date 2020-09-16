@@ -5,7 +5,6 @@
 #pragma once
 #include <assert.h>
 #include <math.h>
-#include <limits>
 #include <cerrno>
 #include "Matrix.hpp"
 
@@ -32,9 +31,9 @@ class Vec3 {
   Real x, y, z;  //!< the three components of the vector
 
   Vec3(void)
-      : x(std::numeric_limits<Real>::quiet_NaN()),
-        y(std::numeric_limits<Real>::quiet_NaN()),
-        z(std::numeric_limits<Real>::quiet_NaN()) {
+      : x(NAN),
+        y(NAN),
+        z(NAN) {
   }  //!<Initialises all members to NaN
   Vec3(Real xin, Real yin, Real zin)
       : x(xin),
@@ -73,7 +72,7 @@ class Vec3 {
     }
     //we're doing something wrong if we get here
     assert(0);
-    return std::numeric_limits<Real>::quiet_NaN();
+    return NAN;
   }
 
   //!Setter function, index 0 <-> x, 1 <-> y, 2 <-> z
@@ -90,7 +89,7 @@ class Vec3 {
     //we're doing something wrong if we get here
     assert(0);
     //fail loudly:
-    x = y = z = std::numeric_limits<Real>::quiet_NaN();
+    x = y = z = NAN;
     return x;
   }
 
