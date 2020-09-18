@@ -10,9 +10,8 @@
 
 #include <nuttx/sched.h>
 
-#include <px4_config.h>
-#include <px4_tasks.h>
-#include <px4_posix.h>
+#include <px4_platform_common/px4_config.h>
+#include <px4_platform_common/tasks.h>
 
 #include <perf/perf_counter.h>
 #include <systemlib/err.h>
@@ -208,7 +207,9 @@ int logicThread(int argc, char *argv[]) {
   }
 
   //For CF current sensor:
-  fd_adc = open(ADC0_DEVICE_PATH, O_RDONLY);
+  // TODO(nathan): I think this is the wrong way to read from the adc. I believe the adc has its own
+  // dirver (board_adc), which publishes to a uORB topic that we can just read from.
+  fd_adc = open("/dev/adc0", O_RDONLY);
 
   if (fd_adc < 0) {
     printf("ERROR: can't open ADC device\n");
@@ -675,7 +676,7 @@ int quad_main(int argc, char *argv[]) {
         usage();
         return -1;
       }
-      
+
       // If the 5th argument was provided, use that value for running
       // motors for x integer seconds; if not, default to 5 seconds
       unsigned TEST_TIME = 5;
