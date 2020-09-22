@@ -60,6 +60,9 @@ class Vec3 {
         z(Real(in.z)) {
   }  //!< Initialise from Vec3f
 
+  // Added to avoid -Wdeprecated-copy warning
+  Vec3& operator=(const Vec3& in) = default;
+
   //!Getter function, index 0 <-> x, 1 <-> y, 2 <-> z
   inline Real operator[](int i) const {
     switch (i) {
