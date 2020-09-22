@@ -12,3 +12,4 @@ bin/*
 /Scripts/ReadFlightrecorderLog/*.log
 /Scripts/ReadFlightrecorderLog/*.pickle
 **.pyc
+.vscode/*
