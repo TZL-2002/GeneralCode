@@ -315,6 +315,7 @@ class QuadcopterConstants {
         return QC_TYPE_CF_BIGMOTORSPROPS;
       case 13:
       case 14:
+      case 18:
       case 19:
         return QC_TYPE_CF_LARGEQUAD;
       case 1:
