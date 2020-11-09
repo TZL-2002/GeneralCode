@@ -73,11 +73,10 @@ struct perf_ctr_elapsed {
 struct perf_ctr_interval {
 	struct perf_ctr_header	hdr;
 	uint64_t		event_count;
-	uint64_t		time_event;
-	uint64_t		time_first;
-	uint64_t		time_last;
-	uint32_t		time_least;
-	uint32_t		time_most;
+	high_resolution_clock::time_point		time_first;
+	high_resolution_clock::time_point		time_last;
+	microseconds		time_least;
+	microseconds		time_most;
 	double			mean;
 	double			M2;
 };
@@ -172,64 +171,64 @@ perf_free(perf_counter_t handle)
 	free(handle);
 }
 
-// void
-// perf_count(perf_counter_t handle)
-// {
-// 	if (handle == NULL) {
-// 		return;
-// 	}
+void
+perf_count(perf_counter_t handle)
+{
+	if (handle == NULL) {
+		return;
+	}
 
-// 	switch (handle->type) {
-// 	case PC_COUNT:
-// 		((struct perf_ctr_count *)handle)->event_count++;
-// 		break;
+	switch (handle->type) {
+	case PC_COUNT:
+		((struct perf_ctr_count *)handle)->event_count++;
+		break;
 
-// 	case PC_INTERVAL: {
-// 			struct perf_ctr_interval *pci = (struct perf_ctr_interval *)handle;
-// 			hrt_abstime now = hrt_absolute_time();
+	case PC_INTERVAL: {
+			struct perf_ctr_interval *pci = (struct perf_ctr_interval *)handle;
+			high_resolution_clock::time_point now = high_resolution_clock::now();
 
-// 			switch (pci->event_count) {
-// 			case 0:
-// 				pci->time_first = now;
-// 				break;
+			switch (pci->event_count) {
+			case 0:
+				pci->time_first = now;
+				break;
 
-// 			case 1:
-// 				pci->time_least = (uint32_t)(now - pci->time_last);
-// 				pci->time_most = (uint32_t)(now - pci->time_last);
-// 				pci->mean = pci->time_least / 1e6f;
-// 				pci->M2 = 0;
-// 				break;
+			case 1:
+				pci->time_least = duration_cast<microseconds>(now - pci->time_last);
+				pci->time_most = duration_cast<microseconds>(now - pci->time_last);
+				pci->mean = pci->time_least.count() / 1e6f;
+				pci->M2 = 0;
+				break;
 
-// 			default: {
-// 					hrt_abstime interval = now - pci->time_last;
+			default: {
+					microseconds interval = duration_cast<microseconds>(now - pci->time_last);
 
-// 					if ((uint32_t)interval < pci->time_least) {
-// 						pci->time_least = (uint32_t)interval;
-// 					}
+					if (interval < pci->time_least) {
+						pci->time_least = interval;
+					}
 
-// 					if ((uint32_t)interval > pci->time_most) {
-// 						pci->time_most = (uint32_t)interval;
-// 					}
+					if (interval > pci->time_most) {
+						pci->time_most = interval;
+					}
 
-// 					// maintain mean and variance of interval in seconds
-// 					// Knuth/Welford recursive mean and variance of update intervals (via Wikipedia)
-// 					float dt = interval / 1e6f;
-// 					float delta_intvl = dt - pci->mean;
-// 					pci->mean += delta_intvl / pci->event_count;
-// 					pci->M2 += delta_intvl * (dt - pci->mean);
-// 					break;
-// 				}
-// 			}
+					// maintain mean and variance of interval in seconds
+					// Knuth/Welford recursive mean and variance of update intervals (via Wikipedia)
+					double dt = interval.count() / 1e6;
+					double delta_intvl = dt - pci->mean;
+					pci->mean += delta_intvl / pci->event_count;
+					pci->M2 += delta_intvl * (dt - pci->mean);
+					break;
+				}
+			}
 
-// 			pci->time_last = now;
-// 			pci->event_count++;
-// 			break;
-// 		}
+			pci->time_last = now;
+			pci->event_count++;
+			break;
+		}
 
-// 	default:
-// 		break;
-// 	}
-// }
+	default:
+		break;
+	}
+}
 
 void
 perf_begin(perf_counter_t handle)
@@ -293,122 +292,119 @@ perf_end(perf_counter_t handle)
 	}
 }
 
-// void
-// perf_set_elapsed(perf_counter_t handle, int64_t elapsed)
-// {
-// 	if (handle == NULL) {
-// 		return;
-// 	}
+void
+perf_set_elapsed(perf_counter_t handle, microseconds elapsed)
+{
+	if (handle == NULL) {
+		return;
+	}
 
-// 	switch (handle->type) {
-// 	case PC_ELAPSED: {
-// 			struct perf_ctr_elapsed *pce = (struct perf_ctr_elapsed *)handle;
+	switch (handle->type) {
+	case PC_ELAPSED: {
+			struct perf_ctr_elapsed *pce = (struct perf_ctr_elapsed *)handle;
 
-// 			if (elapsed >= 0) {
+			if (elapsed.count() >= 0) {
 
-// 				pce->event_count++;
-// 				pce->time_total += elapsed;
+				pce->event_count++;
+				pce->time_total += elapsed;
 
-// 				if ((pce->time_least > (uint32_t)elapsed) || (pce->time_least == 0)) {
-// 					pce->time_least = elapsed;
-// 				}
+				if ((pce->time_least > elapsed) || (pce->time_least == microseconds::zero())) {
+					pce->time_least = elapsed;
+				}
 
-// 				if (pce->time_most < (uint32_t)elapsed) {
-// 					pce->time_most = elapsed;
-// 				}
+				if (pce->time_most < elapsed) {
+					pce->time_most = elapsed;
+				}
 
-// 				// maintain mean and variance of the elapsed time in seconds
-// 				// Knuth/Welford recursive mean and variance of update intervals (via Wikipedia)
-// 				float dt = elapsed / 1e6f;
-// 				float delta_intvl = dt - pce->mean;
-// 				pce->mean += delta_intvl / pce->event_count;
-// 				pce->M2 += delta_intvl * (dt - pce->mean);
+				// maintain mean and variance of the elapsed time in seconds
+				// Knuth/Welford recursive mean and variance of update intervals (via Wikipedia)
+				double dt = elapsed.count() / 1e6;
+				double delta_intvl = dt - pce->mean;
+				pce->mean += delta_intvl / pce->event_count;
+				pce->M2 += delta_intvl * (dt - pce->mean);
 
-// 				pce->time_start = 0;
-// 			}
-// 		}
-// 		break;
+				pce->time_start = {};
+			}
+		}
+		break;
 
-// 	default:
-// 		break;
-// 	}
-// }
+	default:
+		break;
+	}
+}
 
-// void
-// perf_set_count(perf_counter_t handle, uint64_t count)
-// {
-// 	if (handle == NULL) {
-// 		return;
-// 	}
+void
+perf_set_count(perf_counter_t handle, uint64_t count)
+{
+	if (handle == NULL) {
+		return;
+	}
 
-// 	switch (handle->type) {
-// 	case PC_COUNT: {
-// 			((struct perf_ctr_count *)handle)->event_count = count;
-// 		}
-// 		break;
+	switch (handle->type) {
+	case PC_COUNT: {
+			((struct perf_ctr_count *)handle)->event_count = count;
+		}
+		break;
 
-// 	default:
-// 		break;
-// 	}
+	default:
+		break;
+	}
 
-// }
+}
 
-// void
-// perf_cancel(perf_counter_t handle)
-// {
-// 	if (handle == NULL) {
-// 		return;
-// 	}
+void
+perf_cancel(perf_counter_t handle)
+{
+	if (handle == NULL) {
+		return;
+	}
 
-// 	switch (handle->type) {
-// 	case PC_ELAPSED: {
-// 			struct perf_ctr_elapsed *pce = (struct perf_ctr_elapsed *)handle;
+	switch (handle->type) {
+	case PC_ELAPSED: {
+			struct perf_ctr_elapsed *pce = (struct perf_ctr_elapsed *)handle;
 
-// 			pce->time_start = 0;
-// 		}
-// 		break;
+			pce->time_start = {};
+		}
+		break;
 
-// 	default:
-// 		break;
-// 	}
-// }
+	default:
+		break;
+	}
+}
 
+void
+perf_reset(perf_counter_t handle)
+{
+	if (handle == NULL) {
+		return;
+	}
 
+	switch (handle->type) {
+	case PC_COUNT:
+		((struct perf_ctr_count *)handle)->event_count = 0;
+		break;
 
-// void
-// perf_reset(perf_counter_t handle)
-// {
-// 	if (handle == NULL) {
-// 		return;
-// 	}
+	case PC_ELAPSED: {
+			struct perf_ctr_elapsed *pce = (struct perf_ctr_elapsed *)handle;
+			pce->event_count = 0;
+			pce->time_start = {};
+			pce->time_total = microseconds::zero();
+			pce->time_least = microseconds::zero();
+			pce->time_most = microseconds::zero();
+			break;
+		}
 
-// 	switch (handle->type) {
-// 	case PC_COUNT:
-// 		((struct perf_ctr_count *)handle)->event_count = 0;
-// 		break;
-
-// 	case PC_ELAPSED: {
-// 			struct perf_ctr_elapsed *pce = (struct perf_ctr_elapsed *)handle;
-// 			pce->event_count = 0;
-// 			pce->time_start = 0;
-// 			pce->time_total = 0;
-// 			pce->time_least = 0;
-// 			pce->time_most = 0;
-// 			break;
-// 		}
-
-// 	case PC_INTERVAL: {
-// 			struct perf_ctr_interval *pci = (struct perf_ctr_interval *)handle;
-// 			pci->event_count = 0;
-// 			pci->time_event = 0;
-// 			pci->time_first = 0;
-// 			pci->time_last = 0;
-// 			pci->time_least = 0;
-// 			pci->time_most = 0;
-// 			break;
-// 		}
-// 	}
-// }
+	case PC_INTERVAL: {
+			struct perf_ctr_interval *pci = (struct perf_ctr_interval *)handle;
+			pci->event_count = 0;
+			pci->time_first = {};
+			pci->time_last = {};
+			pci->time_least = microseconds::zero();
+			pci->time_most = microseconds::zero();
+			break;
+		}
+	}
+}
 
 void
 perf_print_counter(perf_counter_t handle)
@@ -436,29 +432,29 @@ perf_print_counter_fd(int fd, perf_counter_t handle)
 
 	case PC_ELAPSED: {
 			struct perf_ctr_elapsed *pce = (struct perf_ctr_elapsed *)handle;
-			float rms = sqrt(pce->M2 / (pce->event_count - 1));
-			dprintf(fd, "%s: %llu events, %lluus elapsed, %lluus avg, min %lluus max %lluus %5.3fus rms\n",
+			double rms = sqrt(pce->M2 / (pce->event_count - 1));
+			dprintf(fd, "%s: %lu events, %luus elapsed, %luus avg, min %luus max %luus %5.3fus rms\n",
 				handle->name,
-				(unsigned long long)pce->event_count,
-				(unsigned long long)pce->time_total.count(),
-				(pce->event_count == 0) ? 0 : (unsigned long long)pce->time_total.count() / pce->event_count,
-				(unsigned long long)pce->time_least.count(),
-				(unsigned long long)pce->time_most.count(),
-				(double)(1e6f * rms));
+				pce->event_count,
+				pce->time_total.count(),
+				(pce->event_count == 0) ? 0 : pce->time_total.count() / pce->event_count,
+				pce->time_least.count(),
+				pce->time_most.count(),
+				1e6 * rms);
 			break;
 		}
 
 	case PC_INTERVAL: {
 			struct perf_ctr_interval *pci = (struct perf_ctr_interval *)handle;
-			float rms = sqrtf(pci->M2 / (pci->event_count - 1));
+			double rms = sqrt(pci->M2 / (pci->event_count - 1));
 
-			dprintf(fd, "%s: %llu events, %lluus avg, min %lluus max %lluus %5.3fus rms\n",
+			dprintf(fd, "%s: %lu events, %luus avg, min %luus max %luus %5.3fus rms\n",
 				handle->name,
-				(unsigned long long)pci->event_count,
-				(pci->event_count == 0) ? 0 : (unsigned long long)(pci->time_last - pci->time_first) / pci->event_count,
-				(unsigned long long)pci->time_least,
-				(unsigned long long)pci->time_most,
-				(double)(1e6f * rms));
+				pci->event_count,
+				(pci->event_count == 0) ? 0 : duration_cast<microseconds>(pci->time_last - pci->time_first).count() / pci->event_count,
+				pci->time_least.count(),
+				pci->time_most.count(),
+				1e6 * rms);
 			break;
 		}
 
@@ -468,99 +464,95 @@ perf_print_counter_fd(int fd, perf_counter_t handle)
 }
 
 
-// int
-// perf_print_counter_buffer(char *buffer, int length, perf_counter_t handle)
-// {
-// 	int num_written = 0;
+int
+perf_print_counter_buffer(char *buffer, int length, perf_counter_t handle)
+{
+	int num_written = 0;
 
-// 	if (handle == NULL) {
-// 		return 0;
-// 	}
+	if (handle == NULL) {
+		return 0;
+	}
 
-// 	switch (handle->type) {
-// 	case PC_COUNT:
-// 		num_written = snprintf(buffer, length, "%s: %llu events",
-// 				       handle->name,
-// 				       (unsigned long long)((struct perf_ctr_count *)handle)->event_count);
-// 		break;
+	switch (handle->type) {
+	case PC_COUNT:
+		num_written = snprintf(buffer, length, "%s: %lu events",
+				       handle->name,
+				       ((struct perf_ctr_count *)handle)->event_count);
+		break;
 
-// 	case PC_ELAPSED: {
-// 			struct perf_ctr_elapsed *pce = (struct perf_ctr_elapsed *)handle;
-// 			float rms = sqrtf(pce->M2 / (pce->event_count - 1));
-// 			num_written = snprintf(buffer, length, "%s: %llu events, %lluus elapsed, %lluus avg, min %lluus max %lluus %5.3fus rms",
-// 					       handle->name,
-// 					       (unsigned long long)pce->event_count,
-// 					       (unsigned long long)pce->time_total,
-// 					       (pce->event_count == 0) ? 0 : (unsigned long long)pce->time_total / pce->event_count,
-// 					       (unsigned long long)pce->time_least,
-// 					       (unsigned long long)pce->time_most,
-// 					       (double)(1e6f * rms));
-// 			break;
-// 		}
+	case PC_ELAPSED: {
+			struct perf_ctr_elapsed *pce = (struct perf_ctr_elapsed *)handle;
+			float rms = sqrtf(pce->M2 / (pce->event_count - 1));
+			num_written = snprintf(buffer, length, "%s: %lu events, %luus elapsed, %luus avg, min %luus max %luus %5.3fus rms",
+					       handle->name,
+					       pce->event_count,
+					       pce->time_total.count(),
+					       (pce->event_count == 0) ? 0 : pce->time_total.count() / pce->event_count,
+					       pce->time_least.count(),
+					       pce->time_most.count(),
+					       1e6 * rms);
+			break;
+		}
 
-// 	case PC_INTERVAL: {
-// 			struct perf_ctr_interval *pci = (struct perf_ctr_interval *)handle;
-// 			float rms = sqrtf(pci->M2 / (pci->event_count - 1));
+	case PC_INTERVAL: {
+			struct perf_ctr_interval *pci = (struct perf_ctr_interval *)handle;
+			float rms = sqrtf(pci->M2 / (pci->event_count - 1));
 
-// 			num_written = snprintf(buffer, length, "%s: %llu events, %lluus avg, min %lluus max %lluus %5.3fus rms",
-// 					       handle->name,
-// 					       (unsigned long long)pci->event_count,
-// 					       (pci->event_count == 0) ? 0 : (unsigned long long)(pci->time_last - pci->time_first) / pci->event_count,
-// 					       (unsigned long long)pci->time_least,
-// 					       (unsigned long long)pci->time_most,
-// 					       (double)(1e6f * rms));
-// 			break;
-// 		}
+			num_written = snprintf(buffer, length, "%s: %lu events, %luus avg, min %luus max %luus %5.3fus rms",
+					       handle->name,
+					       pci->event_count,
+					       (pci->event_count == 0) ? 0 : duration_cast<microseconds>(pci->time_last - pci->time_first).count() / pci->event_count,
+					       pci->time_least.count(),
+					       pci->time_most.count(),
+					       1e6 * rms);
+			break;
+		}
 
-// 	default:
-// 		break;
-// 	}
+	default:
+		break;
+	}
 
-// 	buffer[length - 1] = 0; // ensure 0-termination
-// 	return num_written;
-// }
+	buffer[length - 1] = 0; // ensure 0-termination
+	return num_written;
+}
 
-// uint64_t
-// perf_event_count(perf_counter_t handle)
-// {
-// 	if (handle == NULL) {
-// 		return 0;
-// 	}
+uint64_t
+perf_event_count(perf_counter_t handle)
+{
+	if (handle == NULL) {
+		return 0;
+	}
 
-// 	switch (handle->type) {
-// 	case PC_COUNT:
-// 		return ((struct perf_ctr_count *)handle)->event_count;
+	switch (handle->type) {
+	case PC_COUNT:
+		return ((struct perf_ctr_count *)handle)->event_count;
 
-// 	case PC_ELAPSED: {
-// 			struct perf_ctr_elapsed *pce = (struct perf_ctr_elapsed *)handle;
-// 			return pce->event_count;
-// 		}
+	case PC_ELAPSED: {
+			struct perf_ctr_elapsed *pce = (struct perf_ctr_elapsed *)handle;
+			return pce->event_count;
+		}
 
-// 	case PC_INTERVAL: {
-// 			struct perf_ctr_interval *pci = (struct perf_ctr_interval *)handle;
-// 			return pci->event_count;
-// 		}
+	case PC_INTERVAL: {
+			struct perf_ctr_interval *pci = (struct perf_ctr_interval *)handle;
+			return pci->event_count;
+		}
 
-// 	default:
-// 		break;
-// 	}
+	default:
+		break;
+	}
 
-// 	return 0;
-// }
+	return 0;
+}
 
-// void
-// perf_iterate_all(perf_callback cb, void *user)
-// {
-// 	pthread_mutex_lock(&perf_counters_mutex);
-// 	perf_counter_t handle = (perf_counter_t)sq_peek(&perf_counters);
-
-// 	while (handle != NULL) {
-// 		cb(handle, user);
-// 		handle = (perf_counter_t)sq_next(&handle->link);
-// 	}
-
-// 	pthread_mutex_unlock(&perf_counters_mutex);
-// }
+void
+perf_iterate_all(perf_callback cb, void *user)
+{
+	pthread_mutex_lock(&perf_counters_mutex);
+    for (auto handle = perf_counters.begin(); handle != perf_counters.end(); ++handle) {
+        cb(*handle, user);
+    }
+	pthread_mutex_unlock(&perf_counters_mutex);
+}
 
 void
 perf_print_all(int fd)
@@ -569,44 +561,17 @@ perf_print_all(int fd)
 	for (auto handle = perf_counters.begin(); handle != perf_counters.end(); ++handle) {
 		perf_print_counter_fd(fd, *handle);
 	}
-
 	pthread_mutex_unlock(&perf_counters_mutex);
 }
 
-// // these are defined in drv_hrt.c
-// extern const uint16_t latency_bucket_count;
-// extern uint32_t latency_counters[];
-// extern const uint16_t latency_buckets[];
-
-// void
-// perf_print_latency(int fd)
-// {
-// 	dprintf(fd, "bucket [us] : events\n");
-
-// 	for (int i = 0; i < latency_bucket_count; i++) {
-// 		printf("       %4i : %li\n", latency_buckets[i], (long int)latency_counters[i]);
-// 	}
-
-// 	// print the overflow bucket value
-// 	dprintf(fd, " >%4i : %i\n", latency_buckets[latency_bucket_count - 1], latency_counters[latency_bucket_count]);
-// }
-
-// void
-// perf_reset_all(void)
-// {
-// 	pthread_mutex_lock(&perf_counters_mutex);
-// 	perf_counter_t handle = (perf_counter_t)sq_peek(&perf_counters);
-
-// 	while (handle != NULL) {
-// 		perf_reset(handle);
-// 		handle = (perf_counter_t)sq_next(&handle->link);
-// 	}
-
-// 	pthread_mutex_unlock(&perf_counters_mutex);
-
-// 	for (int i = 0; i <= latency_bucket_count; i++) {
-// 		latency_counters[i] = 0;
-// 	}
-// }
+void
+perf_reset_all(void)
+{
+	pthread_mutex_lock(&perf_counters_mutex);
+    for (auto handle = perf_counters.begin(); handle != perf_counters.end(); ++handle) {
+		perf_reset(*handle);
+	}
+	pthread_mutex_unlock(&perf_counters_mutex);
+}
 
 #endif
