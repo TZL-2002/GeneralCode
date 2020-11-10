@@ -6,7 +6,6 @@
 
 #pragma once
 #include <math.h>
-#include "Vec3.hpp"
 
 template<typename TYPE_RATE, typename TYPE_SAMPLE>
 class LowPassFilterSecondOrder {
@@ -22,6 +21,17 @@ class LowPassFilterSecondOrder {
 
   void Initialise(TYPE_RATE samplingPeriod,
                   TYPE_RATE cutoffFrequency__rad_per_s, TYPE_SAMPLE initValue) {
+		/* Inputs:
+		 * samplingPeriod [s] -- the period with which the filter is called (e.g. 
+		 *  if we're using in a loop running at 500 Hz, then this is 
+		 *  samplingPeriod = 1/500.0=0.002
+		 * cutoffFrequency__rad_per_s -- the cut-off frequency, alternatively the 
+		 *  inverse of the filter time constant. Note that frequency is in rad/s
+		 *  not in Hz. For a time constant of 10s, we have 
+		 *  cutoffFrequency__rad_per_s = 1/10 = 0.1rad/s
+		 * initValue -- where the filter is initialized. 
+		 */ 
+
     //short-hand
     TYPE_RATE const dt = samplingPeriod;
     TYPE_RATE const wc = cutoffFrequency__rad_per_s;
