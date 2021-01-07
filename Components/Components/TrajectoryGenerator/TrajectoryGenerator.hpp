@@ -38,7 +38,7 @@ Changes:
 #include "SingleAxisTrajectory.hpp"
 #include <algorithm>
 #include <limits>
-#include "Common/Math/quartic.h"
+#include "Common/Math/RootFinder.hpp"
 #include <cerrno>
 
 namespace RapidQuadrocopterTrajectoryGenerator
@@ -231,11 +231,11 @@ public:
     size_t rootCount;
     if(tabs(c[0]) > Real(1e-6))
     {
-      rootCount = Quartic::solve_quartic(c[1] / c[0], c[2] / c[0], c[3] / c[0], c[4] / c[0], roots + 2);
+      rootCount = RootFinder::solve_quartic<Real>(c[1] / c[0], c[2] / c[0], c[3] / c[0], c[4] / c[0], roots + 2);
     }
     else
     {
-      rootCount = Quartic::solveP3(c[2] / c[1], c[3] / c[1], c[4] / c[1], roots + 2);
+      rootCount = RootFinder::solve_cubic<Real>(c[2] / c[1], c[3] / c[1], c[4] / c[1], roots + 2);
     }
 
     for(unsigned i=0; i<(rootCount+2); i++)
