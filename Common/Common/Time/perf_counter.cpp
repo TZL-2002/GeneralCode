@@ -574,4 +574,67 @@ perf_reset_all(void)
 	pthread_mutex_unlock(&perf_counters_mutex);
 }
 
+// Added by Nathan, not present in PX4 perf implementation
+bool perf_comparator(perf_counter_t handle_a, perf_counter_t handle_b) {
+  if (handle_a->type == handle_b->type) {
+    // Each counter has the same type
+    switch (handle_a->type) {
+      case PC_COUNT: {
+        // Compare number of events
+        uint64_t count_a = ((struct perf_ctr_count *)handle_a)->event_count;
+        uint64_t count_b = ((struct perf_ctr_count *)handle_b)->event_count;
+        return count_a > count_b;
+      }
+      case PC_ELAPSED: {
+        // Compare total time elapsed
+        long unsigned int elapsed_a =
+            ((struct perf_ctr_elapsed *)handle_a)->time_total.count();
+        long unsigned int elapsed_b =
+            ((struct perf_ctr_elapsed *)handle_b)->time_total.count();
+        return elapsed_a > elapsed_b;
+      }
+      case PC_INTERVAL: {
+        // Compare average interval times
+        struct perf_ctr_interval *pci_a = (struct perf_ctr_interval *)handle_a;
+        struct perf_ctr_interval *pci_b = (struct perf_ctr_interval *)handle_b;
+        if (pci_a->event_count == 0) {
+          return false;
+        } else if (pci_b->event_count == 0) {
+          return true;
+        } else {
+          long unsigned int interval_a =
+              duration_cast<microseconds>(pci_a->time_last - pci_a->time_first)
+                  .count() /
+              pci_a->event_count;
+          long unsigned int interval_b =
+              duration_cast<microseconds>(pci_b->time_last - pci_b->time_first)
+                  .count() /
+              pci_b->event_count;
+          return interval_a > interval_b;
+        }
+        return false;
+      }
+      default:
+        return false;
+    }
+  } else {
+    if (handle_a->type == PC_ELAPSED || handle_b->type == PC_COUNT) {
+      return true;
+    } else {
+      return false;
+    }
+  }
+}
+
+// Same as perf_print_all, but ordered by time elapsed
+void perf_print_all_ordered(int fd) {
+  pthread_mutex_lock(&perf_counters_mutex);
+  perf_counters.sort(perf_comparator);
+  for (auto handle = perf_counters.begin(); handle != perf_counters.end();
+       ++handle) {
+    perf_print_counter_fd(fd, *handle);
+  }
+  pthread_mutex_unlock(&perf_counters_mutex);
+}
+
 #endif

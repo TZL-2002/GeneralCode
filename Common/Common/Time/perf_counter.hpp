@@ -204,4 +204,12 @@ void		perf_reset_all(void);
  */
 uint64_t	perf_event_count(perf_counter_t handle);
 
+// Added by Nathan, not in original PX4 implementaiton:
+/**
+ * Print all of the performance counters ordered by total elapsed time (or count or average interval).
+ *
+ * @param fd			File descriptor to print to - e.g. 0 for stdout
+ */
+void		perf_print_all_ordered(int fd);
+
 #endif
