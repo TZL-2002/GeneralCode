@@ -24,3 +24,5 @@ target_link_libraries(${LIBRARY_NAME} Common)
 
 set_target_properties( ${LIBRARY_NAME} PROPERTIES OUTPUT_NAME_DEBUG ${LIBRARY_NAME}D )
 set_target_properties( ${LIBRARY_NAME} PROPERTIES OUTPUT_NAME_RELEASE ${LIBRARY_NAME})
+
+target_link_libraries( ${LIBRARY_NAME} Common )
