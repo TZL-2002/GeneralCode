@@ -7,6 +7,9 @@
  * This node is meant to emulate joystick input. It should
  * NOT be used in actual flight, only for testing in simulation.
  *
+ * 2021-04-01: (Karan Jain) Added support for joystick axes using
+ * t,f,g,h for thrust, yaw and i,j,k,l for pitch, roll
+ *
  */
 
 #include <ros/ros.h>
@@ -28,6 +31,15 @@
 #define B_KEY 0x62
 #define X_KEY 0x78
 #define Y_KEY 0x79
+
+#define T_KEY 0x74
+#define F_KEY 0x66
+#define G_KEY 0x67
+#define H_KEY 0x68
+#define I_KEY 0x69
+#define J_KEY 0x6A
+#define K_KEY 0x6B
+#define L_KEY 0x6C
 
 using namespace std;
 
@@ -74,6 +86,31 @@ void readKeyThread() {
         case Y_KEY:
           keyvals.buttonYellow = true;
           break;
+
+        case T_KEY:
+          keyvals.thrust = 1.f;
+          break;
+        case F_KEY:
+          keyvals.yaw = -1.f;
+          break;
+        case G_KEY:
+          keyvals.thrust = -1.f;
+          break;
+        case H_KEY:
+          keyvals.yaw = 1.f;
+          break;
+        case I_KEY:
+          keyvals.pitch = 1.f;
+          break;
+        case J_KEY:
+          keyvals.roll = -1.f;
+          break;
+        case K_KEY:
+          keyvals.pitch = -1.f;
+          break;
+        case L_KEY:
+          keyvals.roll = 1.f;
+          break;
       }
     }
   }
@@ -90,14 +127,18 @@ int main(int argc, char **argv) {
   printf("Using keyboard to emulate joystick. NOT FOR USE IN FLIGHT\n");
   printf("Start = 's', ");
   TerminalColors::SetTerminalColor(TerminalColors::GREEN);
-  cout << "Green = 'a', ";
+  printf("Green = 'a', ");
   TerminalColors::SetTerminalColor(TerminalColors::RED);
-  cout << "Stop = 'b', ";
+  printf("Stop = 'b', ");
   TerminalColors::SetTerminalColor(TerminalColors::BLUE);
-  cout << "Blue = 'x', ";
+  printf("Blue = 'x', ");
   TerminalColors::SetTerminalColor(TerminalColors::YELLOW);
-  cout << "Yellow = 'y'\n";
+  printf("Yellow = 'y'\n");
   TerminalColors::ResetTerminalColor();
+
+  printf(
+      "Use keys t,f,g,h to emulate left analog stick (thrust, yaw) "
+         "and i,j,k,l to emulate right analog stick (pitch, roll).\n");
 
   printf(
       "This node will NOT publish joystick commands unless a simulator node is running.\n\n");
@@ -131,6 +172,8 @@ int main(int argc, char **argv) {
 
     // Read button input values
     bool buttonStart, buttonStop, buttonYellow, buttonBlue, buttonGreen;
+    // Read axes values
+    float thrust, yaw, pitch, roll;
     {
       std::lock_guard < std::mutex > guard(keyboardMutex);
       if (keyvals.buttonStart) {
@@ -198,15 +241,68 @@ int main(int argc, char **argv) {
       } else {
         buttonYellow = false;
       }
+
+      if (keyvals.thrust) {
+        if (simulator_running) {
+          thrust = keyvals.thrust;
+          keyvals.thrust = 0.f;
+          (thrust > 0) ? printf("Thrust+\n") : printf("Thrust-\n");
+        } else {
+          thrust = 0.f;
+          keyvals.thrust = 0.f;
+          printf("No simulator node found, ignoring input.\n");
+        }
+      } else {
+        thrust = 0.f;
+      }
+      if (keyvals.yaw) {
+        if (simulator_running) {
+          yaw = keyvals.yaw;
+          keyvals.yaw = 0.f;
+          (yaw > 0) ? printf("Yaw+\n") : printf("Yaw-\n");
+        } else {
+          yaw = 0.f;
+          keyvals.yaw = 0.f;
+          printf("No simulator node found, ignoring input.\n");
+        }
+      } else {
+        yaw = 0.f;
+      }
+      if (keyvals.pitch) {
+        if (simulator_running) {
+          pitch = keyvals.pitch;
+          keyvals.pitch = 0.f;
+          (pitch > 0) ? printf("Pitch+\n") : printf("Pitch-\n");
+        } else {
+          pitch = 0.f;
+          keyvals.pitch = 0.f;
+          printf("No simulator node found, ignoring input.\n");
+        }
+      } else {
+        pitch = 0.f;
+      }
+      if (keyvals.roll) {
+        if (simulator_running) {
+          roll = keyvals.roll;
+          keyvals.roll = 0.f;
+          (roll > 0) ? printf("Roll+\n") : printf("Roll-\n");
+        } else {
+          roll = 0.f;
+          keyvals.roll = 0.f;
+          printf("No simulator node found, ignoring input.\n");
+        }
+      } else {
+        roll = 0.f;
+      }
     }
 
     //Publish the commands:
     hiperlab_rostools::joystick_values jv;
     jv.header.stamp = ros::Time::now();
-    jv.axes[0] = 0;  // thrust
-    jv.axes[1] = 0;  // yaw
-    jv.axes[2] = 0;  // pitch
-    jv.axes[3] = 0;  // roll
+    jv.axes[0] = thrust;
+    jv.axes[1] = yaw;
+    jv.axes[2] = pitch;
+    jv.axes[3] = roll;
 
     jv.buttonStart = buttonStart;
     jv.buttonRed = buttonStop;
