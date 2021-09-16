@@ -56,6 +56,9 @@ class Rotation {
     _v[3] = Real(in[3]);
   }
 
+  // Added to avoid -Wdeprecated-copy warning
+  Rotation& operator=(const Rotation& in) = default;
+
   static inline Rotation Identity(void) {
     return Rotation(1, 0, 0, 0);
   }

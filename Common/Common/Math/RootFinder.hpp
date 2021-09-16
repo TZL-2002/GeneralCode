@@ -33,6 +33,7 @@
  */
 
 #pragma once
+#include <math.h>
 
 namespace RootFinder {
 
@@ -42,7 +43,7 @@ const float M_2PI = 2 * PI;
 
 const float eps = 1e-12;
 
-float tsrt(float in);
+float tsqrt(float in);
 double tsqrt(double in);
 float tcos(float in);
 double tcos(double in);
