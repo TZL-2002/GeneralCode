@@ -7,9 +7,9 @@
 #include <string.h>
 #include <unistd.h>
 
-#include <px4_config.h>
-#include <px4_tasks.h>
-#include <px4_posix.h>
+#include <px4_platform_common/px4_config.h>
+#include <px4_platform_common/tasks.h>
+#include <px4_platform_common/posix.h>
 #include <poll.h>
 
 #include <nuttx/sched.h>
@@ -154,7 +154,7 @@ int testMotors(float input[4], bool usingPWM) {
     for (int i = 0; i < 4; i++) {
       int ret;
       if (usingPWM) {
-        ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]), input[i]);
+        ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]), double(input[i]));
       } else {
         ret = ioctl(fd, PWM_SERVO_SET(timer_index_of_motor[i]),
                     pwm_value_from_speed(input[i], batt_v));

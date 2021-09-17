@@ -123,8 +123,7 @@ PARAM_DEFINE_FLOAT(CALIBACC_BY, 0.0f);
 PARAM_DEFINE_FLOAT(CALIBACC_BZ, 0.0f);
 
 /**
- * Propeller coefficient correction , prop 0
- * (after mixer, CF2-definition)
+ * Propeller coefficient correction , prop 0 (after mixer, CF2-definition)
  *
  * Correct unknown factor in conversion from
  * commanded to real forces
@@ -139,8 +138,7 @@ PARAM_DEFINE_FLOAT(CALIBACC_BZ, 0.0f);
 PARAM_DEFINE_FLOAT(PROPCORR_0, 1.0f);
 
 /**
- * Propeller coefficient correction , prop 1
- * (after mixer, CF2-definition)
+ * Propeller coefficient correction , prop 1 (after mixer, CF2-definition)
  *
  * Correct unknown factor in conversion from
  * commanded to real forces
@@ -155,8 +153,7 @@ PARAM_DEFINE_FLOAT(PROPCORR_0, 1.0f);
 PARAM_DEFINE_FLOAT(PROPCORR_1, 1.0f);
 
 /**
- * Propeller coefficient correction , prop 2
- * (after mixer, CF2-definition)
+ * Propeller coefficient correction , prop 2 (after mixer, CF2-definition)
  *
  * Correct unknown factor in conversion from
  * commanded to real forces
@@ -171,8 +168,7 @@ PARAM_DEFINE_FLOAT(PROPCORR_1, 1.0f);
 PARAM_DEFINE_FLOAT(PROPCORR_2, 1.0f);
 
 /**
- * Propeller coefficient correction , prop 3
- * (after mixer, CF2-definition)
+ * Propeller coefficient correction , prop 3 (after mixer, CF2-definition)
  *
  * Correct unknown factor in conversion from
  * commanded to real forces
