@@ -209,15 +209,16 @@ class QuadcopterConstants {
         prop0SpinDir = 1;  //prop zero spins upwards
 
         motorType = ESC_MOTORS;
-        ESCspeedToPWMConsts[0] = 999.0f;
-        ESCspeedToPWMConsts[1] = 0.14f;
+        // Below characterization is when using 3S battery with 6000kv motors.
+        ESCspeedToPWMConsts[0] = 1007.02f;
+        ESCspeedToPWMConsts[1] = 0.14152f;
         motorMaxSpeed = GetMaxESCSpeedFromPWMConsts(ESCspeedToPWMConsts);
         maxThrustPerPropeller = propellerThrustFromSpeedSqr
             * powf(motorMaxSpeed, 2);
         minThrustPerPropeller = 0.03f;  //[N], 1/10 of hover thrust
         maxCmdTotalThrust = 0.7f * (maxThrustPerPropeller * 4);
 
-        lowBatteryThreshold = 2 * perCellLowVoltage;
+        lowBatteryThreshold = 3 * perCellLowVoltage;
 
         posControl_natFreq = 2.0f;  //3.0f;
         posControl_damping = 0.7f;
