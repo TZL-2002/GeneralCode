@@ -7,12 +7,13 @@
 #include <stdlib.h>
 #include <unistd.h>
 
-#include <px4_config.h>
-#include <px4_tasks.h>
-#include <px4_posix.h>
+#include <px4_platform_common/px4_config.h>
+#include <px4_platform_common/tasks.h>
+#include <px4_platform_common/posix.h>
 
 #include <uORB/uORB.h>
 #include <uORB/topics/sensor_accel.h>
+#include <parameters/param.h>
 
 #include "Common/Math/Vec3.hpp"
 #include "Common/Time/HardwareTimer.hpp"

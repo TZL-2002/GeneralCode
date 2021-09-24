@@ -7,9 +7,9 @@
 #include <string.h>
 #include <unistd.h>
 
-#include <px4_config.h>
-#include <px4_tasks.h>
-#include <px4_posix.h>
+#include <px4_platform_common/px4_config.h>
+#include <px4_platform_common/tasks.h>
+#include <px4_platform_common/posix.h>
 #include <poll.h>
 
 #include <nuttx/sched.h>
@@ -32,7 +32,7 @@
 #include "Common/Time/Timer.hpp"
 #include "Components/Logic/QuadcopterConstants.hpp"
 
-#include "drivers/boards/crazyflie/board_config.h"
+#include "../boards/bitcraze/crazyflie21/src/board_config.h"
 
 static volatile bool thread_running = false; /**< Daemon status flag */
 static int daemon_task; /**< Handle of daemon task / thread */

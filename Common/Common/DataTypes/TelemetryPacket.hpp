@@ -5,7 +5,7 @@
 
 #include <stdlib.h>
 #include <string.h>
-#include <limits>
+#include <math.h>
 
 namespace TelemetryPacket {
 /********************************
@@ -65,7 +65,7 @@ inline uint16_t EncodeOnesRange(float t) {
 /* Decode above encoding */
 inline float DecodeOnesRange(uint16_t t) {
   if (t == 0) {
-    return std::numeric_limits<float>::quiet_NaN();
+    return NAN;
   }
   return (t - 32768) / float(32768);
 }

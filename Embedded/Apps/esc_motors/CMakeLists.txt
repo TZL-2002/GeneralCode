@@ -2,7 +2,7 @@ include_directories(${CMAKE_SOURCE_DIR}/src/lib/Common/)
 include_directories(${CMAKE_SOURCE_DIR}/src/lib/Components/)
 
 px4_add_module(
-	MODULE Apps__esc_motors
+	MODULE modules__esc_motors
 	COMPILE_FLAGS
         -D_MICROCONTROLLER
 	MAIN esc_motors
@@ -10,7 +10,6 @@ px4_add_module(
 	SRCS
 		mainESCMotors.cpp
 	DEPENDS
-		platforms__common
 		lib__Common
 		lib__Components
 	)

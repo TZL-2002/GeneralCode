@@ -20,7 +20,6 @@
 
 #include "DW1000.h"
 
-#include <px4_config.h>
 #include <nuttx/clock.h>
 #include <nuttx/spi/spi.h>
 
