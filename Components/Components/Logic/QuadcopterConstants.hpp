@@ -204,8 +204,8 @@ class QuadcopterConstants {
         IMU_roll = 0;
 
         // Measured using test stand. Speeds measured with optical tachometer.
-        propellerThrustFromSpeedSqr = 4.32e-8f;  //[N/(rad/s)**2]
-        propellerTorqueFromThrust = 0.00808f;  // [N.m/N]
+        propellerThrustFromSpeedSqr = 1.145e-7f;  //[N/(rad/s)**2]
+        propellerTorqueFromThrust = 0.005119f;  // [N.m/N]
         prop0SpinDir = 1;  //prop zero spins upwards
 
         motorType = ESC_MOTORS;
