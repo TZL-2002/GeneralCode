@@ -320,6 +320,7 @@ class QuadcopterConstants {
       case 19:
         return QC_TYPE_CF_LARGEQUAD;
       case 1:
+      case 11:
       case 16:
       case 20:
       case 21:
