@@ -28,6 +28,7 @@
 #include <uORB/topics/radio_send.h>
 #include <uORB/topics/radio_send_ready.h>
 #include <uORB/topics/hiperlab_quad_log.h>
+#include <uORB/topics/adc_report.h>
 
 #include <drivers/drv_led.h> // to turn on red LED for flight...
 #include <drivers/drv_board_led.h> // to turn on red LED for flight...
@@ -49,39 +50,35 @@ __END_DECLS
 int fd_adc = -1;
 int const currentSensorChannel = 2;  // Pin 1 on crazyflie right header
 int const voltageSensorChannel = 3;  // Pin 2 on crazyflie right header
-float voltage_calibration = 0.0f;
+float voltage_calibration_m = 0.0f;  // voltage calibration slope
+float voltage_calibration_c = 0.0f;  // voltage calibration intercept
+float current_calibration_m = 0.0f;  // current calibration slope
+float current_calibration_c = 0.0f;  // current calibration intercept
+
 int quadType = 0;
+adc_report_s adcReport;  // uORB method for ADC
 
 float currentMeas(0.0f), voltageMeas(0.0f);
 int GetCurrentMeasurement(void);
 int GetCurrentMeasurement(void) {
-  if (fd_adc <= 0) {
-    return -1.0f;
-  }
-
-  adc_msg_s data[12];
-  ssize_t count = read(fd_adc, data, sizeof(data));
-
-  if (count < 0) {
-    return -1;
-  }
-  unsigned channels = count / sizeof(data[0]);
   if (quadType
       == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_MINIQUAD) {
-    voltage_calibration = 0.0041f;
+    voltage_calibration_m = 0.0038815f;
+    voltage_calibration_c = 0.0224488f;
   }
   if (quadType
       == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_LARGEQUAD) {
-    voltage_calibration = 0.0073869f;
+    voltage_calibration_m = 0.0073869f;  // Calibration measurement by Nathan
+    voltage_calibration_c = 0.f;
   }
 
-
-  for (unsigned j = 0; j < channels; j++) {
-    if (currentSensorChannel == data[j].am_channel) {
-      currentMeas = float(data[j].am_data) * 0.02230f;  // Calibration measurement by Andrea
+  unsigned nChannels = 12;  // Hard coding total number of channels
+  for (unsigned j = 0; j < nChannels; j++) {
+    if (currentSensorChannel == adcReport.channel_id[j]) {
+      currentMeas = float(adcReport.raw_data[j]) * 0.02230f;  // Calibration measurement by Andrea
     }
-    if (voltageSensorChannel == data[j].am_channel) {
-      voltageMeas = float(data[j].am_data) * voltage_calibration;  // Claibration measurement by Nathan
+    if (voltageSensorChannel == adcReport.channel_id[j]) {
+      voltageMeas = float(adcReport.raw_data[j]) * voltage_calibration_m + voltage_calibration_c;
     }
   }
   //didn't find the right channel!
@@ -155,6 +152,7 @@ static int orb_sub_imuGyro = 0;
 static int orb_sub_rangingReport = 0;
 static int orb_sub_radioReceived = 0;
 static int orb_sub_radioSendReady = 0;
+static int orb_sub_adcReport = 0;
 
 perf_counter_t pc_count_rangingRadioTimeouts(
     perf_alloc(PC_COUNT, "quad_num_ranging_radio_timeouts"));
@@ -204,6 +202,10 @@ int logicThread(int argc, char *argv[]) {
 
   if (!orb_sub_radioSendReady) {
     orb_sub_radioSendReady = orb_subscribe(ORB_ID(radio_send_ready));
+  }
+
+  if (!orb_sub_adcReport) {
+    orb_sub_adcReport = orb_subscribe(ORB_ID(adc_report));
   }
 
   //For CF current sensor:
@@ -329,10 +331,22 @@ int logicThread(int argc, char *argv[]) {
           == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_LARGEQUAD)
           || (quadType
               == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_MINIQUAD)) {
-        GetCurrentMeasurement();
-        logic.SetBatteryMeasurement(voltageMeas, currentMeas);
+        // do nothing
       } else {
         logic.SetBatteryMeasurement(batt.voltage_v, batt.current_a);
+      }
+    }
+
+    updated = false;
+    orb_check(orb_sub_adcReport, &updated);
+    if (updated) {
+      orb_copy(ORB_ID(adc_report), orb_sub_adcReport, &adcReport);
+      if ((quadType
+          == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_LARGEQUAD)
+          || (quadType
+              == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_MINIQUAD)) {
+        GetCurrentMeasurement();
+        logic.SetBatteryMeasurement(voltageMeas, currentMeas);
       }
     }
 
@@ -705,9 +719,35 @@ int quad_main(int argc, char *argv[]) {
       const unsigned TEST_TIME = 5;
       printf("Running current test for %ds\n", TEST_TIME);
       for (unsigned i = 0; i < 100 * TEST_TIME; i++) {
-        GetCurrentMeasurement();
+        if ((quadType
+            == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_LARGEQUAD)
+            || (quadType
+                == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_MINIQUAD)) {
+          orb_copy(ORB_ID(adc_report), orb_sub_adcReport, &adcReport);
+          GetCurrentMeasurement();
+        }
         printf("i = %6.3fA\n", double(currentMeas));
         printf("v = %6.3fV\n", double(voltageMeas));
+        usleep(10 * 1000);
+      }
+      return 0;
+    }
+
+    if (!strcmp(argv[2], "adc")) {
+      const unsigned TEST_TIME = 1;
+      printf("Printing raw ADC values for %ds\n", TEST_TIME);
+      for (unsigned i = 0; i < 100 * TEST_TIME; i++) {
+        orb_copy(ORB_ID(adc_report), orb_sub_adcReport, &adcReport);
+        unsigned nChannels = 5;  // 12 channels max. Have as many as you want to print
+        printf("Channel:");
+        for (unsigned j = 0; j < nChannels; j++) {
+          printf("\t%d", adcReport.channel_id[j]);
+        }
+        printf("\nValue:");
+        for (unsigned j = 0; j < nChannels; j++) {
+          printf("\t%.3f", double(adcReport.raw_data[j]));
+        }
+        printf("\n");
         usleep(10 * 1000);
       }
       return 0;
