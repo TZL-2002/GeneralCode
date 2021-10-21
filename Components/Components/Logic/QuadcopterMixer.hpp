@@ -3,7 +3,6 @@
 namespace Onboard {
 
 //Computes the forces necessary to achieve a given total force & torques.
-// Crazyflie 2.0
 /*Forces are assumed to be assigned as follows:
  *       x
  *       ^
@@ -18,23 +17,6 @@ namespace Onboard {
 //  motor 1 is at (x,y) = l*(-sqrt(2), -sqrt(2))
 //  motor 2 is at (x,y) = l*(-sqrt(2), +sqrt(2))
 //  motor 3 is at (x,y) = l*(+sqrt(2), +sqrt(2))
-
-// Crazyflie 2.1
-/*Forces are assumed to be assigned as follows:
- *       x
- *       ^
- *  f[1] |  f[0]
- *       |
- * y<----+-----
- *       |
- *  f[3] |  f[2]
- */
-// Note: The motors are assumed to NOT lie on the axes, and specifically
-//  motor 0 is at (x,y) = l*(+sqrt(2), -sqrt(2))
-//  motor 1 is at (x,y) = l*(+sqrt(2), +sqrt(2))
-//  motor 2 is at (x,y) = l*(-sqrt(2), -sqrt(2))
-//  motor 3 is at (x,y) = l*(-sqrt(2), +sqrt(2))
-// Motor 0 spins clockwise, produces anti-clockwise torque
 
 class QuadcopterMixer {
  public:
@@ -75,10 +57,6 @@ class QuadcopterMixer {
     }
   }
 
-  void SetFCType(unsigned inputFCType) {
-    fcType = inputFCType;
-  }
-
   float GetPropellerCorrectionFactors(unsigned const i) const {
     return _corrFac[i];
   }
@@ -89,27 +67,10 @@ class QuadcopterMixer {
     //saturate the thrust, if needed
     float desF = totF > _maxCmdTotalThrust ? _maxCmdTotalThrust : totF;
 
-    switch (fcType) {
-      case 0:
-        outF[0] = (-t.x / _d - t.y / _d - t.z / _kt + desF) / 4.0f;
-        outF[1] = (-t.x / _d + t.y / _d + t.z / _kt + desF) / 4.0f;
-        outF[2] = (+t.x / _d + t.y / _d - t.z / _kt + desF) / 4.0f;
-        outF[3] = (+t.x / _d - t.y / _d + t.z / _kt + desF) / 4.0f;
-        break;
-
-      case 1:
-        outF[0] = (-t.x / _d - t.y / _d - t.z / _kt + desF) / 4.0f;
-        outF[1] = (+t.x / _d - t.y / _d + t.z / _kt + desF) / 4.0f;
-        outF[2] = (-t.x / _d + t.y / _d + t.z / _kt + desF) / 4.0f;
-        outF[3] = (+t.x / _d + t.y / _d - t.z / _kt + desF) / 4.0f;
-        break;
-      
-      default:
-        for (unsigned i=0; i<4; i++) {
-          outF[i] = 0.f;
-        }
-        break;
-    }
+    outF[0] = (-t.x / _d - t.y / _d - t.z / _kt + desF) / 4.0f;
+    outF[1] = (-t.x / _d + t.y / _d + t.z / _kt + desF) / 4.0f;
+    outF[2] = (+t.x / _d + t.y / _d - t.z / _kt + desF) / 4.0f;
+    outF[3] = (+t.x / _d - t.y / _d + t.z / _kt + desF) / 4.0f;
 
     //cap forces:
     for (int i = 0; i < 4; i++) {
@@ -150,7 +111,6 @@ class QuadcopterMixer {
   float _maxCmdTotalThrust;  // a saturation on the thrust we produce, to ensure we have something left for attitude control.
   float _minThrustPerPropeller, _maxThrustPerPropeller;  //limits per-propeller
   float _corrFac[4];  //propeller correction factors, per motor.
-  unsigned fcType;  // 0 -- CF2.0, 1 -- CF2.1
 };
 
 }

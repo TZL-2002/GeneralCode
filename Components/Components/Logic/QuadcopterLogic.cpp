@@ -111,17 +111,6 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   QuadcopterConstants consts(_quadType);
 
   QuadcopterConstants::FCType fcType = consts.fcType;
-  switch (fcType) {
-    case QuadcopterConstants::FCType::CF20:
-      _mixer.SetFCType(0);
-      break;
-    case QuadcopterConstants::FCType::CF21:
-      _mixer.SetFCType(1);
-      break;
-    default:
-      // do nothing
-      break;
-  }
 
   _mass = consts.mass;
 

@@ -70,7 +70,8 @@ perf_counter_t perf_timer_run_esc;  //Times how long it takes esc_motors logic t
 
 // timer_index_of_motor[i] returns the timer index of ith motor
 // timers generate PWM and are defined in timer_io_channels in /PX4-firmware/src/drivers/boards/crazyflie/crazyflie_timer_config.c
-static int timer_index_of_motor[4] = { 0, 3, 1, 2 };
+// static int timer_index_of_motor[4] = { 0, 3, 1, 2 };
+static int timer_index_of_motor[4] = { 0, 1, 2, 3 };  // works for CF2.1
 
 static void usage() {
   printf("usage:\n");
@@ -134,7 +135,7 @@ int testESCMotors(float input[4], bool usingPWM) {
   printf("Arming = %d, %d\n", ret1, ret2);
 
   Timer t(&hwtimer);
-  const float RUN_TIME = 10.0f;
+  const float RUN_TIME = 5.0f;
 
   // Wait a couple seconds to arm ESCs
   while (t.GetSeconds<float>() < ESC_ARM_TIME) {
