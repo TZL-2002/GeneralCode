@@ -29,6 +29,12 @@ class QuadcopterConstants {
     ESC_MOTORS = 1,  // Starts esc_motors
   };
 
+  // FC = flight controller
+  enum FCType {
+    CF20 = 0,  // Crazyflie 2.0
+    CF21 = 1,  // Crazyflie 2.1
+  };
+
   QuadcopterConstants(QuadcopterType t) {
 
     //default control parameters:
@@ -50,6 +56,8 @@ class QuadcopterConstants {
 
     float const perCellLowVoltage = 3.0f;  //[V]
     lowBatteryThreshold = 0.0f;  //invalid
+
+    fcType = CF20;  // by default, assume using a crazyflie 2.0
 
     switch (t) {
       case QC_TYPE_CF_STANDARD:
@@ -275,6 +283,8 @@ class QuadcopterConstants {
         linDragCoeffBy = 0.0f;  // [N/(m/s)]
         linDragCoeffBz = 0.0f;  // [N/(m/s)]
 
+        fcType = CF21;  // example where you can set board to crazyflie 2.1
+
         valid = true;
         break;
 
@@ -406,6 +416,8 @@ class QuadcopterConstants {
   float IMU_roll;
 
   float lowBatteryThreshold;
+
+  FCType fcType;  // CF2.1 has different coordinate system and motor numbering. This variable helps choose that
 
   bool valid;
 
