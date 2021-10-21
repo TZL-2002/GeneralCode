@@ -20,6 +20,7 @@ class QuadcopterConstants {
     QC_TYPE_CF_FEEDTHROUGH = 3,
     QC_TYPE_CF_LARGEQUAD = 4,
     QC_TYPE_CF_MINIQUAD = 5,
+    QC_TYPE_CF_MINIQUAD_3SMOTORS = 6,
     QC_TYPE_COUNT,  //number of different types
   };
 
@@ -194,8 +195,49 @@ class QuadcopterConstants {
         valid = true;
         break;
       case QC_TYPE_CF_MINIQUAD:
+        mass = 0.142;  // [kg] check vehicle and change accordingly
+        inertia_xx = 92.7e-6f;  // Measured from CAD, [kg*m^2]
+        inertia_zz = 158.57e-6f;
+        armLength = 58e-3f;  //[m]
+
+        IMU_yaw = 0;   //[rad]
+        IMU_pitch = 0;
+        IMU_roll = 0;
+
+        // Measured using test stand. Speeds measured with optical tachometer.
+        propellerThrustFromSpeedSqr = 4.32e-8f;  //[N/(rad/s)**2]
+        propellerTorqueFromThrust = 0.00808f;  // [N.m/N]
+        prop0SpinDir = 1;  //prop zero spins upwards
+
+        motorType = ESC_MOTORS;
+        ESCspeedToPWMConsts[0] = 999.0f;
+        ESCspeedToPWMConsts[1] = 0.14f;
+        motorMaxSpeed = GetMaxESCSpeedFromPWMConsts(ESCspeedToPWMConsts);
+        maxThrustPerPropeller = propellerThrustFromSpeedSqr
+            * powf(motorMaxSpeed, 2);
+        minThrustPerPropeller = 0.03f;  //[N], 1/10 of hover thrust
+        maxCmdTotalThrust = 0.7f * (maxThrustPerPropeller * 4);
+
+        lowBatteryThreshold = 2 * perCellLowVoltage;
+
+        posControl_natFreq = 2.0f;  //3.0f;
+        posControl_damping = 0.7f;
+
+        angVelControl_timeConst_xy = 0.04f;  // can be tightened to 0.03
+        attControl_timeConst_xy = angVelControl_timeConst_xy * 2;
+        angVelControl_timeConst_z = angVelControl_timeConst_xy * 5;  //0.15f;
+        attControl_timeConst_z = angVelControl_timeConst_z * 2;
+
+        linDragCoeffBx = 0.0f;  // [N/(m/s)]
+        linDragCoeffBy = 0.0f;  // [N/(m/s)]
+        linDragCoeffBz = 0.0f;  // [N/(m/s)]
+
+        valid = true;
+        break;
+
+      case QC_TYPE_CF_MINIQUAD_3SMOTORS:
         mass = 0.240;  // [kg] check vehicle and change accordingly
-        inertia_xx = 190.0e-6f;  // Calculated using eyeball and intuition
+        inertia_xx = 190.0e-6f;  // Calculated by eyeballing and intuition
         inertia_zz = 255.0e-6f;
         armLength = 58e-3f;  //[m]
 
@@ -204,6 +246,7 @@ class QuadcopterConstants {
         IMU_roll = 0;
 
         // Measured using test stand. Speeds measured with optical tachometer.
+        // Below coefficients are for 3-inch props
         propellerThrustFromSpeedSqr = 1.145e-7f;  //[N/(rad/s)**2]
         propellerTorqueFromThrust = 0.005119f;  // [N.m/N]
         prop0SpinDir = 1;  //prop zero spins upwards
