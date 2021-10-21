@@ -110,16 +110,11 @@ void QuadcopterLogic::Initialise(QuadcopterConstants::QuadcopterType type,
   _quadType = type;
   QuadcopterConstants consts(_quadType);
 
-  QuadcopterConstants::FCType fcType = consts.fcType;
-
   _mass = consts.mass;
 
   _IMU_yaw = consts.IMU_yaw;
   _IMU_pitch = consts.IMU_pitch;
   _IMU_roll = consts.IMU_roll;
-  if (fcType == QuadcopterConstants::FCType::CF21) {
-    _IMU_roll += float(M_PI); // CF2.1 follows the cringey historical airframe (x front, y left, z down)
-  }
   _R = Rotationf::FromEulerYPR(_IMU_yaw, _IMU_pitch, _IMU_roll)
       .GetRotationMatrix();
 
