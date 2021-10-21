@@ -373,7 +373,6 @@ class QuadcopterConstants {
       case 19:
         return QC_TYPE_CF_LARGEQUAD;
       case 1:
-      case 11:
       case 16:
       case 20:
       case 21:
@@ -381,6 +380,8 @@ class QuadcopterConstants {
       case 24:
       case 26:
         return QC_TYPE_CF_MINIQUAD;
+      case 11:
+        return QC_TYPE_CF_MINIQUAD_3SMOTORS;
       default:
         return QC_TYPE_INVALID;
     }
