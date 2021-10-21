@@ -401,8 +401,8 @@ int esc_motors_main(int argc, char *argv[]) {
     printf("Quad type = <%s>\n",
         QuadcopterConstants::GetNameString(
             QuadcopterConstants::QuadcopterType(currentQuadType)));
-    printf("\t\tPWM mapping consts c0=%.3f, c1=%.3f\n", ESCspeedToPWMConsts[0],
-           ESCspeedToPWMConsts[1]);
+    printf("\t\tPWM mapping consts c0=%.3f, c1=%.3f\n", double(ESCspeedToPWMConsts[0]),
+           double(ESCspeedToPWMConsts[1]));
 
     if (thread_running) {
       printf("\tmotors is running.\n");

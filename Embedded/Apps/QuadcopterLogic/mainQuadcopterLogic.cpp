@@ -745,7 +745,7 @@ int quad_main(int argc, char *argv[]) {
         }
         printf("\nValue:");
         for (unsigned j = 0; j < nChannels; j++) {
-          printf("\t%.3f", float(adcReport.raw_data[j]));
+          printf("\t%.3f", double(adcReport.raw_data[j]));
         }
         printf("\n");
         usleep(10 * 1000);
