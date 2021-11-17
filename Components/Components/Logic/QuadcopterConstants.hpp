@@ -331,6 +331,8 @@ class QuadcopterConstants {
         return "QC_TYPE_CF_LARGEQUAD";
       case QC_TYPE_CF_MINIQUAD:
         return "QC_TYPE_CF_MINIQUAD";
+      case QC_TYPE_CF_MINIQUAD_3SMOTORS:
+        return "QC_TYPE_CF_MINIQUAD_3SMOTORS";
       case QC_TYPE_CF_FEEDTHROUGH:
         return "QC_TYPE_CF_FEEDTHROUGH";
       default:

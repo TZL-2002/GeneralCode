@@ -59,10 +59,10 @@ int quadType = 0;
 adc_report_s adcReport;  // uORB method for ADC
 
 float currentMeas(0.0f), voltageMeas(0.0f);
-int GetCurrentMeasurement(void);
-int GetCurrentMeasurement(void) {
-  if (quadType
-      == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_MINIQUAD) {
+int MeasureVoltageAndCurrent(void);
+int MeasureVoltageAndCurrent(void) {
+  if ((quadType == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_MINIQUAD) || 
+      (quadType == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_MINIQUAD_3SMOTORS)) {
     voltage_calibration_m = 0.0038815f;
     voltage_calibration_c = 0.0224488f;
   }
@@ -208,15 +208,6 @@ int logicThread(int argc, char *argv[]) {
     orb_sub_adcReport = orb_subscribe(ORB_ID(adc_report));
   }
 
-  //For CF current sensor:
-  // TODO(nathan): I think this is the wrong way to read from the adc. I believe the adc has its own
-  // dirver (board_adc), which publishes to a uORB topic that we can just read from.
-  fd_adc = open("/dev/adc0", O_RDONLY);
-
-  if (fd_adc < 0) {
-    printf("ERROR: can't open ADC device\n");
-  }
-
   static struct hrt_call ol_tick_call;
   memset(&ol_tick_call, 0, sizeof(ol_tick_call));
 
@@ -327,12 +318,8 @@ int logicThread(int argc, char *argv[]) {
     orb_check(orb_sub_battery, &updated);
     if (updated) {
       orb_copy(ORB_ID(battery_status), orb_sub_battery, &batt);
-      if ((quadType
-          == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_LARGEQUAD)
-          || (quadType
-              == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_MINIQUAD)) {
-        // do nothing
-      } else {
+      if ((quadType == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_STANDARD) ||
+          (quadType == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_BIGMOTORSPROPS)) {
         logic.SetBatteryMeasurement(batt.voltage_v, batt.current_a);
       }
     }
@@ -341,11 +328,10 @@ int logicThread(int argc, char *argv[]) {
     orb_check(orb_sub_adcReport, &updated);
     if (updated) {
       orb_copy(ORB_ID(adc_report), orb_sub_adcReport, &adcReport);
-      if ((quadType
-          == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_LARGEQUAD)
-          || (quadType
-              == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_MINIQUAD)) {
-        GetCurrentMeasurement();
+      if ((quadType == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_LARGEQUAD) ||
+          (quadType == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_MINIQUAD) ||
+          (quadType == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_MINIQUAD_3SMOTORS)) {
+        MeasureVoltageAndCurrent();
         logic.SetBatteryMeasurement(voltageMeas, currentMeas);
       }
     }
@@ -718,14 +704,10 @@ int quad_main(int argc, char *argv[]) {
     if (!strcmp(argv[2], "current")) {
       const unsigned TEST_TIME = 5;
       printf("Running current test for %ds\n", TEST_TIME);
+      printf("Note: measurements are from the ADC ports and NOT for use with a standard crazyflie!\n");
       for (unsigned i = 0; i < 100 * TEST_TIME; i++) {
-        if ((quadType
-            == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_LARGEQUAD)
-            || (quadType
-                == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_MINIQUAD)) {
-          orb_copy(ORB_ID(adc_report), orb_sub_adcReport, &adcReport);
-          GetCurrentMeasurement();
-        }
+        orb_copy(ORB_ID(adc_report), orb_sub_adcReport, &adcReport);
+        MeasureVoltageAndCurrent();
         printf("i = %6.3fA\n", double(currentMeas));
         printf("v = %6.3fV\n", double(voltageMeas));
         usleep(10 * 1000);
