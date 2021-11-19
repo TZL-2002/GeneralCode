@@ -61,21 +61,10 @@ adc_report_s adcReport;  // uORB method for ADC
 float currentMeas(0.0f), voltageMeas(0.0f);
 int MeasureVoltageAndCurrent(void);
 int MeasureVoltageAndCurrent(void) {
-  if ((quadType == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_MINIQUAD) || 
-      (quadType == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_MINIQUAD_3SMOTORS)) {
-    voltage_calibration_m = 0.0038815f;
-    voltage_calibration_c = 0.0224488f;
-  }
-  if (quadType
-      == Onboard::QuadcopterConstants::QuadcopterType::QC_TYPE_CF_LARGEQUAD) {
-    voltage_calibration_m = 0.0073869f;  // Calibration measurement by Nathan
-    voltage_calibration_c = 0.f;
-  }
-
   unsigned nChannels = 12;  // Hard coding total number of channels
   for (unsigned j = 0; j < nChannels; j++) {
     if (currentSensorChannel == adcReport.channel_id[j]) {
-      currentMeas = float(adcReport.raw_data[j]) * 0.02230f;  // Calibration measurement by Andrea
+      currentMeas = float(adcReport.raw_data[j]) * current_calibration_m + current_calibration_c;
     }
     if (voltageSensorChannel == adcReport.channel_id[j]) {
       voltageMeas = float(adcReport.raw_data[j]) * voltage_calibration_m + voltage_calibration_c;
@@ -589,6 +578,12 @@ int quad_main(int argc, char *argv[]) {
       vehId = 0;
     }
     quadType = Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehId);
+    Onboard::QuadcopterConstants consts(static_cast<Onboard::QuadcopterConstants::QuadcopterType>(quadType));
+    // Set the voltage and current calibration coefficients
+    voltage_calibration_m = consts.voltageCurrentCalibrationConsts[0][0];
+    voltage_calibration_c = consts.voltageCurrentCalibrationConsts[0][1];
+    current_calibration_m = consts.voltageCurrentCalibrationConsts[1][0];
+    current_calibration_c = consts.voltageCurrentCalibrationConsts[1][1];
 
     if (quadType == Onboard::QuadcopterConstants::QC_TYPE_INVALID) {
       printf("Invalid quad type (change vehicle ID to fix). Exiting.\n");

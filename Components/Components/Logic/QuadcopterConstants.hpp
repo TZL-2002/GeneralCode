@@ -51,6 +51,11 @@ class QuadcopterConstants {
     float const perCellLowVoltage = 3.0f;  //[V]
     lowBatteryThreshold = 0.0f;  //invalid
 
+    voltageCurrentCalibrationConsts[0][0] = 0.f;
+    voltageCurrentCalibrationConsts[0][1] = 0.f;
+    voltageCurrentCalibrationConsts[1][0] = 0.f;
+    voltageCurrentCalibrationConsts[1][1] = 0.f;
+
     switch (t) {
       case QC_TYPE_CF_STANDARD:
         mass = 38e-3;
@@ -180,6 +185,11 @@ class QuadcopterConstants {
 
         lowBatteryThreshold = 3 * perCellLowVoltage;  //3 cell lipo
 
+        voltageCurrentCalibrationConsts[0][0] = 0.0073869f;
+        voltageCurrentCalibrationConsts[0][1] = 0.f;
+        voltageCurrentCalibrationConsts[1][0] = 0.02230f;  // Calibration measurement by Andrea
+        voltageCurrentCalibrationConsts[1][1] = 0.f;
+
         // LQR attitude control gains computed by Nathan
         // These values should probably be tuned
         angVelControl_timeConst_xy = 0.0457f;
@@ -219,6 +229,11 @@ class QuadcopterConstants {
         maxCmdTotalThrust = 0.7f * (maxThrustPerPropeller * 4);
 
         lowBatteryThreshold = 2 * perCellLowVoltage;
+
+        voltageCurrentCalibrationConsts[0][0] = 0.0038815f;
+        voltageCurrentCalibrationConsts[0][1] = 0.0224488f;
+        voltageCurrentCalibrationConsts[1][0] = 0.f;
+        voltageCurrentCalibrationConsts[1][1] = 0.f;
 
         posControl_natFreq = 2.0f;  //3.0f;
         posControl_damping = 0.7f;
@@ -262,6 +277,11 @@ class QuadcopterConstants {
         maxCmdTotalThrust = 0.7f * (maxThrustPerPropeller * 4);
 
         lowBatteryThreshold = 3 * perCellLowVoltage;
+
+        voltageCurrentCalibrationConsts[0][0] = 0.0038815f;
+        voltageCurrentCalibrationConsts[0][1] = 0.0224488f;
+        voltageCurrentCalibrationConsts[1][0] = 0.f;
+        voltageCurrentCalibrationConsts[1][1] = 0.f;
 
         posControl_natFreq = 2.0f;  //3.0f;
         posControl_damping = 0.7f;
@@ -394,6 +414,9 @@ class QuadcopterConstants {
   float CFspeedToPWMConsts[3][2];
   // Constants mapping desired ESC motor speed and current battery level to PWM (used by esc_motors)
   float ESCspeedToPWMConsts[2];
+
+  // Constants mapping adc values linearly to battery voltage and current consumption
+  float voltageCurrentCalibrationConsts[2][2];
 
   //controller parameters:
   float posControl_natFreq;
