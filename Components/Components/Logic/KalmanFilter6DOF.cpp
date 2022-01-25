@@ -130,13 +130,14 @@ void KalmanFilter6DOF::Predict(Vec3f const measGyro, Vec3f const measAcc) {
 
     float const cosAngleError = expAccelerometer.Dot(accUnitVec);
     errno = 0;
-    float angle = acosf(cosAngleError);
-    if (errno) {
-      //acos failed, or sqrtf:
-      if (cosAngleError < 0) {
+    float angle = 0.f;
+    if (!isnan(cosAngleError)) {
+      if (cosAngleError < -1.f) {  // TODO: Add tolerance of about 1e-6?
         angle = float(M_PI);
+      } else if (cosAngleError > 1.f) {
+        angle = 0.f;
       } else {
-        angle = 0;
+        angle = acosf(cosAngleError);
       }
     }
 

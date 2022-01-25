@@ -17,6 +17,7 @@ namespace Onboard {
 //  motor 1 is at (x,y) = l*(-sqrt(2), -sqrt(2))
 //  motor 2 is at (x,y) = l*(-sqrt(2), +sqrt(2))
 //  motor 3 is at (x,y) = l*(+sqrt(2), +sqrt(2))
+
 class QuadcopterMixer {
  public:
   //prop0SpinDir is +1 if the prop FR spins upwards
@@ -110,7 +111,6 @@ class QuadcopterMixer {
   float _maxCmdTotalThrust;  // a saturation on the thrust we produce, to ensure we have something left for attitude control.
   float _minThrustPerPropeller, _maxThrustPerPropeller;  //limits per-propeller
   float _corrFac[4];  //propeller correction factors, per motor.
-
 };
 
 }

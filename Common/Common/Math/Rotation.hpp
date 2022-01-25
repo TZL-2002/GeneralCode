@@ -1,4 +1,4 @@
-/* mwm 
+/* mwm
  *
  * A way of representing attitudes, based on the Euler-Rodriguez symmetric parameters (ERSP)
  * a.k.a. "quaternion of rotation". Note that Quaternions as such are stupid and used
@@ -20,7 +20,6 @@
 #include <Common/Math/Matrix.hpp>
 #include <stdio.h>
 #include <math.h>
-#include <limits>
 
 //Real can be float or double (float for onboard, else double).
 template<typename Real>

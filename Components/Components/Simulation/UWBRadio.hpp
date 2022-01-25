@@ -19,7 +19,7 @@ class UWBRadio : public SimulationObject {
   struct RangingMeasurement {
     bool haveNew;
     float range;
-    uint8_t responderId;
+    uint8_t responder_id;
     bool failure;
   };
 

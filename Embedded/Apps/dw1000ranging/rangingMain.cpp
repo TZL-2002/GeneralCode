@@ -39,9 +39,9 @@
 
 #include <nuttx/sched.h>
 
-#include <px4_config.h>
-#include <px4_tasks.h>
-#include <px4_posix.h>
+#include <px4_platform_common/px4_config.h>
+#include <px4_platform_common/tasks.h>
+#include <px4_platform_common/posix.h>
 
 #include <nuttx/sched.h>
 
@@ -298,7 +298,7 @@ int ranging_thread_main(int argc, char *argv[]) {
     if (updated) {
       orb_copy(ORB_ID(ranging_request), orb_sub_rangingRequest,
                &rangingRequest);
-      p2pRanging.SetNewRangingRequest(rangingRequest.desiredResponderId);
+      p2pRanging.SetNewRangingRequest(rangingRequest.desired_responder_id);
     }
 
     p2pRanging.runLoop();

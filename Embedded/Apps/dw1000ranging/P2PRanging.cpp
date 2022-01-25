@@ -135,7 +135,7 @@ P2PRanging::P2PRanging() {
 
   _haveNewResult = false;
   _rangingRept.range = 0;
-  _rangingRept.responderId = 0;
+  _rangingRept.responder_id = 0;
   _rangingRept.failure = false;
 
   _newRangingRequestId = 0;  //Zero is a magic ID: it means no one (i.e. don't start a new conversation)
@@ -626,7 +626,7 @@ void P2PRanging::runLoop() {
         calRange = CalibratedRange(curRange_um);
         //Register the result:
         _rangingRept.range = calRange;
-        _rangingRept.responderId = senderId;
+        _rangingRept.responder_id = senderId;
         _rangingRept.failure = false;
         _haveNewResult = true;
         //TODO: Implement target position & covariance!
@@ -674,7 +674,7 @@ void P2PRanging::runLoop() {
     _rangingRept.failure = true;
     _haveNewResult = true;
     _rangingRept.range = 0;
-    _rangingRept.responderId = _commPartnerId;
+    _rangingRept.responder_id = _commPartnerId;
 
     perf_count(pc_timeout);
     resetInactive();

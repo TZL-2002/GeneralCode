@@ -2,7 +2,7 @@ include_directories(${CMAKE_SOURCE_DIR}/src/lib/Common/)
 include_directories(${CMAKE_SOURCE_DIR}/src/lib/Components/)
 
 px4_add_module(
-	MODULE Apps__CalibrateIMU
+	MODULE modules__CalibrateIMU
 	COMPILE_FLAGS
         -D_MICROCONTROLLER
 	STACK_MAIN 3000
@@ -10,7 +10,6 @@ px4_add_module(
 	SRCS
 		main.cpp
 	DEPENDS
-		platforms__common
 		lib__Common
 		lib__Components
 	)

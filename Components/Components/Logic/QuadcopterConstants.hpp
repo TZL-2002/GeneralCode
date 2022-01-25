@@ -20,6 +20,7 @@ class QuadcopterConstants {
     QC_TYPE_CF_FEEDTHROUGH = 3,
     QC_TYPE_CF_LARGEQUAD = 4,
     QC_TYPE_CF_MINIQUAD = 5,
+    QC_TYPE_CF_MINIQUAD_3SMOTORS = 6,
     QC_TYPE_COUNT,  //number of different types
   };
 
@@ -49,6 +50,11 @@ class QuadcopterConstants {
 
     float const perCellLowVoltage = 3.0f;  //[V]
     lowBatteryThreshold = 0.0f;  //invalid
+
+    voltageCurrentCalibrationConsts[0][0] = 0.f;
+    voltageCurrentCalibrationConsts[0][1] = 0.f;
+    voltageCurrentCalibrationConsts[1][0] = 0.f;
+    voltageCurrentCalibrationConsts[1][1] = 0.f;
 
     switch (t) {
       case QC_TYPE_CF_STANDARD:
@@ -179,6 +185,11 @@ class QuadcopterConstants {
 
         lowBatteryThreshold = 3 * perCellLowVoltage;  //3 cell lipo
 
+        voltageCurrentCalibrationConsts[0][0] = 0.0073869f;
+        voltageCurrentCalibrationConsts[0][1] = 0.f;
+        voltageCurrentCalibrationConsts[1][0] = 0.02230f;  // Calibration measurement by Andrea
+        voltageCurrentCalibrationConsts[1][1] = 0.f;
+
         // LQR attitude control gains computed by Nathan
         // These values should probably be tuned
         angVelControl_timeConst_xy = 0.0457f;
@@ -218,6 +229,59 @@ class QuadcopterConstants {
         maxCmdTotalThrust = 0.7f * (maxThrustPerPropeller * 4);
 
         lowBatteryThreshold = 2 * perCellLowVoltage;
+
+        voltageCurrentCalibrationConsts[0][0] = 0.0038815f;
+        voltageCurrentCalibrationConsts[0][1] = 0.0224488f;
+        voltageCurrentCalibrationConsts[1][0] = 0.f;
+        voltageCurrentCalibrationConsts[1][1] = 0.f;
+
+        posControl_natFreq = 2.0f;  //3.0f;
+        posControl_damping = 0.7f;
+
+        angVelControl_timeConst_xy = 0.04f;  // can be tightened to 0.03
+        attControl_timeConst_xy = angVelControl_timeConst_xy * 2;
+        angVelControl_timeConst_z = angVelControl_timeConst_xy * 5;  //0.15f;
+        attControl_timeConst_z = angVelControl_timeConst_z * 2;
+
+        linDragCoeffBx = 0.0f;  // [N/(m/s)]
+        linDragCoeffBy = 0.0f;  // [N/(m/s)]
+        linDragCoeffBz = 0.0f;  // [N/(m/s)]
+
+        valid = true;
+        break;
+
+      case QC_TYPE_CF_MINIQUAD_3SMOTORS:
+        mass = 0.240;  // [kg] check vehicle and change accordingly
+        inertia_xx = 190.0e-6f;  // Calculated by eyeballing and intuition
+        inertia_zz = 255.0e-6f;
+        armLength = 58e-3f;  //[m]
+
+        IMU_yaw = 0;   //[rad]
+        IMU_pitch = 0;
+        IMU_roll = 0;
+
+        // Measured using test stand. Speeds measured with optical tachometer.
+        // Below coefficients are for 3-inch props
+        propellerThrustFromSpeedSqr = 1.145e-7f;  //[N/(rad/s)**2]
+        propellerTorqueFromThrust = 0.005119f;  // [N.m/N]
+        prop0SpinDir = 1;  //prop zero spins upwards
+
+        motorType = ESC_MOTORS;
+        // Below characterization is when using 3S battery with 6000kv motors.
+        ESCspeedToPWMConsts[0] = 1007.02f;
+        ESCspeedToPWMConsts[1] = 0.14152f;
+        motorMaxSpeed = GetMaxESCSpeedFromPWMConsts(ESCspeedToPWMConsts);
+        maxThrustPerPropeller = propellerThrustFromSpeedSqr
+            * powf(motorMaxSpeed, 2);
+        minThrustPerPropeller = 0.03f;  //[N], 1/10 of hover thrust
+        maxCmdTotalThrust = 0.7f * (maxThrustPerPropeller * 4);
+
+        lowBatteryThreshold = 3 * perCellLowVoltage;
+
+        voltageCurrentCalibrationConsts[0][0] = 0.0038815f;
+        voltageCurrentCalibrationConsts[0][1] = 0.0224488f;
+        voltageCurrentCalibrationConsts[1][0] = 0.f;
+        voltageCurrentCalibrationConsts[1][1] = 0.f;
 
         posControl_natFreq = 2.0f;  //3.0f;
         posControl_damping = 0.7f;
@@ -287,6 +351,8 @@ class QuadcopterConstants {
         return "QC_TYPE_CF_LARGEQUAD";
       case QC_TYPE_CF_MINIQUAD:
         return "QC_TYPE_CF_MINIQUAD";
+      case QC_TYPE_CF_MINIQUAD_3SMOTORS:
+        return "QC_TYPE_CF_MINIQUAD_3SMOTORS";
       case QC_TYPE_CF_FEEDTHROUGH:
         return "QC_TYPE_CF_FEEDTHROUGH";
       default:
@@ -300,7 +366,6 @@ class QuadcopterConstants {
     // https://github.com/muellerlab/wiki/wiki/Vehicle-IDs
 
     switch (id) {
-      case 3:
       case 4:
       case 10:
         return QC_TYPE_CF_STANDARD;
@@ -319,6 +384,7 @@ class QuadcopterConstants {
       case 19:
         return QC_TYPE_CF_LARGEQUAD;
       case 1:
+      case 3:
       case 16:
       case 20:
       case 21:
@@ -326,6 +392,8 @@ class QuadcopterConstants {
       case 24:
       case 26:
         return QC_TYPE_CF_MINIQUAD;
+      case 11:
+        return QC_TYPE_CF_MINIQUAD_3SMOTORS;
       default:
         return QC_TYPE_INVALID;
     }
@@ -346,6 +414,9 @@ class QuadcopterConstants {
   float CFspeedToPWMConsts[3][2];
   // Constants mapping desired ESC motor speed and current battery level to PWM (used by esc_motors)
   float ESCspeedToPWMConsts[2];
+
+  // Constants mapping adc values linearly to battery voltage and current consumption
+  float voltageCurrentCalibrationConsts[2][2];
 
   //controller parameters:
   float posControl_natFreq;

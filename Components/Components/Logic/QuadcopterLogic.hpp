@@ -58,12 +58,12 @@ class QuadcopterLogic {
     _imuTemperature.lowPass.Apply(_imuTemperature.rawMeas);
   }
 
-  void SetUWBMeasurement(float const range, uint8_t const responderId,
+  void SetUWBMeasurement(float const range, uint8_t const responder_id,
                          bool const failure) {
     //TODO, nicer logic here
     _timeSinceLastUwb.Reset();
     _uwbRangeMeas.isNew = true;
-    _uwbRangeMeas.targetId = responderId;
+    _uwbRangeMeas.targetId = responder_id;
     _uwbRangeMeas.range = range;
     _uwbRangeMeas.failure = failure;
   }
