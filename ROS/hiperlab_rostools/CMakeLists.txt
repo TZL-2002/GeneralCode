@@ -14,6 +14,7 @@ find_package(catkin REQUIRED COMPONENTS
   rospy
   message_generation
   std_msgs  
+  tf
 )
 
 ## System dependencies are found with CMake's conventions
@@ -202,6 +203,10 @@ add_executable(vehicle_monitor
 )
 target_link_libraries(vehicle_monitor ${catkin_LIBRARIES})
 add_dependencies(vehicle_monitor ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
+add_executable(mocap_to_rviz src/MocapToRviz/MocapToRviz_main.cpp)
+target_link_libraries(mocap_to_rviz ${catkin_LIBRARIES})
+add_dependencies(mocap_to_rviz ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
 ## Rename C++ executable without prefix
 ## The above recommended prefix causes long target names, the following renames the
