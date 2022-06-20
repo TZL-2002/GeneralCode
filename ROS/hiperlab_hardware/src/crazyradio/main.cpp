@@ -164,6 +164,62 @@ int handle_message(int status, crtp_message_t *msg) {
         latestTelemetry.telMsgOut.panicReason = src.panicReason;
         latestTelemetry.telMsgOut.warnings = src.warnings;
 
+        if (TelemetryPacket::NUM_PACKETS_OVER_TELEMETRY == 2) {
+          latestTelemetry.telMsgOut.header.stamp = ros::Time::now();
+          pubTelemetry.publish(latestTelemetry.telMsgOut);
+          numTelemetryRx++;
+        }
+      }
+
+    } else if (data.type == TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT3) {
+      //expect a continuation
+      TelemetryPacket::TelemetryPacket src;
+      TelemetryPacket::DecodeTelemetryPacket(data, src);
+
+      std::lock_guard<std::mutex> guard(latestTelemetry.telMutex);
+
+      if (src.packetNumber != latestTelemetry.telMsgOut.packetNumber) {
+        /*
+         printf(
+         "Telemetry packet Rx ID error, old | new: packetNumber %d | %d\n",
+         latestTelemetry.telMsgOut.packetNumber, src.packetNumber);
+         */
+        numTelemetryDecodingErrs++;
+        //nothing to do, though
+      } else {
+        //packet OK!
+        for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_FLOATS_PER_PACKET; i++) {
+          latestTelemetry.telMsgOut.customPacket1[i] = src.customPacket1[i];
+        }
+
+        if (TelemetryPacket::NUM_PACKETS_OVER_TELEMETRY == 3) {
+          latestTelemetry.telMsgOut.header.stamp = ros::Time::now();
+          pubTelemetry.publish(latestTelemetry.telMsgOut);
+          numTelemetryRx++;
+        }
+      }
+
+    } else if (data.type == TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT4) {
+      //expect a continuation
+      TelemetryPacket::TelemetryPacket src;
+      TelemetryPacket::DecodeTelemetryPacket(data, src);
+
+      std::lock_guard<std::mutex> guard(latestTelemetry.telMutex);
+
+      if (src.packetNumber != latestTelemetry.telMsgOut.packetNumber) {
+        /*
+         printf(
+         "Telemetry packet Rx ID error, old | new: packetNumber %d | %d\n",
+         latestTelemetry.telMsgOut.packetNumber, src.packetNumber);
+         */
+        numTelemetryDecodingErrs++;
+        //nothing to do, though
+      } else {
+        //packet OK!
+        for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_FLOATS_PER_PACKET; i++) {
+          latestTelemetry.telMsgOut.customPacket2[i] = src.customPacket2[i];
+        }
+
         latestTelemetry.telMsgOut.header.stamp = ros::Time::now();
         pubTelemetry.publish(latestTelemetry.telMsgOut);
         numTelemetryRx++;

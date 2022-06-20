@@ -67,8 +67,10 @@ class Quadcopter_T : public SimulationObject6DOF {
   }
 
   virtual void GetTelemetryDataPackets(TelemetryPacket::data_packet_t &dataPacket1,
-                               TelemetryPacket::data_packet_t &dataPacket2) {
-    _logic.GetTelemetryDataPackets(dataPacket1, dataPacket2);
+                                       TelemetryPacket::data_packet_t &dataPacket2,
+                                       TelemetryPacket::data_packet_t &dataPacket3,
+                                       TelemetryPacket::data_packet_t &dataPacket4) {
+    _logic.GetTelemetryDataPackets(dataPacket1, dataPacket2, dataPacket3, dataPacket4);
     return;
   }
 

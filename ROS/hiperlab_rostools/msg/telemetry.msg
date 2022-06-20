@@ -14,3 +14,5 @@ float64[6] debugVals
 float64 batteryVoltage
 uint8 panicReason
 uint8 warnings
+float64[14] customPacket1
+float64[14] customPacket2

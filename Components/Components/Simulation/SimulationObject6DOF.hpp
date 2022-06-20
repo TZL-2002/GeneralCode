@@ -66,7 +66,9 @@ class SimulationObject6DOF : public SimulationObject {
 
   virtual void GetTelemetryDataPackets(
       TelemetryPacket::data_packet_t &dataPacket1,
-      TelemetryPacket::data_packet_t &dataPacket2) = 0;
+      TelemetryPacket::data_packet_t &dataPacket2,
+      TelemetryPacket::data_packet_t &dataPacket3,
+      TelemetryPacket::data_packet_t &dataPacket4) = 0;
 
  protected:
 
