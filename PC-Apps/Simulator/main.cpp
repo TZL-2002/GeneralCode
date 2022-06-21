@@ -272,8 +272,8 @@ int main(void) {
                                                                rawMsg.raw);
       }
 
-      TelemetryPacket::data_packet_t dataPacketRaw1, dataPacketRaw2;
-      quad->GetTelemetryDataPackets(dataPacketRaw1, dataPacketRaw2);
+      TelemetryPacket::data_packet_t dataPacketRaw1, dataPacketRaw2, dataPacketRaw3, dataPacketRaw4;
+      quad->GetTelemetryDataPackets(dataPacketRaw1, dataPacketRaw2, dataPacketRaw3, dataPacketRaw4);
 
       TelemetryPacket::TelemetryPacket dataPacket;
       TelemetryPacket::DecodeTelemetryPacket(dataPacketRaw1, dataPacket);
