@@ -620,7 +620,9 @@ void QuadcopterLogic::UpdateRangingDiagnostics(unsigned id, float range,
 /* Constructs a telemetry packet using currently stored data */
 void QuadcopterLogic::GetTelemetryDataPackets(
     TelemetryPacket::data_packet_t &dataPacket1,
-    TelemetryPacket::data_packet_t &dataPacket2) {
+    TelemetryPacket::data_packet_t &dataPacket2,
+    TelemetryPacket::data_packet_t &dataPacket3,
+    TelemetryPacket::data_packet_t &dataPacket4) {
 
   // Packet 1
   TelemetryPacket::TelemetryPacket telemetryPacket;  // telemetry packet
@@ -670,6 +672,28 @@ void QuadcopterLogic::GetTelemetryDataPackets(
   telemetryPacket.warnings = _telWarnings;
 
   EncodeTelemetryPacket(telemetryPacket, dataPacket2);
+
+  if (TelemetryPacket::NUM_PACKETS_OVER_TELEMETRY >= 3) {
+    // Packet 3
+    telemetryPacket.type = TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT3;
+    telemetryPacket.packetNumber = _telPacketCounter % 256;  //mod for uint8
+    for (unsigned i = 0; i < TelemetryPacket::TelemetryPacket::NUM_FLOATS_PER_PACKET; i++) {
+      telemetryPacket.customPacket1[i] = 0.f;
+    }
+
+    EncodeTelemetryPacket(telemetryPacket, dataPacket3);
+  }
+
+  if (TelemetryPacket::NUM_PACKETS_OVER_TELEMETRY >= 4) {
+    // Packet 4
+    telemetryPacket.type = TelemetryPacket::PACKET_TYPE_QUAD_TELEMETRY_PT4;
+    telemetryPacket.packetNumber = _telPacketCounter % 256;  //mod for uint8
+    for (unsigned i = 0; i < TelemetryPacket::TelemetryPacket::NUM_FLOATS_PER_PACKET; i++) {
+      telemetryPacket.customPacket2[i] = 0.f;
+    }
+
+    EncodeTelemetryPacket(telemetryPacket, dataPacket4);
+  }
 
   // Increment counter for next packet
   _telPacketCounter++;

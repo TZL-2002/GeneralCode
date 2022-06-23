@@ -189,7 +189,9 @@ class QuadcopterLogic {
   }
 
   void GetTelemetryDataPackets(TelemetryPacket::data_packet_t &dataPacket1,
-                               TelemetryPacket::data_packet_t &dataPacket2);
+                               TelemetryPacket::data_packet_t &dataPacket2,
+                               TelemetryPacket::data_packet_t &dataPacket3,
+                               TelemetryPacket::data_packet_t &dataPacket4);
 
   bool GetAndResetShouldWriteParameters(void) {
     bool tmp = _shouldWriteParameters;

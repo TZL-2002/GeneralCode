@@ -54,6 +54,7 @@ float voltage_calibration_m = 0.0f;  // voltage calibration slope
 float voltage_calibration_c = 0.0f;  // voltage calibration intercept
 float current_calibration_m = 0.0f;  // current calibration slope
 float current_calibration_c = 0.0f;  // current calibration intercept
+unsigned numPacketsOverTelemetry = TelemetryPacket::NUM_PACKETS_OVER_TELEMETRY;
 
 int quadType = 0;
 adc_report_s adcReport;  // uORB method for ADC
@@ -281,7 +282,7 @@ int logicThread(int argc, char *argv[]) {
 
 // Telemetry
   Timer telemetryTimer(&hwtimer);  // Governs how often we send back telemetry packets
-  TelemetryPacket::data_packet_t dataPacket1, dataPacket2;
+  TelemetryPacket::data_packet_t dataPacket1, dataPacket2, dataPacket3, dataPacket4;
 
   /* Check syslink_ready here since syslink publishes ready status on startup,
    but checking if the topic has been updated below will yield false */
@@ -426,7 +427,7 @@ int logicThread(int argc, char *argv[]) {
     if (syslink_ready and telemetryTimer.GetSeconds_f() > telemetryPeriod) {
       telemetryTimer.AdjustTimeBySeconds(-telemetryPeriod);
       // assemble the telemetry
-      logic.GetTelemetryDataPackets(dataPacket1, dataPacket2);
+      logic.GetTelemetryDataPackets(dataPacket1, dataPacket2, dataPacket3, dataPacket4);
 
       /* num_packets = number of packets to be grouped together in a single transmission
        For the telemetry, we send two packets. The first contains imu data (accel and gyro)
@@ -434,13 +435,23 @@ int logicThread(int argc, char *argv[]) {
        the uwb radio ATTEMPTS to send the whole group one after the other.
        Note: this does not ensure receival of the entire group, as individual packets can still
        get dropped. */
-      radio_send.num_packets = 2;
+      radio_send.num_packets = numPacketsOverTelemetry;
       memset(radio_send.data1, 0, sizeof(radio_send.data1));
       memcpy(radio_send.data1, &dataPacket1,
              sizeof(TelemetryPacket::data_packet_t));
       memset(radio_send.data2, 0, sizeof(radio_send.data2));
       memcpy(radio_send.data2, &dataPacket2,
              sizeof(TelemetryPacket::data_packet_t));
+      if (numPacketsOverTelemetry >= 3) {
+        memset(radio_send.data3, 0, sizeof(radio_send.data3));
+        memcpy(radio_send.data3, &dataPacket3,
+              sizeof(TelemetryPacket::data_packet_t));
+      }
+      if (numPacketsOverTelemetry >= 4) {
+        memset(radio_send.data4, 0, sizeof(radio_send.data4));
+        memcpy(radio_send.data4, &dataPacket4,
+              sizeof(TelemetryPacket::data_packet_t));
+      }
       orbErr |= orb_publish(ORB_ID(radio_send), orb_pub_radioSend, &radio_send);
     }
 

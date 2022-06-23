@@ -129,6 +129,8 @@ int main(int argc, char **argv) {
   double uwbOutlierProb = 0.01;
   double uwbOutlierStdDev = 10;  //[m]
 
+  unsigned numPacketsOverTelemetry = TelemetryPacket::NUM_PACKETS_OVER_TELEMETRY;
+
   for (auto v : vehicles) {
     //create the vehicles
     Onboard::QuadcopterConstants::QuadcopterType quadcopterType =
@@ -332,12 +334,14 @@ int main(int argc, char **argv) {
       for (auto v : vehicles) {
         hiperlab_rostools::telemetry telMsgOut;
         //Fill out the telemetry package
-        TelemetryPacket::data_packet_t dataPacketRaw1, dataPacketRaw2;
-        v->vehicle->GetTelemetryDataPackets(dataPacketRaw1, dataPacketRaw2);
+        TelemetryPacket::data_packet_t dataPacketRaw1, dataPacketRaw2, dataPacketRaw3, dataPacketRaw4;
+        v->vehicle->GetTelemetryDataPackets(dataPacketRaw1, dataPacketRaw2, dataPacketRaw3, dataPacketRaw4);
 
-        TelemetryPacket::TelemetryPacket dataPacket1, dataPacket2;
+        TelemetryPacket::TelemetryPacket dataPacket1, dataPacket2, dataPacket3, dataPacket4;
         TelemetryPacket::DecodeTelemetryPacket(dataPacketRaw1, dataPacket1);
         TelemetryPacket::DecodeTelemetryPacket(dataPacketRaw2, dataPacket2);
+        TelemetryPacket::DecodeTelemetryPacket(dataPacketRaw3, dataPacket3);
+        TelemetryPacket::DecodeTelemetryPacket(dataPacketRaw4, dataPacket4);
 
         telMsgOut.packetNumber = dataPacket1.packetNumber;
         for (int i = 0; i < 3; i++) {
@@ -367,6 +371,17 @@ int main(int argc, char **argv) {
         }
         telMsgOut.panicReason = dataPacket2.panicReason;
         telMsgOut.warnings = dataPacket2.warnings;
+
+        if (numPacketsOverTelemetry >= 3) {
+          for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_FLOATS_PER_PACKET; i++) {
+            telMsgOut.customPacket1[i] = dataPacket3.customPacket1[i];
+          }
+        }
+        if (numPacketsOverTelemetry >= 4) {
+          for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_FLOATS_PER_PACKET; i++) {
+            telMsgOut.customPacket2[i] = dataPacket4.customPacket2[i];
+          }
+        }
 
         telMsgOut.header.stamp = ros::Time::now();
 

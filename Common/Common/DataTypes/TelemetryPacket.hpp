@@ -14,7 +14,17 @@ namespace TelemetryPacket {
 enum PacketType {
   PACKET_TYPE_QUAD_TELEMETRY_PT1 = 0,
   PACKET_TYPE_QUAD_TELEMETRY_PT2 = 1,
+  PACKET_TYPE_QUAD_TELEMETRY_PT3 = 2,
+  PACKET_TYPE_QUAD_TELEMETRY_PT4 = 3,
   PACKET_TYPE_GENERIC_FLOAT = 100
+};
+
+/*
+ Make sure to change the ROS message file `telemetry.msg` in hiperlab_rostools
+ to be compatible with the messages that are defined here.
+ */
+enum NumberOfPackets {
+  NUM_PACKETS_OVER_TELEMETRY = 2, // Number of packets to send over telemetry. Default: 2, Min: 2, Max: 4
 };
 
 //warnings that the vehicle can report. Each is a bit (8 options)
@@ -100,6 +110,7 @@ enum TelemetryRanges {
 struct TelemetryPacket {
   enum {
     NUM_DEBUG_FLOATS = 6,
+    NUM_FLOATS_PER_PACKET = 14,
   };
   // Header Info
   uint8_t type;
@@ -116,6 +127,10 @@ struct TelemetryPacket {
   float debugVals[NUM_DEBUG_FLOATS];
   uint8_t panicReason;
   uint8_t warnings;
+  /* seqNum = 2 -> use as desired */
+  float customPacket1[NUM_FLOATS_PER_PACKET];
+  /* seqNum = 3 -> use as desired */
+  float customPacket2[NUM_FLOATS_PER_PACKET];
 };
 
 /* Encode a TelemetryPacket into a data_packet_t */
@@ -161,6 +176,18 @@ inline void EncodeTelemetryPacket(TelemetryPacket const &src,
 
     memcpy(&out.data[12], &src.panicReason, 1);
     memcpy(&out.data[13], &src.warnings, 1);
+  } else if (out.type == PACKET_TYPE_QUAD_TELEMETRY_PT3) {
+    for (int i = 0; i < TelemetryPacket::NUM_FLOATS_PER_PACKET; i++) {
+      out.data[i] = EncodeOnesRange(
+          MapToOnesRange(src.customPacket1[i], TEL_RANGE_GENERIC_MIN,
+                         TEL_RANGE_GENERIC_MAX));
+    }
+  } else if (out.type == PACKET_TYPE_QUAD_TELEMETRY_PT4) {
+    for (int i = 0; i < TelemetryPacket::NUM_FLOATS_PER_PACKET; i++) {
+      out.data[i] = EncodeOnesRange(
+          MapToOnesRange(src.customPacket2[i], TEL_RANGE_GENERIC_MIN,
+                         TEL_RANGE_GENERIC_MAX));
+    }
   }
   return;
 }
@@ -202,6 +229,16 @@ inline void DecodeTelemetryPacket(data_packet_t const &in,
     }
     memcpy(&out.panicReason, &in.data[12], 1);
     memcpy(&out.warnings, &in.data[13], 1);
+  } else if (in.type == PACKET_TYPE_QUAD_TELEMETRY_PT3) {
+    for (int i = 0; i < TelemetryPacket::NUM_FLOATS_PER_PACKET; i++) {
+      out.customPacket1[i] = MapToAB(DecodeOnesRange(in.data[i]),
+                                     TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX);
+    }
+  } else if (in.type == PACKET_TYPE_QUAD_TELEMETRY_PT4) {
+    for (int i = 0; i < TelemetryPacket::NUM_FLOATS_PER_PACKET; i++) {
+      out.customPacket2[i] = MapToAB(DecodeOnesRange(in.data[i]),
+                                     TEL_RANGE_GENERIC_MIN, TEL_RANGE_GENERIC_MAX);
+    }
   }
   return;
 }
