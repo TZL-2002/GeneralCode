@@ -19,6 +19,10 @@ enum PacketType {
   PACKET_TYPE_GENERIC_FLOAT = 100
 };
 
+/*
+ Make sure to change the ROS message file `telemetry.msg` in hiperlab_rostools
+ to be compatible with the messages that are defined here.
+ */
 enum NumberOfPackets {
   NUM_PACKETS_OVER_TELEMETRY = 2, // Number of packets to send over telemetry. Default: 2, Min: 2, Max: 4
 };
