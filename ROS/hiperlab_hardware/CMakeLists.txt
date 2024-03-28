@@ -186,6 +186,13 @@ add_executable(keyboard_control
 target_link_libraries(keyboard_control ${catkin_LIBRARIES})
 add_dependencies(keyboard_control  ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
+# ESP radio, added by Jerry Tang
+add_executable(esp_radio
+  src/esp_radio/main.cpp
+)
+target_link_libraries(esp_radio ${catkin_LIBRARIES})
+add_dependencies(esp_radio  ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
 ## Specify libraries to link a library or executable target against
 # target_link_libraries(${PROJECT_NAME}_node
 #   ${catkin_LIBRARIES}

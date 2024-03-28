@@ -16,15 +16,16 @@
 
 #pragma once
 
-#include <Common/Math/Vec3.hpp>
-#include <Common/Math/Matrix.hpp>
+#include "Vec3.hpp"
+#include "Matrix.hpp"
 #include <stdio.h>
 #include <math.h>
 
-//Real can be float or double (float for onboard, else double).
-template<typename Real>
-class Rotation {
-  //we define some templated math functions, to ensure we don't accidentally use double versions in float, etc.
+// Real can be float or double (float for onboard, else double).
+template <typename Real>
+class Rotation
+{
+  // we define some templated math functions, to ensure we don't accidentally use double versions in float, etc.
   static inline Real tsin(Real in);
   static inline Real tcos(Real in);
   static inline Real tsqrt(Real in);
@@ -34,22 +35,25 @@ class Rotation {
   static inline Real tabs_val(Real in);
 
   Real static constexpr half = Real(0.5);
-  Real static constexpr MIN_ANGLE = Real(4.84813681e-6);  //less than one arc second.
+  Real static constexpr MIN_ANGLE = Real(4.84813681e-6); // less than one arc second.
 
- public:
-  Rotation(void) {
+public:
+  Rotation(void)
+  {
   }
 
-  //Note: this assumes you're giving it a unit quaternion. Call Normalise() if not.
-  Rotation(Real a, Real b, Real c, Real d) {
+  // Note: this assumes you're giving it a unit quaternion. Call Normalise() if not.
+  Rotation(Real a, Real b, Real c, Real d)
+  {
     _v[0] = a;
     _v[1] = b;
     _v[2] = c;
     _v[3] = d;
   }
 
-  //Copy constructor from Rotationd (for Rotationf)
-  Rotation(Rotation<double> const &in) {
+  // Copy constructor from Rotationd (for Rotationf)
+  Rotation(Rotation<double> const &in)
+  {
     _v[0] = Real(in[0]);
     _v[1] = Real(in[1]);
     _v[2] = Real(in[2]);
@@ -57,60 +61,67 @@ class Rotation {
   }
 
   // Added to avoid -Wdeprecated-copy warning
-  Rotation& operator=(const Rotation& in) = default;
+  Rotation &operator=(const Rotation &in) = default;
 
-  static inline Rotation Identity(void) {
+  static inline Rotation Identity(void)
+  {
     return Rotation(1, 0, 0, 0);
   }
 
-  Rotation Inverse(void) const {
+  Rotation Inverse(void) const
+  {
     return Rotation(_v[0], -_v[1], -_v[2], -_v[3]);
   }
 
-  //This makes sure we have norm one
-  void Normalise(void) {
+  // This makes sure we have norm one
+  void Normalise(void)
+  {
     Real n = sqrt(
         _v[0] * _v[0] + _v[1] * _v[1] + _v[2] * _v[2] + _v[3] * _v[3]);
-    if (n < 1.0e-6) {
+    if (n < 1.0e-6)
+    {
       (*this) = Identity();
-    } else {
+    }
+    else
+    {
       for (int i = 0; i < 4; i++)
         _v[i] /= n;
     }
   }
 
-  static Rotation FromRotationVector(const Vec3<Real> rotVec) {
+  static Rotation FromRotationVector(const Vec3<Real> rotVec)
+  {
     const Real theta = rotVec.GetNorm2();
     if (theta < MIN_ANGLE)
-      return Identity();  //less than one arc second :)
+      return Identity(); // less than one arc second :)
     return FromAxisAngle(rotVec / theta, theta);
   }
 
-  //You must pass a unit vector, no check is made here!
+  // You must pass a unit vector, no check is made here!
   static inline Rotation FromAxisAngle(const Vec3<Real> &unitVector,
-                                       const Real &angle) {
+                                       const Real &angle)
+  {
     return Rotation(tcos(angle * half), tsin(angle * half) * unitVector.x,
                     tsin(angle * half) * unitVector.y,
                     tsin(angle * half) * unitVector.z);
   }
 
-  static Rotation FromEulerYPR(const Real& y, const Real& p, const Real& r) {  //NB! rotation: 3-2-1 yaw,pitch,roll
+  static Rotation FromEulerYPR(const Real &y, const Real &p, const Real &r)
+  { // NB! rotation: 3-2-1 yaw,pitch,roll
     Rotation rot;
-    rot[0] = tcos(half * y) * tcos(half * p) * tcos(half * r)
-        + tsin(half * y) * tsin(half * p) * tsin(half * r);
-    rot[1] = tcos(half * y) * tcos(half * p) * tsin(half * r)
-        - tsin(half * y) * tsin(half * p) * tcos(half * r);
-    rot[2] = tcos(half * y) * tsin(half * p) * tcos(half * r)
-        + tsin(half * y) * tcos(half * p) * tsin(half * r);
-    rot[3] = tsin(half * y) * tcos(half * p) * tcos(half * r)
-        - tcos(half * y) * tsin(half * p) * tsin(half * r);
+    rot[0] = tcos(half * y) * tcos(half * p) * tcos(half * r) + tsin(half * y) * tsin(half * p) * tsin(half * r);
+    rot[1] = tcos(half * y) * tcos(half * p) * tsin(half * r) - tsin(half * y) * tsin(half * p) * tcos(half * r);
+    rot[2] = tcos(half * y) * tsin(half * p) * tcos(half * r) + tsin(half * y) * tcos(half * p) * tsin(half * r);
+    rot[3] = tsin(half * y) * tcos(half * p) * tcos(half * r) - tcos(half * y) * tsin(half * p) * tsin(half * r);
     return rot;
   }
 
-  static Rotation FromVectorPartOfQuaternion(const Vec3<Real> in) {
+  static Rotation FromVectorPartOfQuaternion(const Vec3<Real> in)
+  {
     Vec3<Real> v(in);
     Real tmp = v.GetNorm2Squared();
-    if (tmp > 1.0f) {
+    if (tmp > 1.0f)
+    {
       v = v.GetUnitVector();
       tmp = 1.0f;
     }
@@ -118,8 +129,51 @@ class Rotation {
     return Rotation(a0, v.x, v.y, v.z);
   }
 
+  static Rotation FromRotationMatrix(const Matrix<Real, 3, 3> a)
+  {
+    float trace = a(0, 0) + a(1, 1) + a(2, 2); // I removed + 1.0f; see discussion with Ethan
+    Rotation q;
+    if (trace > 0)
+    { // I changed M_EPSILON to 0
+      float s = 0.5f / sqrtf(trace + 1.0f);
+      q[0] = 0.25f / s;
+      q[1] = (a(2, 1) - a(1, 2)) * s;
+      q[2] = (a(0, 2) - a(2, 0)) * s;
+      q[3] = (a(1, 0) - a(0, 1)) * s;
+    }
+    else
+    {
+      if (a(0, 0) > a(1, 1) && a(0, 0) > a(2, 2))
+      {
+        float s = 2.0f * sqrtf(1.0f + a(0, 0) - a(1, 1) - a(2, 2));
+        q[0] = (a(2, 1) - a(1, 2)) / s;
+        q[1] = 0.25f * s;
+        q[2] = (a(0, 1) + a(1, 0)) / s;
+        q[3] = (a(0, 2) + a(2, 0)) / s;
+      }
+      else if (a(1, 1) > a(2, 2))
+      {
+        float s = 2.0f * sqrtf(1.0f + a(1, 1) - a(0, 0) - a(2, 2));
+        q[0] = (a(0, 2) - a(2, 0)) / s;
+        q[1] = (a(0, 1) + a(1, 0)) / s;
+        q[2] = 0.25f * s;
+        q[3] = (a(1, 2) + a(2, 1)) / s;
+      }
+      else
+      {
+        float s = 2.0f * sqrtf(1.0f + a(2, 2) - a(0, 0) - a(1, 1));
+        q[0] = (a(1, 0) - a(0, 1)) / s;
+        q[1] = (a(0, 2) + a(2, 0)) / s;
+        q[2] = (a(1, 2) + a(2, 1)) / s;
+        q[3] = 0.25f * s;
+      }
+    }
+    return q;
+  }
+
   // rotation multiplication: r2*r1, corresponds to a rotation r1 followed by rotation r2
-  Rotation operator*(const Rotation& r1) const {
+  Rotation operator*(const Rotation &r1) const
+  {
     Real c0 = r1[0] * _v[0] - r1[1] * _v[1] - r1[2] * _v[2] - r1[3] * _v[3];
     Real c1 = r1[1] * _v[0] + r1[0] * _v[1] + r1[3] * _v[2] - r1[2] * _v[3];
     Real c2 = r1[2] * _v[0] - r1[3] * _v[1] + r1[0] * _v[2] + r1[1] * _v[3];
@@ -129,36 +183,42 @@ class Rotation {
   }
 
   // rotate a vector forward
-  Vec3<Real> operator*(const Vec3<Real>& vec) const {
+  Vec3<Real> operator*(const Vec3<Real> &vec) const
+  {
     return Rotate(vec);
   }
 
-  Real GetAngle(void) const {
-//    return tatan2(Vec3<Real>(_v[1], _v[2], _v[3]).GetNorm2(), _v[0]) * Real(2.0);
+  Real GetAngle(void) const
+  {
+    //    return tatan2(Vec3<Real>(_v[1], _v[2], _v[3]).GetNorm2(), _v[0]) * Real(2.0);
     Real a = tacos(tabs_val(_v[0])) * Real(2.0);
     return a;
   }
 
-  Vec3<Real> ToRotationVector(void) const {
+  Vec3<Real> ToRotationVector(void) const
+  {
     const Vec3<Real> n = ToVectorPartOfQuaternion();
     const Real norm = n.GetNorm2();
     const Real angle = tasin(norm) * 2;
-    if (angle < MIN_ANGLE) {
-      return Vec3<Real>(0, 0, 0);  //less than one arc second
+    if (angle < MIN_ANGLE)
+    {
+      return Vec3<Real>(0, 0, 0); // less than one arc second
     }
 
     return n * (angle / norm);
   }
 
-  Vec3<Real> ToVectorPartOfQuaternion(void) const {
-    //makes first component positive
+  Vec3<Real> ToVectorPartOfQuaternion(void) const
+  {
+    // makes first component positive
     if (_v[0] > 0)
       return Vec3<Real>(_v[1], _v[2], _v[3]);
     else
       return Vec3<Real>(-_v[1], -_v[2], -_v[3]);
   }
 
-  void ToEulerYPR(Real &y, Real &p, Real &r) const {
+  void ToEulerYPR(Real &y, Real &p, Real &r) const
+  {
     y = tatan2(Real(2.0) * _v[1] * _v[2] + Real(2.0) * _v[0] * _v[3],
                _v[1] * _v[1] + _v[0] * _v[0] - _v[3] * _v[3] - _v[2] * _v[2]);
     p = -tasin(Real(2.0) * _v[1] * _v[3] - Real(2.0) * _v[0] * _v[2]);
@@ -166,32 +226,39 @@ class Rotation {
                _v[3] * _v[3] - _v[2] * _v[2] - _v[1] * _v[1] + _v[0] * _v[0]);
   }
 
-  Vec3<Real> ToEulerYPR(void) const {
+  Vec3<Real> ToEulerYPR(void) const
+  {
     Vec3<Real> out;
     ToEulerYPR(out.x, out.y, out.z);
     return out;
   }
 
-  //for debugging
-  void PrintRotationMatrix(void) {
+  // for debugging
+  void PrintRotationMatrix(void)
+  {
     Real R[9];
     GetRotationMatrix(R);
-    for (int i = 0; i < 3; i++) {
-      for (int j = 0; j < 3; j++) {
-        printf("%.3f\t", (Real) R[i * 3 + j]);
+    for (int i = 0; i < 3; i++)
+    {
+      for (int j = 0; j < 3; j++)
+      {
+        printf("%.3f\t", (Real)R[i * 3 + j]);
       }
       printf("\n");
     }
   }
 
-  Real& operator[](unsigned const i) {
+  Real &operator[](unsigned const i)
+  {
     return _v[i];
   }
-  const Real& operator[](unsigned const i) const {
+  const Real &operator[](unsigned const i) const
+  {
     return _v[i];
   }
 
-  void GetRotationMatrix(Real R[9]) const {
+  void GetRotationMatrix(Real R[9]) const
+  {
     const Real r0 = _v[0] * _v[0];
     const Real r1 = _v[1] * _v[1];
     const Real r2 = _v[2] * _v[2];
@@ -217,21 +284,24 @@ class Rotation {
     R[8] = r0 - r1 - r2 + r3;
   }
 
-  Matrix<Real, 3, 3> GetRotationMatrix() const {
+  Matrix<Real, 3, 3> GetRotationMatrix() const
+  {
     Real R[9];
     GetRotationMatrix(R);
     Matrix<Real, 3, 3> rotMat;
-    for (int i = 0; i < 3; i++) {
-      for (int j = 0; j < 3; j++) {
+    for (int i = 0; i < 3; i++)
+    {
+      for (int j = 0; j < 3; j++)
+      {
         rotMat(i, j) = R[3 * i + j];
       }
     }
     return rotMat;
   }
 
- private:
-
-  Vec3<Real> Rotate(const Vec3<Real>& in) const {
+private:
+  Vec3<Real> Rotate(const Vec3<Real> &in) const
+  {
     Real R[9];
     GetRotationMatrix(R);
 
@@ -242,7 +312,8 @@ class Rotation {
     return ret;
   }
 
-  Vec3<Real> RotateBackwards(const Vec3<Real>& in) const {
+  Vec3<Real> RotateBackwards(const Vec3<Real> &in) const
+  {
     Real R[9];
     Inverse().GetRotationMatrix(R);
 
@@ -256,64 +327,78 @@ class Rotation {
   Real _v[4];
 };
 
-template<>
-inline float Rotation<float>::tsin(float in) {
+template <>
+inline float Rotation<float>::tsin(float in)
+{
   return sinf(in);
 }
-template<>
-inline float Rotation<float>::tcos(float in) {
+template <>
+inline float Rotation<float>::tcos(float in)
+{
   return cosf(in);
 }
-template<>
-inline float Rotation<float>::tsqrt(float in) {
+template <>
+inline float Rotation<float>::tsqrt(float in)
+{
   return sqrtf(in);
 }
-template<>
-inline float Rotation<float>::tasin(float in) {
+template <>
+inline float Rotation<float>::tasin(float in)
+{
   return asinf(in);
 }
-template<>
-inline float Rotation<float>::tatan2(float in1, float in2) {
+template <>
+inline float Rotation<float>::tatan2(float in1, float in2)
+{
   return atan2f(in1, in2);
 }
-template<>
-inline float Rotation<float>::tacos(float in) {
+template <>
+inline float Rotation<float>::tacos(float in)
+{
   return acosf(in);
 }
-template<>
-inline float Rotation<float>::tabs_val(float in) {
+template <>
+inline float Rotation<float>::tabs_val(float in)
+{
   return fabsf(in);
 }
 
-template<>
-inline double Rotation<double>::tsin(double in) {
+template <>
+inline double Rotation<double>::tsin(double in)
+{
   return sin(in);
 }
-template<>
-inline double Rotation<double>::tcos(double in) {
+template <>
+inline double Rotation<double>::tcos(double in)
+{
   return cos(in);
 }
-template<>
-inline double Rotation<double>::tsqrt(double in) {
+template <>
+inline double Rotation<double>::tsqrt(double in)
+{
   return sqrt(in);
 }
-template<>
-inline double Rotation<double>::tasin(double in) {
+template <>
+inline double Rotation<double>::tasin(double in)
+{
   return asin(in);
 }
-template<>
-inline double Rotation<double>::tatan2(double in1, double in2) {
+template <>
+inline double Rotation<double>::tatan2(double in1, double in2)
+{
   return atan2(in1, in2);
 }
-template<>
-inline double Rotation<double>::tacos(double in) {
+template <>
+inline double Rotation<double>::tacos(double in)
+{
   return acos(in);
 }
-template<>
-inline double Rotation<double>::tabs_val(double in) {
+template <>
+inline double Rotation<double>::tabs_val(double in)
+{
   return fabs(in);
 }
 
-//Instances we care about
+// Instances we care about
 typedef Rotation<float> Rotationf;
 typedef Rotation<double> Rotationd;

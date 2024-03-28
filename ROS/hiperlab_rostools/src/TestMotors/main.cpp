@@ -17,14 +17,17 @@ using namespace std;
 
 bool volatile jsButtonStart = false;
 bool volatile jsButtonStop = false;
-void callback_joystick(const hiperlab_rostools::joystick_values& msg) {
+void callback_joystick(const hiperlab_rostools::joystick_values &msg)
+{
   jsButtonStart = msg.buttonStart > 0;
   jsButtonStop = msg.buttonRed > 0;
 }
 
-int main(int argc, char **argv) {
+int main(int argc, char **argv)
+{
 
-  if (argc < 3) {
+  if (argc < 3)
+  {
     printf("ERROR: Must specify the vehicle ID, and the thrust value (in G)\n");
     printf("E.g. rosrun hiperlab_rostools testMotors 13 0.3\n");
     printf("  to run with vehicle 13, at thrust of 0.3\n");
@@ -38,7 +41,8 @@ int main(int argc, char **argv) {
   }
 
   int vehicleId = atol(argv[1]);
-  if (vehicleId <= 0 || vehicleId > 255) {
+  if (vehicleId <= 0 || vehicleId > 255)
+  {
     printf("ERROR: invalid vehicle ID\n");
     return -1;
   }
@@ -55,17 +59,18 @@ int main(int argc, char **argv) {
 
   CMD_THRUST_VAL = atof(argv[2]) * 9.81;
 
-  //Set everything up.
+  // Set everything up.
   HardwareTimer timer;
 
-  double const mainLoopFrequency = 50;  //Hz
+  double const mainLoopFrequency = 100; // Hz
   ros::Rate loop_rate(mainLoopFrequency);
 
   printf("Starting mainloop. Vehicle ID = <%d>, thrust value is <%.3f>g\n",
          vehicleId, CMD_THRUST_VAL);
   printf("Hold start js button to run motors, red to kill the vehicle.\n");
 
-  while (ros::ok()) {
+  while (ros::ok())
+  {
     ros::spinOnce();
 
     hiperlab_rostools::radio_command cmdMsg;
@@ -73,15 +78,20 @@ int main(int argc, char **argv) {
     uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
     uint8_t flags = 0;
 
-    if (jsButtonStop) {
+    if (jsButtonStop)
+    {
       cout << "KILLING THE VEHICLE!\n";
       RadioTypes::RadioMessageDecoded::CreateKillCommand(flags, rawMsg);
       cmdMsg.debugtype = RadioTypes::emergencyKill;
-    } else if (!jsButtonStart) {
+    }
+    else if (!jsButtonStart)
+    {
       RadioTypes::RadioMessageDecoded::CreateIdleCommand(flags, rawMsg);
       cmdMsg.debugtype = RadioTypes::idleCommand;
-    } else {
-      //run the motors
+    }
+    else
+    {
+      // run the motors
       Vec3d cmdAngVel(0, 0, 0);
       double cmdThrust(CMD_THRUST_VAL);
       RadioTypes::RadioMessageDecoded::CreateRatesCommand(flags,
@@ -95,7 +105,8 @@ int main(int argc, char **argv) {
       cmdMsg.debugvals[2] = float(cmdAngVel.y);
       cmdMsg.debugvals[3] = float(cmdAngVel.z);
     }
-    for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
+    for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++)
+    {
       cmdMsg.raw[i] = rawMsg[i];
     }
     cmdMsg.header.stamp = ros::Time::now();
@@ -107,4 +118,3 @@ int main(int argc, char **argv) {
 
   return 0;
 }
-

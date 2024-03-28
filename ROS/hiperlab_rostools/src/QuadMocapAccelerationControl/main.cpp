@@ -3,202 +3,364 @@
 
 #include "ros/ros.h"
 
-#include "hiperlab_rostools/mocap_output.h"
-#include "hiperlab_rostools/estimator_output.h"
-#include "hiperlab_rostools/radio_command.h"
-
 #include "Common/DataTypes/RadioTypes.hpp"
 #include "Common/Time/HardwareTimer.hpp"
 #include "Components/Offboard/MocapStateEstimator.hpp"
-#include "Components/Logic/QuadcopterPositionController.hpp"
 #include "Components/Offboard/SafetyNet.hpp"
+#include "Components/Logic/QuadcopterConstants.hpp"
+#include "Components/Logic/QuadcopterPositionController.hpp"
 
-using namespace Offboard;
+#include "hiperlab_rostools/mocap_output.h"
+#include "hiperlab_rostools/estimator_output.h"
+#include "hiperlab_rostools/radio_command.h"
+#include "hiperlab_rostools/joystick_values.h"
+
 using namespace std;
 
-shared_ptr<MocapStateEstimator> est;
+/* Variables */
+const double mainLoopFrequency = 100;   // Hz
+const double systemLatencyTime = 30e-3; // latency in measurements & commands[s]
+bool shouldStart = false;
+bool shouldStop = false;
+bool vehicleIsReadyForProgramToExit = false;
+enum FlightStage
+{
+    StageWaitForStart,
+    StageSpoolUp,
+    StageTakeoff,
+    StageFlight,
+    StageLanding,
+    StageComplete,
+    StageEmergency,
+};
+FlightStage flightStage, lastFlightStage;
 
-void callback_estimator(const hiperlab_rostools::mocap_output& msg) {
-  if (est->GetID() == msg.vehicleID) {
-    est->UpdateWithMeasurement(
-        Vec3d(msg.posx, msg.posy, msg.posz),
-        Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
-  }
+/* Set the desired position and yaw angle */
+Vec3d desiredPosition(0, 0, 1.25);
+Vec3d initPosition(0, 0, 0);
+double desiredYawAngle = 0 * M_PI / 180.0;
+
+/* Classes */
+shared_ptr<Offboard::MocapStateEstimator> est;
+Onboard::QuadcopterPositionController ctrlPos;
+Offboard::SafetyNet safetyNet;
+
+/* ROS callbacks */
+void callback_joystick(const hiperlab_rostools::joystick_values &msg)
+{
+    shouldStart = msg.buttonStart > 0;
+    shouldStop = msg.buttonRed > 0;
 }
 
-int main(int argc, char **argv) {
-
-  if (argc < 2) {
-    printf("ERROR: Must specify the vehicle ID\n");
-    return -1;
-  }
-
-  int const vehicleId = atol(argv[1]);
-  if (vehicleId <= 0 || vehicleId > 255) {
-    printf("ERROR: invalid vehicle ID\n");
-    return -1;
-  }
-
-  ros::init(argc, argv, "quad_mocap_acceleration_control" + std::to_string(vehicleId));
-
-  ros::NodeHandle n;
-  ros::Subscriber subMocap = n.subscribe("mocap_output" + std::to_string(vehicleId), 1,
-                                         callback_estimator);
-  ros::Publisher pubEstimate = n.advertise
-      < hiperlab_rostools::estimator_output > ("estimator" + std::to_string(vehicleId), 1);
-  ros::Publisher pubCmd = n.advertise < hiperlab_rostools::radio_command
-      > ("radio_command" + std::to_string(vehicleId), 1);
-
-  double const systemLatencyTime = 30e-3;  // latency in measurements & commands[s]
-
-  //Set everything up.
-  HardwareTimer timer;
-
-  est.reset(new MocapStateEstimator(&timer, vehicleId, systemLatencyTime));
-  Onboard::QuadcopterPositionController ctrlPos;
-  SafetyNet safetyNet;
-
-  const float timeConstYaw = 1.0f;
-  const float posControl_natFreq = 1.0f;
-  const float posControl_damping = 0.7f;
-  ctrlPos.SetParameters(posControl_natFreq, posControl_damping);
-
-  double const mainLoopFrequency = 50;  //Hz
-
-  Vec3d desiredPosition(0.0, 0.0, 1.0);
-  double desYawAngleDeg = 0;  //[deg]
-
-  cout << "Desired position setpoint = <" << desiredPosition.x << ","
-       << desiredPosition.y << "," << desiredPosition.z << ">\n";
-  cout << "Desired yaw angle = " << desYawAngleDeg << "deg\n";
-
-  cout << "Waiting for estimator initialization, id = [" << est->GetID()
-       << "]...\n";
-  while (ros::ok()) {
-    if (est->GetIsInitialized()) {
-      break;
-    } else {
-      //don't try to run a controller without a proper estimate!
-      ros::spinOnce();
-      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+void callback_estimator(const hiperlab_rostools::mocap_output &msg)
+{
+    if (est->GetID() == msg.vehicleID)
+    {
+        est->UpdateWithMeasurement(Vec3d(msg.posx, msg.posy, msg.posz), Rotationd(msg.attq0, msg.attq1, msg.attq2, msg.attq3));
     }
-  }
+}
 
-  int const STARTUP_TIME = 1;
-  cout << "Estimator initialized, continuing. Now sending " << STARTUP_TIME
-       << "s worth of `idle` commands.\n";
+/* ROS spinner */
+void rosThreadFn()
+{
+    ros::spin();
+}
 
-  Timer t2(&timer);
-  ros::Rate loop_rate(mainLoopFrequency);
-
-  while (t2.GetSeconds<double>() < STARTUP_TIME) {
-    ros::spinOnce();
-
-    uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
-    hiperlab_rostools::radio_command cmdMsg;
-    cmdMsg.header.stamp = ros::Time::now();
-    RadioTypes::RadioMessageDecoded::CreateIdleCommand(0, rawMsg);
-    for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
-      cmdMsg.raw[i] = rawMsg[i];
-    }
-    cmdMsg.debugvals[0] = 0;
-    cmdMsg.debugvals[1] = 0;
-    cmdMsg.debugvals[2] = 0;
-    cmdMsg.debugvals[3] = 0;
-    pubCmd.publish(cmdMsg);
-
-    loop_rate.sleep();
-  }
-
-  cout << "Done. Starting main controller.\n";
-
-  while (ros::ok()) {
-    ros::spinOnce();
-
-    //Publish estimator data:
-    hiperlab_rostools::estimator_output estOutMsg;
-    estOutMsg.header.stamp = ros::Time::now();
-    estOutMsg.vehicleID = est->GetID();
-
-    MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(
-        systemLatencyTime);
-    safetyNet.UpdateWithEstimator(estState,
-                                  est->GetTimeSinceLastGoodMeasurement());
-
-    estOutMsg.posx = estState.pos.x;
-    estOutMsg.posy = estState.pos.y;
-    estOutMsg.posz = estState.pos.z;
-
-    estOutMsg.velx = estState.vel.x;
-    estOutMsg.vely = estState.vel.y;
-    estOutMsg.velz = estState.vel.z;
-
-    estOutMsg.attq0 = estState.att[0];
-    estOutMsg.attq1 = estState.att[1];
-    estOutMsg.attq2 = estState.att[2];
-    estOutMsg.attq3 = estState.att[3];
-
-    estOutMsg.attyaw = estState.att.ToEulerYPR().x;
-    estOutMsg.attpitch = estState.att.ToEulerYPR().y;
-    estOutMsg.attroll = estState.att.ToEulerYPR().z;
-
-    estOutMsg.angvelx = estState.angVel.x;
-    estOutMsg.angvely = estState.angVel.y;
-    estOutMsg.angvelz = estState.angVel.z;
-
-    pubEstimate.publish(estOutMsg);
-
-    //desired acceleration, in world-fixed frame.
-    Vec3f const cmdAcc = ctrlPos.GetDesAcceleration(Vec3f(estState.pos),
-                                                    Vec3f(estState.vel),
-                                                    Vec3f(desiredPosition),
-                                                    Vec3f(0, 0, 0),
-                                                    Vec3f(0, 0, 0));
-
-    //ugly, lazy hack -- there will be a nicer, geometric trick to do this too, no euler angles
-    double yaw = estState.att.ToEulerYPR()[0];
+/* Acceleration controller */
+hiperlab_rostools::radio_command RunControllerAndUpdateEstimator(Offboard::MocapStateEstimator::MocapEstimatedState estState, Vec3d desPos, Vec3d desVel, Vec3d desAcc, Onboard::QuadcopterConstants consts)
+{
+    /* Compute the desired acceleration, in world-fixed frame */
+    const Vec3f cmdAcc = ctrlPos.GetDesAcceleration(Vec3f(estState.pos), Vec3f(estState.vel), Vec3f(desPos), Vec3f(desVel), Vec3f(desAcc));
+    double yaw = estState.att.ToEulerYPR()[0]; // ugly, should be no euler angles
     Rotationf yawCorrection = Rotationd::FromEulerYPR(float(yaw), 0, 0);
     Vec3f cmdAccYawed = yawCorrection.Inverse() * cmdAcc;
-
-    double yawError = desYawAngleDeg * M_PI / 180 - yaw;
-    if (yawError > M_PI) {
-      yawError -= 2 * M_PI;
-    } else if (yawError < -M_PI) {
-      yawError += 2 * M_PI;
+    double yawError = desiredYawAngle - yaw;
+    if (yawError > M_PI)
+    {
+        yawError -= 2 * M_PI;
     }
+    else if (yawError < -M_PI)
+    {
+        yawError += 2 * M_PI;
+    }
+    const float desYawRate = yawError / consts.attControl_timeConst_z;
 
-    float const desYawRate = yawError / timeConstYaw;
-
-    //Tell the estimator:
+    /* Update the estimator with the predicted values */
     est->SetPredictedValues(Vec3d(0, 0, double(desYawRate)), cmdAcc);
 
-    //Publish the commands:
-    hiperlab_rostools::radio_command cmdMsg;
-    cmdMsg.header.stamp = ros::Time::now();
+    /* Print the variables */
+    printf("Commanded acceleration yawed: %f %f %f\n", cmdAccYawed.x, cmdAccYawed.y, cmdAccYawed.z);
+    printf("Desired yaw rate: %f\n", desYawRate);
+
+    /* Create and return the radio command */
     uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
-    RadioTypes::RadioMessageDecoded::CreateAccelerationCommand(0,
-                                                               cmdAccYawed,
-                                                               desYawRate,
-                                                               rawMsg);
-    cmdMsg.debugvals[0] = float(cmdAccYawed.x);
-    cmdMsg.debugvals[1] = float(cmdAccYawed.y);
-    cmdMsg.debugvals[2] = float(cmdAccYawed.z);
-    cmdMsg.debugvals[3] = float(desYawRate);
-    cmdMsg.debugtype = RadioTypes::externalAccelerationCmd;
-
-    if (!safetyNet.GetIsSafe()) {
-      printf("Unsafe conditions! Net state = <%s>\n",
-             safetyNet.GetStatusString().c_str());
-      RadioTypes::RadioMessageDecoded::CreateKillCommand(0, rawMsg);
-      cmdMsg.debugtype = RadioTypes::emergencyKill;
+    RadioTypes::RadioMessageDecoded::CreateAccelerationCommand(0, cmdAccYawed, desYawRate, rawMsg);
+    hiperlab_rostools::radio_command cmdMsg;
+    for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++)
+    {
+        cmdMsg.raw[i] = rawMsg[i];
     }
-    for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
-      cmdMsg.raw[i] = rawMsg[i];
+    return cmdMsg;
+}
+
+/* Main loop */
+int main(int argc, char **argv)
+{
+    /* Get vehicle ID */
+    if (argc < 2)
+    {
+        printf("ERROR: Must specify the vehicle ID\n");
+        return -1;
     }
-    pubCmd.publish(cmdMsg);
+    const int vehicleId = atol(argv[1]);
+    if (vehicleId <= 0 || vehicleId > 255)
+    {
+        printf("ERROR: invalid vehicle ID\n");
+        return -1;
+    }
 
-    loop_rate.sleep();
-  }
+    /* ROS setup */
+    ros::init(argc, argv, "quad_mocap_acceleration_control" + std::to_string(vehicleId));
+    ros::NodeHandle n;
+    ros::Subscriber subMocap = n.subscribe("mocap_output" + std::to_string(vehicleId), 1, callback_estimator);
+    ros::Subscriber subJoystick = n.subscribe("joystick_values", 1, callback_joystick);
+    ros::Publisher pubEstimate = n.advertise<hiperlab_rostools::estimator_output>("estimator" + std::to_string(vehicleId), 1);
+    ros::Publisher pubCmd = n.advertise<hiperlab_rostools::radio_command>("radio_command" + std::to_string(vehicleId), 1);
 
-  return 0;
+    /* Estimator and controller setup */
+    HardwareTimer timer;
+    est.reset(new Offboard::MocapStateEstimator(&timer, vehicleId, systemLatencyTime));
+    Onboard::QuadcopterConstants::QuadcopterType quadcopterType = Onboard::QuadcopterConstants::GetVehicleTypeFromID(vehicleId);
+    Onboard::QuadcopterConstants consts(quadcopterType);
+    ctrlPos.SetParameters(consts.posControl_natFreq, consts.posControl_damping);
+
+    /* Main loop setup */
+    ros::Rate loop_rate(mainLoopFrequency);
+    Timer emergencyTimer(&timer);
+    double const EMERGENCY_BUTTON_PERIOD = 0.5; // if you hold the land button down, it triggers an emergency.
+
+    /* Start ROS spinner */
+    thread rosThread(rosThreadFn);
+
+    /* Wait for Mocap */
+    cout << "Waiting for estimator init...\n";
+    while (ros::ok())
+    {
+        loop_rate.sleep();
+        if (est->GetIsInitialized())
+        {
+            break;
+        }
+    }
+    cout << "Est initialized.\n";
+
+    /* Wait for joystick start button */
+    cout << "Waiting for joystick start button...\n";
+    while (ros::ok())
+    {
+        loop_rate.sleep();
+        if (shouldStart)
+        {
+            // force to release button:
+            while (shouldStart)
+            {
+                loop_rate.sleep();
+            }
+            break;
+        }
+    }
+    cout << "Continuing. Hit start again to take off.\n";
+
+    /* Enter flight loop */
+    Timer stageTimer(&timer);
+    while (ros::ok())
+    {
+        loop_rate.sleep();
+        /* Manual vehicle shutdown */
+        if (!shouldStop)
+        {
+            emergencyTimer.Reset();
+        }
+        if (emergencyTimer.GetSeconds<double>() > EMERGENCY_BUTTON_PERIOD)
+        {
+            printf("Panic button!\n");
+            safetyNet.SetUnsafe();
+        }
+
+        /* Update estimator */
+        Offboard::MocapStateEstimator::MocapEstimatedState estState = est->GetPrediction(systemLatencyTime);
+        safetyNet.UpdateWithEstimator(estState, est->GetTimeSinceLastGoodMeasurement());
+
+        /* Publish estimator output */
+        hiperlab_rostools::estimator_output estOutMsg;
+        estOutMsg.header.stamp = ros::Time::now();
+        estOutMsg.vehicleID = est->GetID();
+        estOutMsg.posx = estState.pos.x;
+        estOutMsg.posy = estState.pos.y;
+        estOutMsg.posz = estState.pos.z;
+        estOutMsg.velx = estState.vel.x;
+        estOutMsg.vely = estState.vel.y;
+        estOutMsg.velz = estState.vel.z;
+        estOutMsg.attq0 = estState.att[0];
+        estOutMsg.attq1 = estState.att[1];
+        estOutMsg.attq2 = estState.att[2];
+        estOutMsg.attq3 = estState.att[3];
+        estOutMsg.attyaw = estState.att.ToEulerYPR().x;
+        estOutMsg.attpitch = estState.att.ToEulerYPR().y;
+        estOutMsg.attroll = estState.att.ToEulerYPR().z;
+        estOutMsg.angvelx = estState.angVel.x;
+        estOutMsg.angvely = estState.angVel.y;
+        estOutMsg.angvelz = estState.angVel.z;
+        pubEstimate.publish(estOutMsg);
+
+        /* Update controller */
+        if (!safetyNet.GetIsSafe())
+        {
+            flightStage = StageEmergency;
+        }
+        bool stageChange = flightStage != lastFlightStage;
+        lastFlightStage = flightStage;
+        if (stageChange)
+        {
+            stageTimer.Reset();
+        }
+        hiperlab_rostools::radio_command cmdMsg;
+        uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
+        switch (flightStage)
+        {
+        case StageWaitForStart:
+            if (stageChange)
+            {
+                cout << "Waiting for start signal.\n";
+            }
+            if (shouldStart)
+            {
+                flightStage = StageSpoolUp;
+            }
+            break;
+
+        case StageSpoolUp:
+            if (stageChange)
+            {
+                cout << "Spooling up motors.\n";
+            }
+            {
+                /* Vehicle will not move, so set predicted values to zero */
+                est->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
+                /* Set motor speeds */
+                const double motorSpoolUpTime = 0.5; //[s]
+                const double spoolUpSpeed = 200;     //[rad/s]
+                float desMotorSpeeds[4] = {spoolUpSpeed, spoolUpSpeed, spoolUpSpeed, spoolUpSpeed};
+                RadioTypes::RadioMessageDecoded::CreateSpeedsCommand(0, desMotorSpeeds, rawMsg);
+                for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++)
+                {
+                    cmdMsg.raw[i] = rawMsg[i];
+                }
+                /* Wait for motors to spool up */
+                if (stageTimer.GetSeconds<double>() > motorSpoolUpTime)
+                {
+                    flightStage = StageTakeoff;
+                }
+            }
+            break;
+
+        case StageTakeoff:
+            if (stageChange)
+            {
+                cout << "Taking off.\n";
+                initPosition = estState.pos;
+            }
+            {
+                double const takeOffTime = 2.0; //[s]
+                double frac = stageTimer.GetSeconds<double>() / takeOffTime;
+                if (frac >= 1.0)
+                {
+                    flightStage = StageFlight;
+                    frac = 1.0;
+                }
+                Vec3d cmdPos = (1 - frac) * initPosition + frac * desiredPosition;
+                cmdMsg = RunControllerAndUpdateEstimator(estState, cmdPos, Vec3d(0, 0, 0), Vec3d(0, 0, 0), consts);
+            }
+            break;
+
+        case StageFlight:
+            if (stageChange)
+            {
+                cout << "Entering flight stage.\n";
+            }
+            cmdMsg = RunControllerAndUpdateEstimator(estState, desiredPosition, Vec3d(0, 0, 0), Vec3d(0, 0, 0), consts);
+
+            if (shouldStop)
+            {
+                flightStage = StageLanding;
+            }
+            break;
+
+        case StageLanding:
+            if (stageChange)
+            {
+                cout << "Starting landing.\n";
+            }
+            {
+                double const LANDING_SPEED = 0.5; // m/s
+                Vec3d cmdPos = desiredPosition + stageTimer.GetSeconds<double>() * Vec3d(0, 0, -LANDING_SPEED);
+                if (cmdPos.z < 0)
+                {
+                    flightStage = StageComplete;
+                }
+                cmdMsg = RunControllerAndUpdateEstimator(estState, cmdPos, Vec3d(0, 0, -LANDING_SPEED), Vec3d(0, 0, 0), consts);
+            }
+            break;
+
+        case StageComplete:
+            if (stageChange)
+            {
+                cout << "Landing complete. Idling.\n";
+            }
+
+            {
+                est->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
+                RadioTypes::RadioMessageDecoded::CreateIdleCommand(0, rawMsg);
+                for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++)
+                {
+                    cmdMsg.raw[i] = rawMsg[i];
+                }
+            }
+
+            if (stageTimer.GetSeconds<double>() > 1.0)
+            {
+                cout << "Exiting.\n";
+                vehicleIsReadyForProgramToExit = true;
+            }
+            break;
+
+        default:
+        case StageEmergency:
+            if (stageChange)
+            {
+                cout << "Emergency stage! Safety net = <"
+                     << safetyNet.GetStatusString() << ">.\n";
+            }
+            {
+                RadioTypes::RadioMessageDecoded::CreateKillCommand(0, rawMsg);
+                for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++)
+                {
+                    cmdMsg.raw[i] = rawMsg[i];
+                }
+            }
+            break;
+        }
+        cmdMsg.header.stamp = ros::Time::now();
+        pubCmd.publish(cmdMsg);
+
+        /* Check if vehicle is ready to exit */
+        if (vehicleIsReadyForProgramToExit)
+        {
+            break;
+        }
+    }
+
+    /* Exit */
+    ros::shutdown();
+    return 0;
 }

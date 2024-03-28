@@ -184,6 +184,26 @@ add_executable(quad_mocap_acceleration_control src/QuadMocapAccelerationControl/
 target_link_libraries(quad_mocap_acceleration_control ${catkin_LIBRARIES})
 add_dependencies(quad_mocap_acceleration_control ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
+add_executable(quad_mocap_tiltrotor_control src/QuadMocapTiltrotorControl/main.cpp)
+target_link_libraries(quad_mocap_tiltrotor_control ${catkin_LIBRARIES})
+add_dependencies(quad_mocap_tiltrotor_control ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
+add_executable(quad_mocap_speeds_control src/QuadMocapSpeedsControl/main.cpp)
+target_link_libraries(quad_mocap_speeds_control ${catkin_LIBRARIES})
+add_dependencies(quad_mocap_speeds_control ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
+add_executable(quad_manual_control src/QuadManualControl/main.cpp)
+target_link_libraries(quad_manual_control ${catkin_LIBRARIES})
+add_dependencies(quad_manual_control ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
+add_executable(quad_manual_hybrid_control src/QuadManualHybridControl/main.cpp)
+target_link_libraries(quad_manual_hybrid_control ${catkin_LIBRARIES})
+add_dependencies(quad_manual_hybrid_control ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
+add_executable(quad_outdoor_control src/QuadOutdoorControl/main.cpp)
+target_link_libraries(quad_outdoor_control ${catkin_LIBRARIES})
+add_dependencies(quad_outdoor_control ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
 add_executable(simulator src/Simulator/main.cpp)
 target_link_libraries(simulator ${catkin_LIBRARIES})
 add_dependencies(simulator ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
@@ -191,6 +211,18 @@ add_dependencies(simulator ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED
 add_executable(testMotors src/TestMotors/main.cpp)
 target_link_libraries(testMotors ${catkin_LIBRARIES})
 add_dependencies(testMotors ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
+# add_executable(testMotorsIndividual src/TestMotorsIndividual/main.cpp)
+# target_link_libraries(testMotorsIndividual ${catkin_LIBRARIES})
+# add_dependencies(testMotorsIndividual ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
+# add_executable(testMotorsIndividualTimed src/TestMotorsIndividualTimed/main.cpp)
+# target_link_libraries(testMotorsIndividualTimed ${catkin_LIBRARIES})
+# add_dependencies(testMotorsIndividualTimed ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
+# add_executable(testMotorsTimed src/TestMotorsTimed/main.cpp)
+# target_link_libraries(testMotorsTimed ${catkin_LIBRARIES})
+# add_dependencies(testMotorsTimed ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
 add_executable(quad_joystick_acceleration_control src/JoystickAccelerationControl/main.cpp)
 target_link_libraries(quad_joystick_acceleration_control ${catkin_LIBRARIES})

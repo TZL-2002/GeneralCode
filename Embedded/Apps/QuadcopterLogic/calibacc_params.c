@@ -192,6 +192,14 @@ PARAM_DEFINE_INT32(MOTOR_TYPE, 0);
 
 
 /**
+ * FC type
+ *
+ *
+ */
+PARAM_DEFINE_INT32(FC_TYPE, 0);
+
+
+/**
  * Vehicle ID (unique identifier)
  *
  *

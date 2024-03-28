@@ -16,7 +16,27 @@ est = dat['/estimator'+vehID]
 tel = dat['/telemetry'+vehID]
 joy = dat['/joystick_values']
 radioCmd = dat['/radio_command'+vehID]
-                
+       
+# Create a figure and a 2x1 grid of subplots
+fig, axs = plt.subplots(2, 1, sharex=True, figsize=(10, 6))
+
+# Plot data on the first subplot
+axs[0].plot(tel['t'], 'o-', label='tel[t]')
+axs[0].set_ylabel('tel[t]')
+axs[0].legend()
+axs[0].grid(True)
+
+# Plot data on the second subplot
+axs[1].plot(radioCmd['t'], 's-', label='radioCmd[t]')
+axs[1].set_xlabel('Index')
+axs[1].set_ylabel('radioCmd[t]')
+axs[1].legend()
+axs[1].grid(True)
+
+# Adjust layout for better appearance
+plt.tight_layout()
+plt.show()
+         
 fig = plt.figure()
 fig.suptitle(fname)
 n = 5  # num sub-plots

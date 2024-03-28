@@ -14,5 +14,12 @@ float64[6] debugVals
 float64 batteryVoltage
 uint8 panicReason
 uint8 warnings
-float64[14] customPacket1
-float64[14] customPacket2
+float32[14] customPacket1
+float32[14] customPacket2
+# PX4-ESP specific
+float32 voltage
+float32 current
+uint8 temperature
+uint16[4] esc_rpm
+bool[8] status_bits
+float32[8] esp_debug_vals

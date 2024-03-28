@@ -50,9 +50,9 @@ int main(void) {
   Onboard::QuadcopterConstants vehConsts(quadcopterType);
   //Create the quadcopter:
   double const mass = vehConsts.mass;  //[kg]
-  double const inertia_xx = vehConsts.inertia_xx;  //[kg.m**2]
+  double const inertia_xx = vehConsts.Ixx;  //[kg.m**2]
   double const inertia_yy = inertia_xx;  //[kg.m**2]
-  double const inertia_zz = vehConsts.inertia_zz;  //[kg.m**2]
+  double const inertia_zz = vehConsts.Izz;  //[kg.m**2]
   double armLength = vehConsts.armLength;  //[m]
   double propThrustFromSpeedSqr = vehConsts.propellerThrustFromSpeedSqr;  //[N/(rad/s)**2]
   double propTorqueFromSpeedSqr = vehConsts.propellerTorqueFromThrust
@@ -269,6 +269,7 @@ int main(void) {
                                                                desiredPosition,
                                                                Vec3d(0, 0, 0),  //zero velocity
                                                                Vec3d(0, 0, 0),  //zero acceleration
+                                                               0,  //yaw
                                                                rawMsg.raw);
       }
 

@@ -23,14 +23,17 @@
 
 using namespace std;
 
-mutex cmdRadioChannelMutex;  //protect against concurrency problems
+mutex cmdRadioChannelMutex; // protect against concurrency problems
 
-class SimVehicle {
- public:
-  struct {
+class SimVehicle
+{
+public:
+  struct
+  {
     shared_ptr<
         Simulation::CommunicationsDelay<
-            RadioTypes::RadioMessageDecoded::RawMessage> > queue;
+            RadioTypes::RadioMessageDecoded::RawMessage>>
+        queue;
   } cmdRadioChannel;
 
   shared_ptr<ros::Subscriber> subRadioCmd;
@@ -41,11 +44,13 @@ class SimVehicle {
 
   shared_ptr<Simulation::SimulationObject6DOF> vehicle;
 
-  void callbackRadioCmd(const hiperlab_rostools::radio_command& msg) {
+  void callbackRadioCmd(const hiperlab_rostools::radio_command &msg)
+  {
     std::lock_guard<std::mutex> guard(cmdRadioChannelMutex);
-    //todo: should be a nicer way to do this, using e.g. memcpy...
+    // todo: should be a nicer way to do this, using e.g. memcpy...
     RadioTypes::RadioMessageDecoded::RawMessage rawMsg;
-    for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
+    for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++)
+    {
       rawMsg.raw[i] = msg.raw[i];
     }
     cmdRadioChannel.queue->AddMessage(rawMsg);
@@ -53,22 +58,25 @@ class SimVehicle {
   }
 };
 
-std::vector<shared_ptr<SimVehicle> > vehicles;
+std::vector<shared_ptr<SimVehicle>> vehicles;
 
-template<typename Real>
-string toCSV(const Vec3<Real> v) {
+template <typename Real>
+string toCSV(const Vec3<Real> v)
+{
   stringstream ss;
   ss << v.x << "," << v.y << "," << v.z << ",";
   return ss.str();
 }
 
-int main(int argc, char **argv) {
+int main(int argc, char **argv)
+{
   ////////////////////////////////////////////////////////////////
-  //ROS setup
+  // ROS setup
   ////////////////////////////////////////////////////////////////
 
   int numVehicles = argc - 1;
-  if (numVehicles < 1) {
+  if (numVehicles < 1)
+  {
     cout << "ERROR: Must specify at least one vehicle ID\n";
     cout
         << "\t You can input a list of vehicle IDs, and the simulator will spawn many vehicles.\n";
@@ -78,9 +86,11 @@ int main(int argc, char **argv) {
   ros::init(argc, argv, "simulator");
   ros::NodeHandle n;
 
-  for (unsigned i = 0; i < numVehicles; i++) {
+  for (unsigned i = 0; i < numVehicles; i++)
+  {
     int const vehicleId = atol(argv[1 + i]);
-    if (vehicleId <= 0 || vehicleId > 255) {
+    if (vehicleId <= 0 || vehicleId > 255)
+    {
       cout << "\n\n\n";
       cout << "ERROR: invalid vehicle ID <" << argv[1 + i] << ">\n";
       return -1;
@@ -110,54 +120,54 @@ int main(int argc, char **argv) {
     vehicles.push_back(v);
   }
 
-////////////////////////////////////////////////////////////////
-//Simulator setup
-////////////////////////////////////////////////////////////////
-//Basic timing:
-  const double frequencySimulation = 500.0;  //run the simulation at this rate
+  ////////////////////////////////////////////////////////////////
+  // Simulator setup
+  ////////////////////////////////////////////////////////////////
+  // Basic timing:
+  const double frequencySimulation = 500.0; // run the simulation at this rate
   const double frequencyMocapOutput = 200;  //[s] Ideally, 1/mocapOuptputFreq is a constant multiple of 1/frequencySimulation.
-  const double frequencyTelemetry = 100;  //[s] Ideally, 1/mocapOuptputFreq is a constant multiple of 1/frequencySimulation.
+  const double frequencyTelemetry = 100;    //[s] Ideally, 1/mocapOuptputFreq is a constant multiple of 1/frequencySimulation.
 
-  const double endTime = 10.0f;  //[s]
+  const double endTime = 10.0f; //[s]
   HardwareTimer simTimer;
 
-//The communication transport delay:
-  double const timeDelayOffboardControlLoop = 20e-3;  //[s] TODO: we should measure this!
+  // The communication transport delay:
+  double const timeDelayOffboardControlLoop = 20e-3; //[s] TODO: we should measure this!
 
-  //noise in the UWB system:
-  double uwbNoiseStdDev = 50e-3;  //[m]
+  // noise in the UWB system:
+  double uwbNoiseStdDev = 50e-3; //[m]
   double uwbOutlierProb = 0.01;
-  double uwbOutlierStdDev = 10;  //[m]
+  double uwbOutlierStdDev = 10; //[m]
 
   unsigned numPacketsOverTelemetry = TelemetryPacket::NUM_PACKETS_OVER_TELEMETRY;
 
-  for (auto v : vehicles) {
-    //create the vehicles
+  for (auto v : vehicles)
+  {
+    // create the vehicles
     Onboard::QuadcopterConstants::QuadcopterType quadcopterType =
         Onboard::QuadcopterConstants::GetVehicleTypeFromID(v->id);
 
     Onboard::QuadcopterConstants vehConsts(quadcopterType);
-    //Create the quadcopter:
-    double const mass = vehConsts.mass;  //[kg]
-    double const inertia_xx = vehConsts.inertia_xx;  //[kg.m**2]
-    double const inertia_yy = inertia_xx;  //[kg.m**2]
-    double const inertia_zz = vehConsts.inertia_zz;  //[kg.m**2]
-    double armLength = vehConsts.armLength;  //[m]
-    double propThrustFromSpeedSqr = vehConsts.propellerThrustFromSpeedSqr;  //[N/(rad/s)**2]
-    double propTorqueFromSpeedSqr = vehConsts.propellerTorqueFromThrust
-        * vehConsts.propellerThrustFromSpeedSqr;
+    // Create the quadcopter:
+    double const mass = vehConsts.mass;                                    //[kg]
+    double const inertia_xx = vehConsts.Ixx;                        //[kg.m**2]
+    double const inertia_yy = inertia_xx;                                  //[kg.m**2]
+    double const inertia_zz = vehConsts.Izz;                        //[kg.m**2]
+    double armLength = vehConsts.armLength;                                //[m]
+    double propThrustFromSpeedSqr = vehConsts.propellerThrustFromSpeedSqr; //[N/(rad/s)**2]
+    double propTorqueFromSpeedSqr = vehConsts.propellerTorqueFromThrust * vehConsts.propellerThrustFromSpeedSqr;
 
-    double motorTimeConst = vehConsts.motorTimeConst;  // [s]
-    double motorInertia = vehConsts.motorInertia;  // [kg.m**2]
-    double motorMinSpeed = vehConsts.motorMinSpeed;  // [rad/s]
-    double motorMaxSpeed = vehConsts.motorMaxSpeed;  // [rad/s]
+    double motorTimeConst = vehConsts.motorTimeConst; // [s]
+    double motorInertia = vehConsts.motorInertia;     // [kg.m**2]
+    double motorMinSpeed = vehConsts.motorMinSpeed;   // [rad/s]
+    double motorMaxSpeed = vehConsts.motorMaxSpeed;   // [rad/s]
 
     Vec3d centreOfMassError = Vec3d(0, 0, 0);
 
     Eigen::Matrix<double, 3, 3> inertiaMatrix;
     inertiaMatrix << inertia_xx, 0, 0, 0, inertia_yy, 0, 0, 0, inertia_zz;
 
-    //drag coefficients
+    // drag coefficients
     Vec3d linDragCoeffB = Vec3d(vehConsts.linDragCoeffBx,
                                 vehConsts.linDragCoeffBy,
                                 vehConsts.linDragCoeffBz);
@@ -170,16 +180,16 @@ int main(int argc, char **argv) {
                                    motorInertia, linDragCoeffB, v->id,
                                    quadcopterType, 1.0 / frequencySimulation));
 
-    //create an initial error:
+    // create an initial error:
     double maxDistAlongAxis = 1.5;
     double minSpacing = 0.5;
     int NN = int(maxDistAlongAxis / minSpacing + 0.5);
 
-    int ix = v->id % (2 * NN) - NN;
-    int iy = v->id / (2 * NN) - NN;
+    // int ix = v->id % (2 * NN) - NN;
+    // int iy = v->id / (2 * NN) - NN;
 
-    double initPosx = ix * minSpacing;
-    double initPosy = iy * minSpacing;
+    double initPosx = 0.5;
+    double initPosy = 0.5;
     Vec3d const initErrPos = Vec3d(initPosx, initPosy, 0);
     Rotationd const initErrAtt = Rotationd::FromEulerYPR(0 * M_PI / 180.0,
                                                          0 * M_PI / 180.0, 0);
@@ -196,11 +206,11 @@ int main(int argc, char **argv) {
             &simTimer, timeDelayOffboardControlLoop));
   }
 
-//Create other UWB objects:
-  double const uwbNetworkRangingPeriod = 1.0 / 100;  //[s], runs at approx. 100Hz.
+  // Create other UWB objects:
+  double const uwbNetworkRangingPeriod = 1.0 / 100; //[s], runs at approx. 100Hz.
 
-//Create some static UWB radios (Ids = 2,3,4)
-  vector<shared_ptr<Simulation::UWBRadio> > staticRadios;
+  // Create some static UWB radios (Ids = 2,3,4)
+  vector<shared_ptr<Simulation::UWBRadio>> staticRadios;
 
   shared_ptr<Simulation::UWBRadio> r2, r3, r4;
   r2.reset(new Simulation::UWBRadio(&simTimer, 2));
@@ -210,7 +220,7 @@ int main(int argc, char **argv) {
   r4.reset(new Simulation::UWBRadio(&simTimer, 4));
   r4->SetPosition(Vec3d(0, 0, 10));
 
-//add all radios to the network
+  // add all radios to the network
   shared_ptr<Simulation::UWBNetwork> uwbNetwork;
   uwbNetwork.reset(
       new Simulation::UWBNetwork(&simTimer, uwbNetworkRangingPeriod));
@@ -220,11 +230,13 @@ int main(int argc, char **argv) {
   uwbNetwork->AddRadio(r3);
   uwbNetwork->AddRadio(r4);
 
-  for (auto v : vehicles) {
-    if (v->vehicle->GetRadio()) {
+  for (auto v : vehicles)
+  {
+    if (v->vehicle->GetRadio())
+    {
       uwbNetwork->AddRadio(v->vehicle->GetRadio());
     }
-    //Tell the vehicle firmware about the radios:
+    // Tell the vehicle firmware about the radios:
     v->vehicle->AddUWBRadioTarget(r2->GetId(), r2->GetPosition());
     v->vehicle->AddUWBRadioTarget(r3->GetId(), r3->GetPosition());
     v->vehicle->AddUWBRadioTarget(r4->GetId(), r4->GetPosition());
@@ -240,20 +252,24 @@ int main(int argc, char **argv) {
   ros::Rate loop_rate(frequencySimulation);
 
   Timer cmdRadioTimer(&simTimer);
-  //where we want the quadcopter to fly to:
-  while (ros::ok()) {
+  // where we want the quadcopter to fly to:
+  while (ros::ok())
+  {
     ros::spinOnce();
-    //want to fly a sinusoid:
-    for (auto v : vehicles) {
+    // want to fly a sinusoid:
+    for (auto v : vehicles)
+    {
       v->vehicle->Run();
     }
     uwbNetwork->Run();
 
-    if (t.GetSeconds<double>() > timePrintNextInfo) {
+    if (t.GetSeconds<double>() > timePrintNextInfo)
+    {
       timePrintNextInfo += 1;
       cout << "Current sim time = " << int(t.GetSeconds<double>() + 0.5)
            << "s; ";
-      for (auto v : vehicles) {
+      for (auto v : vehicles)
+      {
         cout << "(" << v->id << ") pos = <" << toCSV(v->vehicle->GetPosition())
              << ">";
       }
@@ -261,11 +277,13 @@ int main(int argc, char **argv) {
     }
 
     {
-      //see if there are any new radio messages. We put this in {braces} for the scoped mutex trick
+      // see if there are any new radio messages. We put this in {braces} for the scoped mutex trick
 
-      for (auto v : vehicles) {
+      for (auto v : vehicles)
+      {
         std::lock_guard<std::mutex> guard(cmdRadioChannelMutex);
-        if (v->cmdRadioChannel.queue->HaveNewMessage()) {
+        if (v->cmdRadioChannel.queue->HaveNewMessage())
+        {
 
           v->vehicle->SetCommandRadioMsg(
               v->cmdRadioChannel.queue->GetMessage());
@@ -273,16 +291,18 @@ int main(int argc, char **argv) {
       }
     }
 
-    if (t.GetSeconds<double>() > timePublishNextMocap) {
+    if (t.GetSeconds<double>() > timePublishNextMocap)
+    {
       timePublishNextMocap += 1 / frequencyMocapOutput;
 
-      for (auto v : vehicles) {
+      for (auto v : vehicles)
+      {
         hiperlab_rostools::mocap_output mocapOutMsg;
         mocapOutMsg.header.stamp = ros::Time::now();
 
         mocapOutMsg.vehicleID = v->id;
 
-        //TODO: noise!
+        // TODO: noise!
         Vec3d measPos = v->vehicle->GetPosition();
         Rotationd measAtt = v->vehicle->GetAttitude();
 
@@ -300,7 +320,7 @@ int main(int argc, char **argv) {
 
         v->pubMoCap->publish(mocapOutMsg);
 
-        //Publish also the simulation truth:
+        // Publish also the simulation truth:
         hiperlab_rostools::simulator_truth simTruthMsg;
         simTruthMsg.header.stamp = ros::Time::now();
         simTruthMsg.posx = v->vehicle->GetPosition().x;
@@ -327,13 +347,15 @@ int main(int argc, char **argv) {
       }
     }
 
-    if (t.GetSeconds<double>() > timePublishNextTelemetry) {
-      //Telemetry message
+    if (t.GetSeconds<double>() > timePublishNextTelemetry)
+    {
+      // Telemetry message
       timePublishNextTelemetry += 1 / frequencyTelemetry;
 
-      for (auto v : vehicles) {
+      for (auto v : vehicles)
+      {
         hiperlab_rostools::telemetry telMsgOut;
-        //Fill out the telemetry package
+        // Fill out the telemetry package
         TelemetryPacket::data_packet_t dataPacketRaw1, dataPacketRaw2, dataPacketRaw3, dataPacketRaw4;
         v->vehicle->GetTelemetryDataPackets(dataPacketRaw1, dataPacketRaw2, dataPacketRaw3, dataPacketRaw4);
 
@@ -344,41 +366,49 @@ int main(int argc, char **argv) {
         TelemetryPacket::DecodeTelemetryPacket(dataPacketRaw4, dataPacket4);
 
         telMsgOut.packetNumber = dataPacket1.packetNumber;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 3; i++)
+        {
           telMsgOut.accelerometer[i] = dataPacket1.accel[i];
           telMsgOut.rateGyro[i] = dataPacket1.gyro[i];
           telMsgOut.position[i] = dataPacket1.position[i];
         }
 
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 4; i++)
+        {
           telMsgOut.motorForces[i] = dataPacket1.motorForces[i];
         }
         telMsgOut.batteryVoltage = dataPacket1.battVoltage;
 
         for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_DEBUG_FLOATS;
-            i++) {
+             i++)
+        {
           telMsgOut.debugVals[i] = dataPacket2.debugVals[i];
         }
 
         Vec3f attYPR = Rotationf::FromVectorPartOfQuaternion(
-            Vec3f(dataPacket2.attitude[0], dataPacket2.attitude[1],
-                  dataPacket2.attitude[2])).ToEulerYPR();
-        for (int i = 0; i < 3; i++) {
+                           Vec3f(dataPacket2.attitude[0], dataPacket2.attitude[1],
+                                 dataPacket2.attitude[2]))
+                           .ToEulerYPR();
+        for (int i = 0; i < 3; i++)
+        {
           telMsgOut.velocity[i] = dataPacket2.velocity[i];
           telMsgOut.attitude[i] = dataPacket2.attitude[i];
           telMsgOut.attitudeYPR[i] = attYPR[i];
-
         }
         telMsgOut.panicReason = dataPacket2.panicReason;
         telMsgOut.warnings = dataPacket2.warnings;
 
-        if (numPacketsOverTelemetry >= 3) {
-          for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_FLOATS_PER_PACKET; i++) {
+        if (numPacketsOverTelemetry >= 3)
+        {
+          for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_FLOATS_PER_PACKET; i++)
+          {
             telMsgOut.customPacket1[i] = dataPacket3.customPacket1[i];
           }
         }
-        if (numPacketsOverTelemetry >= 4) {
-          for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_FLOATS_PER_PACKET; i++) {
+        if (numPacketsOverTelemetry >= 4)
+        {
+          for (int i = 0; i < TelemetryPacket::TelemetryPacket::NUM_FLOATS_PER_PACKET; i++)
+          {
             telMsgOut.customPacket2[i] = dataPacket4.customPacket2[i];
           }
         }
@@ -393,4 +423,3 @@ int main(int argc, char **argv) {
   }
   cout << "Done.\n";
 }
-

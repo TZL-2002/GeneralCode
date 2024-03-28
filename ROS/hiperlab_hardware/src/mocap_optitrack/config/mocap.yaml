@@ -63,5 +63,28 @@ vehicles:
         pose: mocap_output29
     '30':
         pose: mocap_output30
+# Add ESP-style drones, Jerry
+    '100':
+        pose: mocap_output100
+    '101':
+        pose: mocap_output101
+    '102':
+        pose: mocap_output102
+    '103':
+        pose: mocap_output103
+    '104':
+        pose: mocap_output104
+    '105':
+        pose: mocap_output105
+    '106':
+        pose: mocap_output106
+    '107':
+        pose: mocap_output107
+    '108':
+        pose: mocap_output108
+    '109':
+        pose: mocap_output109
+    '110':
+        pose: mocap_output110
 optitrack_config:
         multicast_address: 239.255.42.99

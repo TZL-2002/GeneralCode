@@ -90,7 +90,7 @@ class SafetyNet {
 
     _safetyState.upsideDownAndLow = false;
     if (est.pos.z < _minNormalHeight) {
-      if ((est.att * Vec3d(0, 0, 1)).z < 0) {
+      if ((est.att * Vec3d(0, 0, 1)).z < -0.7) {
         //pointing downwards
         _safetyState.upsideDownAndLow = true;
       }

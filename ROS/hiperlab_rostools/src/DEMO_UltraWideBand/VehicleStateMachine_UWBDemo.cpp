@@ -282,6 +282,7 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
           RadioTypes::RadioMessageDecoded::CreatePositionCommand(0, cmdPos,
                                                                  Vec3d(0, 0, 0),  //cmd vel
                                                                  Vec3d(0, 0, 0),  //cmd acc
+                                                                 0,  //yaw
                                                                  rawMsg);
           cmdMsg.debugvals[0] = cmdPos.x;
           cmdMsg.debugvals[1] = cmdPos.y;
@@ -336,6 +337,7 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
                                                                _desiredPosition,
                                                                Vec3d(0, 0, 0),  //cmd vel
                                                                Vec3d(0, 0, 0),  //cmd acc
+                                                               0,  //yaw
                                                                rawMsg);
         cmdMsg.debugvals[0] = _desiredPosition.x;
         cmdMsg.debugvals[1] = _desiredPosition.y;
@@ -423,7 +425,7 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
 
           //Publish the commands:
           RadioTypes::RadioMessageDecoded::CreatePositionCommand(
-              0, _desiredPosition, desVel, desAcc, rawMsg);
+              0, _desiredPosition, desVel, desAcc, 0, rawMsg);
           cmdMsg.debugvals[0] = _desiredPosition.x;
           cmdMsg.debugvals[1] = _desiredPosition.y;
           cmdMsg.debugvals[2] = _desiredPosition.z;
@@ -488,6 +490,7 @@ void VehicleStateMachine_UWBDemo::Run(bool shouldStart, bool shouldStop,
           RadioTypes::RadioMessageDecoded::CreatePositionCommand(0, cmdPos,
                                                                  cmdVel,  //cmd vel
                                                                  Vec3d(0, 0, 0),  //cmd acc
+                                                                 0,  //yaw
                                                                  rawMsg);
           cmdMsg.debugvals[0] = cmdPos.x;
           cmdMsg.debugvals[1] = cmdPos.y;
