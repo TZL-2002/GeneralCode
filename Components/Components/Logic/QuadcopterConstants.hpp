@@ -73,6 +73,8 @@ namespace Onboard
             voltageCurrentCalibrationConsts[1][0] = 0.f;
             voltageCurrentCalibrationConsts[1][1] = 0.f;
 
+            armAngle = M_PI / 4;
+
             switch (t)
             {
             case QC_TYPE_CF_STANDARD:
