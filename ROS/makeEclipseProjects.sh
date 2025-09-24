@@ -1,4 +1,4 @@
-catkin build hiperlab_rostools hiperlab_hardware hiperlab_components hiperlab_common --force-cmake -G"Eclipse CDT4 - Unix Makefiles" -D_ECLIPSE_VERSION=4.6 -DCMAKE_CXX_COMPILER_ARG1=-std=c++11 -DCMAKE_BUILD_TYPE=Release
+catkin build hiperlab_rostools hiperlab_hardware hiperlab_components hiperlab_common --force-cmake -G"Eclipse CDT4 - Unix Makefiles" -D_ECLIPSE_VERSION=4.6 -DCMAKE_CXX_COMPILER_ARG1=-std=c++17 -DCMAKE_BUILD_TYPE=Release
 
 ROOT=$PWD
 cd build

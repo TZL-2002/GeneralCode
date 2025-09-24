@@ -32,6 +32,7 @@ double const CALIB_HEIGHT = 1.25;  // [m]
 
 enum FlightStage {
   StageWaitForJoysticStart,
+  StageSpoolUp,
   StageTakeoff,
   StageFlight,
   StageCalibration,
@@ -214,6 +215,41 @@ int main(int argc, char **argv) {
         RadioTypes::RadioMessageDecoded::CreateIdleCommand(0, rawMsg);
 
         cmdMsg.debugtype = RadioTypes::idleCommand;
+        break;
+
+      case StageSpoolUp:
+        if (stageChange) {
+          cout << "Spooling up motors.\n";
+        }
+
+        if (!safetyNet.GetIsSafe()) {
+          flightStage = StageEmergency;
+        }
+
+        {
+          double const motorSpoolUpTime = 2.0;  //[s]
+          double const spoolUpThrustByWeight = 0.2;  //[]
+
+          est->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
+          double cmdThrust = 9.81 * spoolUpThrustByWeight;
+          Vec3d cmdAngVel(0, 0, 0);
+          RadioTypes::RadioMessageDecoded::CreateRatesCommand(0, float(cmdThrust),
+                                                              Vec3f(cmdAngVel),
+                                                              rawMsg);
+          cmdMsg.debugtype = RadioTypes::externalRatesCmd;
+          cmdMsg.debugvals[0] = float(cmdThrust);
+          cmdMsg.debugvals[1] = float(cmdAngVel.x);
+          cmdMsg.debugvals[2] = float(cmdAngVel.y);
+          cmdMsg.debugvals[3] = float(cmdAngVel.z);
+          for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE;
+              i++) {
+            cmdMsg.raw[i] = rawMsg[i];
+          }
+
+          if (stageTimer.GetSeconds<double>() > motorSpoolUpTime) {
+            flightStage = StageTakeoff;
+          }
+        }
         break;
 
       case StageTakeoff:

@@ -217,25 +217,29 @@ int main(int argc, char **argv)
             }
             {
                 testCounter++;
-                if (testCounter < 100)
+                if (testCounter < 200)
                 {
-                    testDshotValue = 47 + 400;
-                }
-                else if (testCounter < 200)
-                {
-                    testDshotValue = 47 + 800;
-                }
-                else if (testCounter < 300)
-                {
-                    testDshotValue = 47 + 1200;
+                    testDshotValue = 47 + 300;
                 }
                 else if (testCounter < 400)
                 {
-                    testDshotValue = 47 + 800;
+                    testDshotValue = 47 + 500;
                 }
-                else if (testCounter < 500)
+                else if (testCounter < 600)
                 {
-                    testDshotValue = 47 + 400;
+                    testDshotValue = 47 + 700;
+                }
+                else if (testCounter < 800)
+                {
+                    testDshotValue = 47 + 900;
+                }
+                else if (testCounter < 1000)
+                {
+                    testDshotValue = 47 + 1100;
+                }
+                else if (testCounter < 1200)
+                {
+                    testDshotValue = 47 + 1300;
                 }
                 else
                 {

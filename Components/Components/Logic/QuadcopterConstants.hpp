@@ -333,12 +333,12 @@ namespace Onboard
                 IMU_roll = M_PI;
 
                 // Vehicle parameters
-                mass = 0.985;       // [kg]
+                mass = 1.2;       // [kg]
                 Ixx = 7.5e-3; // Measured from CAD, [kg*m^2]
                 Iyy = 8.5e-3;
                 Izz = 15.5e-3;
-                lx = 0.11;
-                ly = 0.138;
+                lx = 0.120;
+                ly = 0.140;
                 propellerThrustFromSpeedSqr = 7.64e-6f; //[N/(rad/s)**2]
                 propellerTorqueFromThrust = 0.0140f;    // [N.m/N]
                 prop0SpinDir = 1;                       // prop zero spins upwards
@@ -352,8 +352,8 @@ namespace Onboard
                 angVelControl_timeConst_z = 0.1f;
 
                 // Other parameters
-                armLength = 0.1777f;
-                armAngle = 0.8851f;
+                armLength = 0.1843;
+                armAngle = 0.8622f;
                 maxThrustPerPropeller = 10;             // [N], kind of a guess
                 motorType = PIXRACER_MOTORS;
                 FCType = FC_TYPE_PX4;
@@ -546,6 +546,7 @@ namespace Onboard
             case 103: // Carlo
             case 104: // Carlo
             case 105: // Carlo
+            case 121: // Ruiqi
                 return QC_TYPE_PX4_LARGEQUAD;
             case 107: // MEng 97
                 return QC_TYPE_PX4_LARGEQUAD_3D;

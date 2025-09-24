@@ -34,7 +34,7 @@ This is the main repository for the lab's code. Follow the below steps first:
   * Double-click on the make target ''all'' to compile the project.
 * The code should now compile, but Eclipse's indexer won't recognize some symbols (making coding harder). To remedy this, do the following:
   * Go to Project properties -> C/C++ General -> Preprocessor Include Paths, Macros etc. -> tab Providers -> CDT GCC Built-in Compiler Settings
-  * append -std=c++11 to Command to get compiler specs.
+  * append -std=c++17 to Command to get compiler specs.
 
 If you're also working on embedded code (anything that does not run on a PC, but on a vehicle), you'll need to follow the steps described in Embedded/Readme.md.
 

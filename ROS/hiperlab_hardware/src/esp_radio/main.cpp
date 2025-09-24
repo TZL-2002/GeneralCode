@@ -24,9 +24,13 @@
 #include "Common/DataTypes/RadioTypes.hpp"
 #include "Common/DataTypes/TelemetryPacket.hpp"
 #include "Common/Math/Rotation.hpp"
+#include "Common/Time/Timer.hpp"
+#include "Common/Time/HardwareTimer.hpp"
 #include "hiperlab_rostools/radio_command.h"
 #include "hiperlab_rostools/telemetry.h"
 #include <ros/ros.h>
+#include <sensor_msgs/Imu.h>
+
 
 using namespace std;
 /* Functions */
@@ -48,17 +52,24 @@ uint8_t receive_buffer[receive_buffer_size];
 /* Serial port configuration */
 int uart;
 const char *device_name = "/dev/ttyUSB0"; // default port
-const speed_t speed = B921600;            // default baud rate
+// const char *device_name = "/dev/ttyHS1"; // RB5
+const speed_t speed = B921600;           // default baud rate
 
 /* ROS and hiperlab messages */
 ros::Publisher pubTelemetry; // Publishes telemetry data
 hiperlab_rostools::telemetry tel_msg;
 
+ros::Publisher pubIMU;
+sensor_msgs::Imu imu_msg;
+
 /* Debug radio frequency */
 long time_now;
 long time_last;
-int frequency;
-long counter;
+
+unsigned volatile numCmdsTx = 0;
+unsigned volatile numTelemetryRx = 0;
+unsigned volatile numTelemetryTx = 0;
+unsigned volatile numCmdsRx = 0;
 
 /* Open the serial port */
 int openUart(const char *uart_name, struct termios *uart_config)
@@ -116,6 +127,7 @@ void callbackRadioCmd(const hiperlab_rostools::radio_command &msg)
     send_buffer[send_buffer_size - 1] = (crc >> 8) & 0xFF;
     /* Send the command */
     int status_write = write(uart, &send_buffer, send_buffer_size);
+    numCmdsTx++;
 }
 
 int main(int argc, char *argv[])
@@ -148,6 +160,16 @@ int main(int argc, char *argv[])
     ros::NodeHandle esp_radio;
     ros::Subscriber subRadioCmd = esp_radio.subscribe("radio_command" + std::to_string(vehicleId), 1, callbackRadioCmd);
     pubTelemetry = esp_radio.advertise<hiperlab_rostools::telemetry>("telemetry" + std::to_string(vehicleId), 1);
+    pubIMU = esp_radio.advertise<sensor_msgs::Imu>("imu_data" + std::to_string(vehicleId), 1);
+
+    HardwareTimer timer;
+    Timer tPrintTitles(&timer);
+    Timer tPrintStats(&timer);
+
+    tPrintTitles.AdjustTimeBySeconds(100); // force to print immediately.
+
+    const double dtPrintTitles = 10.0f;
+    const double dtPrintStats = 1.0f;
 
     /* Open UART */
     struct termios uart_config;
@@ -175,6 +197,9 @@ int main(int argc, char *argv[])
     while (ros::ok())
     {
         /* Wait for a telemetry message */
+        // TODO due to wait for, status cannot be printed in the same loop
+        // ? why convert debug_vals back to  telemetry message has negative values
+        // ? why uart (cmd, tel) not working
         int status = poll(fds, sizeof(fds) / sizeof(fds[0]), telemetry_timeout_ms);
 
         /* Receive telemetry section */
@@ -212,6 +237,15 @@ int main(int argc, char *argv[])
                 tel_msg.attitude[i] = src.attitude[i];
                 tel_msg.attitudeYPR[i] = attYPR[i];
             }
+            // Add imu message
+            imu_msg.angular_velocity.x = src.gyro[0];
+            imu_msg.angular_velocity.y = src.gyro[1];
+            imu_msg.angular_velocity.z = src.gyro[2];
+
+            imu_msg.linear_acceleration.x = src.accel[0];
+            imu_msg.linear_acceleration.y = src.accel[1];
+            imu_msg.linear_acceleration.z = src.accel[2];
+
             for (int i = 0; i < 4; i++)
             {
                 tel_msg.motorForces[i] = src.motorForces[i];
@@ -235,17 +269,44 @@ int main(int argc, char *argv[])
             /* Publish the ROS message */
             tel_msg.header.stamp = ros::Time::now();
             pubTelemetry.publish(tel_msg);
+            imu_msg.header.stamp = ros::Time::now();
+            imu_msg.header.frame_id = "pixracer_imu";
+            pubIMU.publish(imu_msg);
             /* Compute the radio rates */
-            counter++;
+            numTelemetryRx++;
+            numTelemetryTx = int(tel_msg.esp_debug_vals[4]);
+            numCmdsRx = int(tel_msg.esp_debug_vals[5]);
             time_now = ros::Time::now().toSec() * 1000;
-            if (time_now - time_last > 1000)
+        }
+
+        if (tPrintTitles.GetSeconds_d() > dtPrintTitles)
+        {
+            tPrintTitles.Reset();
+            tPrintStats.AdjustTimeBySeconds(100); // force print stats
+            for (int i = 0; i < 20; i++)
             {
-                frequency = counter;
-                counter = 0;
-                time_last = time_now;
-                /* Print the radio rates */
-                printf("Radio rates: %d Hz \n", frequency);
+                printf("\n");
             }
+            printf("\n  Counts are totals:\n");
+            //       123 1234567890 1234567890 1234567890 1234567890
+            printf("+---+----------+----------+----------+----------+\n");
+            printf("|ID |cmd Tx rad|cmd Rx ESP|tel Rx    |tel Tx ESP|\n");
+            printf("+---+----------+----------+----------+----------+\n");
+            fflush(stdout);
+        }
+
+        if (tPrintStats.GetSeconds_d() > dtPrintStats)
+        {
+            tPrintStats.Reset();
+            printf("\r");
+            printf("|%*d", 3, vehicleId);
+            printf("|%*d", 10, numCmdsTx);
+            printf("|%*d", 10, numCmdsRx);
+            printf("|%*d", 10, numTelemetryRx);
+            printf("|%*d", 10, numTelemetryTx);
+            printf("|");
+
+            fflush(stdout);
         }
     }
 
@@ -270,5 +331,5 @@ uint16_t getCRC16(uint8_t *buf, uint16_t buf_len)
     uint16_t crc = 0, i;
     for (i = 0; i < buf_len; i++)
         crc = updateCRC16(crc, buf[i]);
-    return (crc);
+    return (crc); 
 }
