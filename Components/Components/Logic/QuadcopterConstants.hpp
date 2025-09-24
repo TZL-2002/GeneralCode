@@ -352,7 +352,7 @@ namespace Onboard
                 angVelControl_timeConst_z = 0.1f;
 
                 // Other parameters
-                armLength = 0.1843;
+                armLength = 0.1843f;
                 armAngle = 0.8622f;
                 maxThrustPerPropeller = 10;             // [N], kind of a guess
                 motorType = PIXRACER_MOTORS;
