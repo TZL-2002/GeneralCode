@@ -120,12 +120,10 @@ void Quadcopter_T<logicType>::Run() {
       * (totalTorque_b - _angVel.Cross(angMomentum));
 
   // drag force
-  Rotationd R_wb = _att;
-  Vec3d vel_b = R_wb.Inverse() * _vel;
-  Vec3d dragForce_b = Vec3d(_linDragCoeffB.x * (-vel_b.x),
-                            _linDragCoeffB.y * (-vel_b.y),
-                            _linDragCoeffB.z * (-vel_b.z));
-  totalForce_b += dragForce_b;
+  // Rotationd R_wb = _att;
+  // Vec3d vel_b = R_wb.Inverse() * _vel;
+  // Vec3d dragForce_b = Vec3d(_linDragCoeffB.x * (-vel_b.x), _linDragCoeffB.y * (-vel_b.y), _linDragCoeffB.z * (-vel_b.z));
+  // totalForce_b += dragForce_b;
 
   //do the integration:
   Vec3d acc = Vec3d(0, 0, -9.81);  //gravity
