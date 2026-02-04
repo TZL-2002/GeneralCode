@@ -18,10 +18,17 @@ bool useJoystick = true;
 
 bool volatile jsButtonStart = false;
 bool volatile jsButtonStop = false;
+bool volatile jsButtonGreen = false;
+bool volatile jsButtonYellow = false;
+bool volatile jsButtonBlue = false;
+
 void callback_joystick(const hiperlab_rostools::joystick_values &msg)
 {
     jsButtonStart = msg.buttonStart > 0;
     jsButtonStop = msg.buttonRed > 0;
+    jsButtonGreen = msg.buttonGreen > 0;
+    jsButtonYellow = msg.buttonYellow > 0;
+    jsButtonBlue = msg.buttonBlue > 0;
 }
 
 void rosThreadFn()
@@ -65,7 +72,9 @@ int main(int argc, char **argv)
     ExampleVehicleStateMachine veh;
     veh.Initialize(vehicleId, "rates vehicle", n, &timer, systemLatencyTime);
 
-    Vec3d desiredPosition(0, 0, 1.25);
+    Vec3d desiredPosition(0.0, -2.0, 1.2);
+    // Vec3d desiredPosition(0, 0, 1.5);
+
     double desiredYawAngle = 0 * M_PI / 180.0;
 
     cout << "Desired position setpoint = <" << desiredPosition.x << "," << desiredPosition.y << "," << desiredPosition.z << ">\n";
@@ -127,7 +136,7 @@ int main(int argc, char **argv)
             veh.SetExternalPanic();
         }
 
-        veh.Run(jsButtonStart, jsButtonStop);
+        veh.Run(jsButtonStart, jsButtonStop, jsButtonGreen, jsButtonYellow, jsButtonBlue);
 
         if (veh.GetIsReadyToExit())
         {

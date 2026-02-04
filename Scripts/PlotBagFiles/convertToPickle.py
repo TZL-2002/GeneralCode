@@ -107,8 +107,7 @@ def parse_bag(fname):
 
     tMin = np.inf  # first time we see
 
-    yaml_info =yaml.load(subprocess.Popen(['rosbag', 'info', '--yaml', fname],
-        stdout=subprocess.PIPE).communicate()[0]) 
+    yaml_info = yaml.safe_load(subprocess.Popen(['rosbag', 'info', '--yaml', fname], stdout=subprocess.PIPE).communicate()[0]) 
 
     topicNames = [t['topic'] for t in yaml_info['topics']]
     numRowsData = 0
@@ -205,6 +204,3 @@ if __name__ == '__main__':
                 print('Saved to pickle file.')
             else:
                 print('Pickle file already exists: ',fname0+'.pickle')
-
-
-

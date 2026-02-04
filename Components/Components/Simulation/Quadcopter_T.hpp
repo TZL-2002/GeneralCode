@@ -50,9 +50,44 @@ class Quadcopter_T : public SimulationObject6DOF {
     _externalTorque = in;
   }
 
-  void GetEstimate(Vec3f &pos, Vec3f &vel, Rotationf &att,
-                   Vec3f &angVel) const {
+  void SetAccMeas(Vec3d in) {
+    _accMeas = in;
+  }
+
+  double GetAssumedPower() const {
+    return _assumedPower;
+  }
+
+  void SetAngularVelocity(Vec3d in) {
+    _angVel = in;
+  }
+
+  void SetBatteryVoltage(double in) {
+    _batteryVoltage = in;
+  }
+
+  void SetBatteryCurrent(double in) {
+    _batteryCurrent = in;
+  }
+
+  double GetBatteryVoltage() const {
+    return _batteryVoltage;
+  }
+
+  double GetBatteryCurrent() const {
+    return _batteryCurrent;
+  }
+
+  void SetWorldWindVelo(Vec3d in) {
+    _worldWindVelo = in;
+  }
+
+  void GetEstimate(Vec3f &pos, Vec3f &vel, Rotationf &att, Vec3f &angVel) const {
     _logic.GetEstimate(pos, vel, att, angVel);
+  }
+
+  Vec3d GetAccMeas() const {
+    return _accMeas;
   }
 
   virtual void AddUWBRadioTarget(uint8_t id, Vec3f pos) {
@@ -95,17 +130,19 @@ class Quadcopter_T : public SimulationObject6DOF {
   Eigen::Matrix<double, 3, 3> _inertiaMatrix;
   Eigen::Matrix<double, 3, 3> _inertiaMatrixInv;
   double _mass;
+  Vec3d _accMeas;
+  double _assumedPower;
 
   Vec3d _externalForce;  //external force acting on vehicle, in [N], and expressed in world frame
   Vec3d _externalTorque; //external torque acting on vehicle, in [Nm], and expressed in world frame
-
+  Vec3d _worldWindVelo; //wind velocity in world frame, in [m/s]
   // Drag coefficients
   Vec3d _linDragCoeffB; // [N*s/m] For x, y and z components of body frame
 
   std::vector<Motor> _motors;
 
-  float _battVoltage;
-  float _battCurrent;
+  double _batteryVoltage;
+  double _batteryCurrent;
 
   //Noise characteristics:
   double _stdDevAccNoise, _stdDevRateGyroNoise;

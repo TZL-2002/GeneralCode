@@ -1,0 +1,27 @@
+{
+    "epochs":	1000,
+    "exp_name":	"lstm",
+    "logger":	{
+        "<utils.utils.EpochLogger object at 0x799d75b50730>":	{
+            "epoch_dict":	{},
+            "exp_name":	"lstm",
+            "first_row":	true,
+            "log_current_row":	{},
+            "log_headers":	[],
+            "output_dir":	"/home/rich/GeneralCode/PC-Apps/RL-Simulator/data/lstm/lstm_s0",
+            "output_file":	{
+                "<_io.TextIOWrapper name='/home/rich/GeneralCode/PC-Apps/RL-Simulator/data/lstm/lstm_s0/progress.csv' mode='w' encoding='UTF-8'>":	{
+                    "mode":	"w"
+                }
+            }
+        }
+    },
+    "logger_kwargs":	{
+        "exp_name":	"lstm",
+        "output_dir":	"/home/rich/GeneralCode/PC-Apps/RL-Simulator/data/lstm/lstm_s0"
+    },
+    "lr":	0.0001,
+    "seed":	0,
+    "steps_per_epoch":	25000,
+    "update_iters":	5
+}

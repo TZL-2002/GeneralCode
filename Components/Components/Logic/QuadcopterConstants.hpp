@@ -27,6 +27,7 @@ namespace Onboard
             QC_TYPE_PX4_LARGEQUAD = 10,
             QC_TYPE_PX4_LARGEQUAD_3D = 11,
             QC_TYPE_PX4_TILTROTOR = 12,
+            QC_TYPE_PX4_MINIQUAD = 13,
             QC_TYPE_COUNT, // number of different types
         };
 
@@ -186,11 +187,11 @@ namespace Onboard
 
                 break;
             case QC_TYPE_CF_LARGEQUAD:
-                mass = 0.695;           // [kg]
-                Ixx = 0.004406f; // Measured from CAD, [kg*m^2]
-                Iyy = Ixx;
-                Izz = 0.008611f;
-                armLength = 0.166f;
+                mass = 0.78;       // [kg]
+                Ixx = 7.5e-3; // Measured from CAD, [kg*m^2]
+                Iyy = 8.5e-3;
+                Izz = 15.5e-3;
+                armLength = 0.1650f;
 
                 IMU_yaw = 0; //[rad]
                 IMU_pitch = 0;
@@ -224,12 +225,47 @@ namespace Onboard
                 attControl_timeConst_z = 0.5089f;
 
                 // Measured by Andrea
-                linDragCoeffBx = 0.1286181f; // [N/(m/s)]
-                linDragCoeffBy = 0.1286181f; // [N/(m/s)]
-                linDragCoeffBz = 0.1286181f; // [N/(m/s)]
+                linDragCoeffBx = 0.20550007f; // [N/(m/s)]
+                linDragCoeffBy = 0.20550007f; // [N/(m/s)]
+                linDragCoeffBz = 0.85245535f; // [N/(m/s)]
 
                 valid = true;
                 break;
+
+            // case QC_TYPE_PX4_LARGEQUAD:
+            //     // Frame rotation
+            //     IMU_yaw = 0; //[rad]
+            //     IMU_pitch = 0;
+            //     IMU_roll = M_PI;
+
+            //     // Vehicle parameters
+            //     mass = 0.78;       // [kg]
+            //     Ixx = 7.5e-3; // Measured from CAD, [kg*m^2]
+            //     Iyy = 8.5e-3;
+            //     Izz = 15.5e-3;
+            //     lx = 0.1167;
+            //     ly = 0.1167;
+            //     propellerThrustFromSpeedSqr = 7.64e-6f; //[N/(rad/s)**2]
+            //     propellerTorqueFromThrust = 0.0140f;    // [N.m/N]
+            //     prop0SpinDir = 1;                       // prop zero spins upwards
+
+            //     // Controller parameters
+            //     posControl_natFreq = 2.0f;
+            //     posControl_damping = 0.7f;
+            //     attControl_timeConst_xy = 0.15f;
+            //     attControl_timeConst_z = 0.3f;
+            //     angVelControl_timeConst_xy = 0.05f;
+            //     angVelControl_timeConst_z = 0.1f;
+
+            //     // Other parameters
+            //     armLength = 0.1650f;
+            //     armAngle = 0.7854f; // 45 degrees
+            //     maxThrustPerPropeller = 10;             // [N], kind of a guess
+            //     motorType = PIXRACER_MOTORS;
+            //     FCType = FC_TYPE_PX4;
+            //     lowBatteryThreshold = 3 * perCellLowVoltage; // 3 cell lipo
+            //     valid = true;
+            //     break;
             case QC_TYPE_CF_MINIQUAD:
                 mass = 0.142;          // [kg] check vehicle and change accordingly
                 Ixx = 92.7e-6f; // Measured from CAD, [kg*m^2]
@@ -330,30 +366,34 @@ namespace Onboard
                 // Frame rotation
                 IMU_yaw = 0; //[rad]
                 IMU_pitch = 0;
-                IMU_roll = M_PI;
+                IMU_roll = 0; // Note: 0 for training; M_PI for flashing and execution
 
                 // Vehicle parameters
-                mass = 1.2;       // [kg]
+                mass = 0.78;       // [kg]
                 Ixx = 7.5e-3; // Measured from CAD, [kg*m^2]
-                Iyy = 8.5e-3;
+                Iyy = 7.5e-3;
                 Izz = 15.5e-3;
-                lx = 0.120;
-                ly = 0.140;
+                lx = 0.1167;
+                ly = 0.1167;
                 propellerThrustFromSpeedSqr = 7.64e-6f; //[N/(rad/s)**2]
                 propellerTorqueFromThrust = 0.0140f;    // [N.m/N]
                 prop0SpinDir = 1;                       // prop zero spins upwards
 
                 // Controller parameters
-                posControl_natFreq = 2.0f;
+                posControl_natFreq = 2.5f;
                 posControl_damping = 0.7f;
                 attControl_timeConst_xy = 0.15f;
                 attControl_timeConst_z = 0.3f;
                 angVelControl_timeConst_xy = 0.05f;
                 angVelControl_timeConst_z = 0.1f;
 
+                linDragCoeffBx = 0.20f; // [N/(m/s)]
+                linDragCoeffBy = 0.20f; // [N/(m/s)]
+                linDragCoeffBz = 0.85f; // [N/(m/s)]
+
                 // Other parameters
-                armLength = 0.1843f;
-                armAngle = 0.8622f;
+                armLength = 0.1650f;
+                armAngle = 0.7854f; // 45 degrees
                 maxThrustPerPropeller = 10;             // [N], kind of a guess
                 motorType = PIXRACER_MOTORS;
                 FCType = FC_TYPE_PX4;
@@ -432,6 +472,40 @@ namespace Onboard
                 valid = true;
                 break;
 
+            /* New PX4-ESP architecture */
+            case QC_TYPE_PX4_MINIQUAD:
+                // Frame rotation
+                IMU_yaw = 0; //[rad]
+                IMU_pitch = 0;
+                IMU_roll = M_PI;
+
+                // Vehicle parameters
+                mass = 0.180; // 0.985;       // [kg]
+                Ixx = 190.0e-6f; // Measured from CAD, [kg*m^2]
+                Iyy = 190.0e-6f;
+                Izz = 255.0e-6f;
+                propellerThrustFromSpeedSqr = 1.145e-7f;  //[N/(rad/s)**2]
+                propellerTorqueFromThrust = 0.005119f;  // [N.m/N]
+                prop0SpinDir = 1;  //prop zero spins upwards
+
+                // Controller parameters
+                posControl_natFreq = 2.0f;
+                posControl_damping = 0.7f;
+                attControl_timeConst_xy = 0.15f;
+                attControl_timeConst_z = 0.3f;
+                angVelControl_timeConst_xy = 0.05f;
+                angVelControl_timeConst_z = 0.1f;
+
+                // Other parameters
+                armLength = 0.058f; //[m]
+                armAngle = 0.7854f;
+                maxThrustPerPropeller = 3.0f;             // [N], kind of a guess
+                motorType = PIXRACER_MOTORS;
+                FCType = FC_TYPE_PX4;
+                lowBatteryThreshold = 3 * perCellLowVoltage; // 3 cell lipo
+                valid = true;
+                break;
+
             default:
                 valid = false;
                 mass = 1;
@@ -499,6 +573,8 @@ namespace Onboard
                 return "QC_TYPE_PX4_LARGEQUAD_3D";
             case QC_TYPE_PX4_TILTROTOR:
                 return "QC_TYPE_PX4_TILTROTOR";
+            case QC_TYPE_PX4_MINIQUAD:
+                return "QC_TYPE_PX4_MINIQUAD";
             default:
                 return "INVALID_TYPE!";
             }
@@ -524,12 +600,13 @@ namespace Onboard
             case 15:
             case 17:
                 return QC_TYPE_CF_BIGMOTORSPROPS;
+            case 1:
             case 13:
             case 14:
             case 18:
             case 19:
+            // case 121:
                 return QC_TYPE_CF_LARGEQUAD;
-            case 1:
             case 3:
             case 16:
             case 20:
@@ -546,6 +623,7 @@ namespace Onboard
             case 103: // Carlo
             case 104: // Carlo
             case 105: // Carlo
+            case 115: // Eric
             case 121: // Ruiqi
                 return QC_TYPE_PX4_LARGEQUAD;
             case 107: // MEng 97
@@ -553,6 +631,8 @@ namespace Onboard
             case 100: // Original PX4-ESP quadcopter by Jerry
             case 106: // Junior tiltrotor
                 return QC_TYPE_PX4_TILTROTOR;
+            case 122: // TSL-MPC
+                return QC_TYPE_PX4_MINIQUAD;
             default:
                 return QC_TYPE_INVALID;
             }

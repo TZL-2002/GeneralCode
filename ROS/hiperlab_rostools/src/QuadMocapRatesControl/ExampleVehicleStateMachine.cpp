@@ -14,9 +14,20 @@ ExampleVehicleStateMachine::ExampleVehicleStateMachine() {
   _vehicleIsReadyForProgramToExit = false;
 
   _initPosition = Vec3d(0, 0, 0);
-  _desiredPosition = Vec3d(0, 0, 0);
+  _finalPosition = Vec3d(0, 0, 0);
+  _desiredPosition = Vec3d(0.0, -2.0, 1.2);
   _desiredYawAngle = 0;
   _lastTelWarnings = 0;
+  _useVIO = false; //Always make sure this node turns this to false.
+}
+
+void ExampleVehicleStateMachine::CallbackVIOEstimator(
+    const hiperlab_rostools::LoopPoseData& msg) {
+  // if (_est->GetID() == msg.vehicleID) {
+    _est->UpdateWithMeasurement(
+        Vec3d(msg.position.x, msg.position.y, msg.position.z),
+        Rotationd(msg.m4, msg.m1, msg.m2, msg.m3));
+  // }
 }
 
 void ExampleVehicleStateMachine::CallbackEstimator(
@@ -43,10 +54,20 @@ void ExampleVehicleStateMachine::Initialize(int id, std::string name,
   _name = ss.str();
 
   //set up networking stuff:
-  _subMocap.reset(
-      new ros::Subscriber(
-          n.subscribe("mocap_output" + std::to_string(_id), 1,
-                      &ExampleVehicleStateMachine::CallbackEstimator, this)));
+
+
+  if (_useVIO){
+    _subMocap.reset(
+    new ros::Subscriber(
+        n.subscribe("odom_data", 1,
+                    &ExampleVehicleStateMachine::CallbackVIOEstimator, this)));
+  }
+  else{
+     _subMocap.reset(
+    new ros::Subscriber(
+        n.subscribe("mocap_output" + std::to_string(_id), 1,
+                    &ExampleVehicleStateMachine::CallbackEstimator, this)));
+  }
 
   _subTelemetry.reset(
       new ros::Subscriber(
@@ -84,7 +105,7 @@ void ExampleVehicleStateMachine::Initialize(int id, std::string name,
   cout << _name << "Created.\n";
 }
 
-void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
+void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop, bool jsButtonGreen, bool jsButtonYellow, bool jsButtonBlue) {
 
   // Check for flight stage change
   bool stageChange = _flightStage != _lastFlightStage;
@@ -94,10 +115,8 @@ void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
   }
 
   // Get the current state estimate and publish to ROS
-  MocapStateEstimator::MocapEstimatedState estState = _est->GetPrediction(
-      _systemLatencyTime);
-  _safetyNet->UpdateWithEstimator(estState,
-                                  _est->GetTimeSinceLastGoodMeasurement());
+  MocapStateEstimator::MocapEstimatedState estState = _est->GetPrediction(_systemLatencyTime);
+  _safetyNet->UpdateWithEstimator(estState, _est->GetTimeSinceLastGoodMeasurement());
   PublishEstimate(estState);
 
   // Create radio message depending on the current flight stage
@@ -123,7 +142,7 @@ void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
       }
 
       {
-        double const motorSpoolUpTime = 0.5;  //[s]
+        double const motorSpoolUpTime = 2.0;  //[s]
         double const spoolUpThrustByWeight = 0.25;  //[]
 
         _est->SetPredictedValues(Vec3d(0, 0, 0), Vec3d(0, 0, 0));
@@ -147,10 +166,6 @@ void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
         }
       }
 
-      if (HaveLowBattery()) {
-        printf("LOW BATTERY!\n");
-        _flightStage = StageLanding;
-      }
       break;
 
     case StageTakeoff:
@@ -171,58 +186,203 @@ void ExampleVehicleStateMachine::Run(bool shouldStart, bool shouldStop) {
           frac = 1.0;
         }
         Vec3d cmdPos = (1 - frac) * _initPosition + frac * _desiredPosition;
-        cmdMsg = RunControllerAndUpdateEstimator(estState, cmdPos,
-                                                 Vec3d(0, 0, 0),
-                                                 Vec3d(0, 0, 0));
-      }
-
-      if (HaveLowBattery()) {
-        printf("LOW BATTERY!\n");
-        _flightStage = StageLanding;
+        cmdMsg = RunControllerAndUpdateEstimator(estState, cmdPos, Vec3d(0, 0, 0), Vec3d(0, 0, 0), _desiredYawAngle);
       }
       break;
 
     case StageFlight:
       if (stageChange) {
         cout << _name << "Entering flight stage.\n";
+        cout << _name << "Press Green to Y Flight Slowly.\n";
+        cout << _name << "Press Yellow to Y Flight Medium.\n";
+        cout << _name << "Press Blue to Y Flight Fast.\n";
+        // cout << _name << "Press Yellow to Z Flight .\n";
       }
 
-      if (!_safetyNet->GetIsSafe()) {
-        _flightStage = StageEmergency;
-      }
+      // if (!_safetyNet->GetIsSafe()) {
+      //   _flightStage = StageEmergency;
+      // }
 
-      if (HaveLowBattery()) {
-        printf("LOW BATTERY!\n");
-        _flightStage = StageLanding;
-      }
-
-      cmdMsg = RunControllerAndUpdateEstimator(estState, _desiredPosition,
-                                               Vec3d(0, 0, 0), Vec3d(0, 0, 0));
+      cmdMsg = RunControllerAndUpdateEstimator(estState, _desiredPosition, Vec3d(0, 0, 0), Vec3d(0, 0, 0), _desiredYawAngle);
 
       if (shouldStop) {
         _flightStage = StageLanding;
       }
+
+      if (jsButtonGreen){
+        _flightStage = StageYFlight1;
+      }
+
+      if (jsButtonBlue){
+        _flightStage = StageYFlight2;
+      }
+
+      if (jsButtonYellow){
+        _flightStage = StageZFlight;
+      }
+      
       break;
+
+
+    case StageYFlight1:
+      if (stageChange) {
+        cout << _name << "Start Y Flight at 0.5m/s.\n";
+      }
+
+      // if (!_safetyNet->GetIsSafe()) {
+      //   _flightStage = StageEmergency;
+      // }
+
+      {
+        double const flyPeriod = 5.3333;
+        double const flyDistance = 2.0;
+        double stageTime = _stageTimer->GetSeconds<double>();
+        double frac = stageTime / flyPeriod;
+        if (frac >= 2.0) {
+          _flightStage = StageFlight;
+          frac = 2.0;
+        }
+
+        if (frac <= 1.0) {
+          Vec3d cmdPos = Vec3d(0, - flyDistance + frac * 2 * flyDistance, _desiredPosition.z);
+          Vec3d cmdVel = Vec3d(0, 2 * flyDistance / flyPeriod, 0);
+          cmdMsg = RunControllerAndUpdateEstimator(estState, cmdPos, cmdVel, Vec3d(0, 0, 0), _desiredYawAngle);
+        }
+        else{
+          Vec3d cmdPos = Vec3d(0, flyDistance - (frac-1) * 2 * flyDistance, _desiredPosition.z);
+          Vec3d cmdVel = Vec3d(0, -2 * flyDistance / flyPeriod, 0);
+          cmdMsg = RunControllerAndUpdateEstimator(estState, cmdPos, cmdVel, Vec3d(0, 0, 0), _desiredYawAngle);
+        }
+      }
+
+      // cmdMsg = RunControllerAndUpdateEstimator(estState, _posXPosition, Vec3d(0, 0, 0), Vec3d(0, 0, 0));
+
+      if (shouldStop) {
+        _flightStage = StageLanding;
+      }
+
+      break;
+
+    case StageYFlight2:
+      if (stageChange) {
+        cout << _name << "Start Y Flight at 1m/s.\n";
+      }
+
+      // if (!_safetyNet->GetIsSafe()) {
+      //   _flightStage = StageEmergency;
+      // }
+
+      {
+        double const flyPeriod = 4.0;
+        double const flyDistance = 2.0;
+        double stageTime = _stageTimer->GetSeconds<double>();
+        double frac = stageTime / flyPeriod;
+        if (frac >= 2.0) {
+          _flightStage = StageFlight;
+          frac = 2.0;
+        }
+
+        if (frac <= 1.0) {
+          Vec3d cmdPos = Vec3d(0, - flyDistance + frac * 2 * flyDistance, _desiredPosition.z);
+          Vec3d cmdVel = Vec3d(0, 2 * flyDistance / flyPeriod, 0);
+          cmdMsg = RunControllerAndUpdateEstimator(estState, cmdPos, cmdVel, Vec3d(0, 0, 0), _desiredYawAngle);
+        }
+        else{
+          Vec3d cmdPos = Vec3d(0, flyDistance - (frac-1) * 2 * flyDistance, _desiredPosition.z);
+          Vec3d cmdVel = Vec3d(0, -2 * flyDistance / flyPeriod, 0);
+          cmdMsg = RunControllerAndUpdateEstimator(estState, cmdPos, cmdVel, Vec3d(0, 0, 0), _desiredYawAngle);
+        }
+      }
+
+      // cmdMsg = RunControllerAndUpdateEstimator(estState, _posXPosition, Vec3d(0, 0, 0), Vec3d(0, 0, 0));
+
+      if (shouldStop) {
+        _flightStage = StageLanding;
+      }
+
+      break;
+
+    case StageZFlight:
+      // if (stageChange) {
+      //   cout << _name << "Z flight.\n";
+      // }
+
+      // if (!_safetyNet->GetIsSafe()) {
+      //   _flightStage = StageEmergency;
+      // }
+
+      // {
+      //   double const zFlightDist = 1.5;
+      //   double const zFlightTime = 4.0;
+      //   double frac = _stageTimer->GetSeconds<double>() / zFlightTime;
+      //   if (frac >= 1.0) {
+      //     _flightStage = StageFlight;
+      //     frac = 1.0;
+      //   }
+      //   Vec3d cmdPos = Vec3d(0, 0, _desiredPosition.z + sin(frac*3.1416));
+      //   cmdMsg = RunControllerAndUpdateEstimator(estState, cmdPos, Vec3d(0, 0, 0), Vec3d(0, 0, 0), _desiredYawAngle);
+      // }
+
+      // if (shouldStop) {
+      //   _flightStage = StageLanding;
+      // }
+      if (stageChange) {
+        cout << _name << "Start Y Flight at 0.75m/s.\n";
+      }
+
+      // if (!_safetyNet->GetIsSafe()) {
+      //   _flightStage = StageEmergency;
+      // }
+
+      {
+        double const flyPeriod = 3.0;
+        double const flyDistance = 2.0;
+        double stageTime = _stageTimer->GetSeconds<double>();
+        double frac = stageTime / flyPeriod;
+        if (frac >= 2.0) {
+          _flightStage = StageFlight;
+          frac = 2.0;
+        }
+
+        if (frac <= 1.0) {
+          Vec3d cmdPos = Vec3d(0, - flyDistance + frac * 2 * flyDistance, _desiredPosition.z);
+          Vec3d cmdVel = Vec3d(0, 2 * flyDistance / flyPeriod, 0);
+          cmdMsg = RunControllerAndUpdateEstimator(estState, cmdPos, cmdVel, Vec3d(0, 0, 0), _desiredYawAngle);
+        }
+        else{
+          Vec3d cmdPos = Vec3d(0, flyDistance - (frac-1) * 2 * flyDistance, _desiredPosition.z);
+          Vec3d cmdVel = Vec3d(0, -2 * flyDistance / flyPeriod, 0);
+          cmdMsg = RunControllerAndUpdateEstimator(estState, cmdPos, cmdVel, Vec3d(0, 0, 0), _desiredYawAngle);
+        }
+      }
+
+      // cmdMsg = RunControllerAndUpdateEstimator(estState, _posXPosition, Vec3d(0, 0, 0), Vec3d(0, 0, 0));
+
+      if (shouldStop) {
+        _flightStage = StageLanding;
+      }
+
+      break;
+
 
     case StageLanding:
       if (stageChange) {
         cout << _name << "Starting landing.\n";
+        _finalPosition = estState.pos;
       }
 
-      if (!_safetyNet->GetIsSafe()) {
-        _flightStage = StageEmergency;
-      }
+      // if (!_safetyNet->GetIsSafe()) {
+      //   _flightStage = StageEmergency;
+      // }
 
       {
-        double const LANDING_SPEED = 0.5;  //m/s
-        Vec3d cmdPos = _desiredPosition
-            + _stageTimer->GetSeconds<double>() * Vec3d(0, 0, -LANDING_SPEED);
-        if (cmdPos.z < 0) {
+        double const LANDING_SPEED = 0.25;  //m/s
+
+        Vec3d cmdPos = _finalPosition + _stageTimer->GetSeconds<double>() * Vec3d(0, 0, -LANDING_SPEED);
+        if (cmdPos.z < -0.2) {
           _flightStage = StageComplete;
         }
-        cmdMsg = RunControllerAndUpdateEstimator(estState, cmdPos,
-                                                 Vec3d(0, 0, -LANDING_SPEED),
-                                                 Vec3d(0, 0, 0));
+        cmdMsg = RunControllerAndUpdateEstimator(estState, cmdPos, Vec3d(0, 0, -LANDING_SPEED), Vec3d(0, 0, 0), _desiredYawAngle);
       }
       break;
 
@@ -305,12 +465,11 @@ void ExampleVehicleStateMachine::PublishEstimate(
 
 hiperlab_rostools::radio_command ExampleVehicleStateMachine::RunControllerAndUpdateEstimator(
     MocapStateEstimator::MocapEstimatedState estState, Vec3d desPos,
-    Vec3d desVel, Vec3d desAcc) {
+    Vec3d desVel, Vec3d desAcc, float desYaw) {
   // Run the rates controller
   Vec3d cmdAngVel;
   double cmdThrust;
-  _ctrl->Run(estState.pos, estState.vel, estState.att, desPos, desVel, desAcc,
-             _desiredYawAngle, cmdAngVel, cmdThrust);
+  _ctrl->Run(estState.pos, estState.vel, estState.att, desPos, desVel, desAcc, desYaw, cmdAngVel, cmdThrust);
 
   //Tell the estimator:
   _est->SetPredictedValues(
@@ -319,8 +478,7 @@ hiperlab_rostools::radio_command ExampleVehicleStateMachine::RunControllerAndUpd
 
   //Create and return the radio command
   uint8_t rawMsg[RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE];
-  RadioTypes::RadioMessageDecoded::CreateRatesCommand(0, float(cmdThrust),
-                                                      Vec3f(cmdAngVel), rawMsg);
+  RadioTypes::RadioMessageDecoded::CreateRatesCommand(0, float(cmdThrust), Vec3f(cmdAngVel), rawMsg);
   hiperlab_rostools::radio_command cmdMsg;
   for (int i = 0; i < RadioTypes::RadioMessageDecoded::RAW_PACKET_SIZE; i++) {
     cmdMsg.raw[i] = rawMsg[i];

@@ -38,8 +38,7 @@ void QuadcopterController::Run(Vec3d const curPos, Vec3d const curVel,
   Vec3f const cmdThrustDir = cmdProperAcc / normCmdProperAcc;
 
   //Make sure we produce the required z-acceleration (up to some maximum)
-  outCmdThrust = normCmdProperAcc
-      * (Rotationf(curAtt) * Vec3f(0, 0, 1)).Dot(cmdThrustDir);
+  outCmdThrust = normCmdProperAcc * (Rotationf(curAtt) * Vec3f(0, 0, 1)).Dot(cmdThrustDir);
 
   if (outCmdThrust < _minProperAcc) {
     outCmdThrust = _minProperAcc;
@@ -66,9 +65,6 @@ void QuadcopterController::Run(Vec3d const curPos, Vec3d const curVel,
   }
 
   //yaw angle
-  Rotationf cmdAttYawed = cmdAtt
-      * Rotationf::FromRotationVector(Vec3f(0, 0, desiredYawAngle));
-
-  outCmdAngVel = Vec3d(
-      _attCtr.GetDesiredAngularVelocity(cmdAttYawed, Rotationf(curAtt)));
+  Rotationf cmdAttYawed = cmdAtt * Rotationf::FromRotationVector(Vec3f(0, 0, desiredYawAngle));
+  outCmdAngVel = Vec3d(_attCtr.GetDesiredAngularVelocity(cmdAttYawed, Rotationf(curAtt)));
 }

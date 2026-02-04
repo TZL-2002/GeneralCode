@@ -184,6 +184,10 @@ add_executable(quad_mocap_acceleration_control src/QuadMocapAccelerationControl/
 target_link_libraries(quad_mocap_acceleration_control ${catkin_LIBRARIES})
 add_dependencies(quad_mocap_acceleration_control ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 
+add_executable(quad_mocap_control src/QuadMocapControl/main.cpp)
+target_link_libraries(quad_mocap_control ${catkin_LIBRARIES})
+add_dependencies(quad_mocap_control ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
 add_executable(quad_mocap_tiltrotor_control src/QuadMocapTiltrotorControl/main.cpp)
 target_link_libraries(quad_mocap_tiltrotor_control ${catkin_LIBRARIES})
 add_dependencies(quad_mocap_tiltrotor_control ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})

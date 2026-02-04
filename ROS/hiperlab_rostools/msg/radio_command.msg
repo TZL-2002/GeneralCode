@@ -3,5 +3,5 @@ Header header
 uint8[32] raw
 #never transmitted
 uint8 debugflags
-float32[10] debugvals
+float32[20] debugvals
 int32 debugtype

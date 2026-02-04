@@ -15,6 +15,7 @@
 #include "hiperlab_rostools/radio_command.h"
 #include "hiperlab_rostools/joystick_values.h"
 #include "hiperlab_rostools/telemetry.h"
+#include "hiperlab_rostools/LoopPoseData.h"
 
 namespace Offboard {
 
@@ -25,6 +26,9 @@ class ExampleVehicleStateMachine {
     StageSpoolUp,
     StageTakeoff,
     StageFlight,
+    StageYFlight1,
+    StageYFlight2,
+    StageZFlight,
     StageLanding,
     StageComplete,
     StageEmergency,
@@ -43,16 +47,16 @@ class ExampleVehicleStateMachine {
   void Initialize(int id, std::string name, ros::NodeHandle &n,
                   BaseTimer* timer, double systemLatencyTime);
 
+  void CallbackVIOEstimator(const hiperlab_rostools::LoopPoseData& msg);
   void CallbackEstimator(const hiperlab_rostools::mocap_output& msg);
   void CallbackTelemetry(const hiperlab_rostools::telemetry& msg);
 
-  void Run(bool shouldStart, bool shouldStop);
+  void Run(bool shouldStart, bool shouldStop, bool jsButtonGreen, bool jsButtonYellow, bool jsButtonBlue);
 
   void PublishEstimate(MocapStateEstimator::MocapEstimatedState estState);
 
   hiperlab_rostools::radio_command RunControllerAndUpdateEstimator(
-      MocapStateEstimator::MocapEstimatedState estState, Vec3d desPos,
-      Vec3d desVel, Vec3d desAcc);
+      MocapStateEstimator::MocapEstimatedState estState, Vec3d desPos, Vec3d desVel, Vec3d desAcc, float desYaw);
 
   void SetDesiredPosition(Vec3d newPos) {
     _desiredPosition = newPos;
@@ -87,10 +91,14 @@ class ExampleVehicleStateMachine {
   volatile uint8_t _lastTelWarnings;
 
   Vec3d _initPosition;
+  Vec3d _finalPosition;
   Vec3d _desiredPosition;
+
   double _desiredYawAngle;
+  bool _useVIO;
 
   bool _vehicleIsReadyForProgramToExit;
 };
 
 }  // namespace Offboard
+

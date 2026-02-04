@@ -29,7 +29,7 @@ Motor::Motor(BaseTimer* const timer, Vec3d position, Vec3d rotAxis,
   assert(maxSpeed > minSpeed);
   assert(fabs(rotAxis.GetNorm2() - 1) < 1e-6);  //expect a unit vector.
 
-  if (handedness == PROP_CLOCKWISE) {
+  if (handedness == PROP_COUNTERCLOCKWISE) {
     _thrustAxis = _rotAxis;
   } else {
     _thrustAxis = -_rotAxis;

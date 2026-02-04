@@ -2,8 +2,8 @@
 
 using namespace Simulation;
 
-double const ACCELEROMETER_NOISE_STD_DEV = 0.2;
-double const RATE_GYRO_NOISE_STD_DEV = 0.1;
+double const ACCELEROMETER_NOISE_STD_DEV = 0.5;
+double const RATE_GYRO_NOISE_STD_DEV = 0.2;
 
 template<class logicType>
 Quadcopter_T<logicType>::Quadcopter_T(
@@ -29,38 +29,36 @@ Quadcopter_T<logicType>::Quadcopter_T(
       _timerOnboardLogic(masterTimer),
       _onboardLogicPeriod(onboardLogicPeriod) {
 
-  // Create the motors
-  //For the crazyflie, we have:
-
-  /*
-   *       x
-   *       ^
-   *   3   |    0
-   *       |
-   * y<----+-----
-   *       |
-   *   2   |    1
-   */
+  /* Quadcopter Layout:
+           x
+           ^
+     3 (-) | 0 (+)
+           |
+   y<------+--------
+           |
+     2 (+) | 1 (-)
+           |
+  */
 
   Vec3d const spinDir(0, 0, 1);
   //Front right
   AddMotor(armLength / sqrt(2) * Vec3d(+1, -1, 0) + centreOfMassError, +spinDir,
-           Motor::PROP_CLOCKWISE, motorMinSpeed, motorMaxSpeed,
+           Motor::PROP_COUNTERCLOCKWISE, motorMinSpeed, motorMaxSpeed,
            propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
            motorInertia);
   //Rear right
   AddMotor(armLength / sqrt(2) * Vec3d(-1, -1, 0) + centreOfMassError, -spinDir,
-           Motor::PROP_COUNTERCLOCKWISE, motorMinSpeed, motorMaxSpeed,
+           Motor::PROP_CLOCKWISE, motorMinSpeed, motorMaxSpeed,
            propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
            motorInertia);
   //Rear left
   AddMotor(armLength / sqrt(2) * Vec3d(-1, +1, 0) + centreOfMassError, +spinDir,
-           Motor::PROP_CLOCKWISE, motorMinSpeed, motorMaxSpeed,
+           Motor::PROP_COUNTERCLOCKWISE, motorMinSpeed, motorMaxSpeed,
            propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
            motorInertia);
   //Front left
   AddMotor(armLength / sqrt(2) * Vec3d(+1, +1, 0) + centreOfMassError, -spinDir,
-           Motor::PROP_COUNTERCLOCKWISE, motorMinSpeed, motorMaxSpeed,
+           Motor::PROP_CLOCKWISE, motorMinSpeed, motorMaxSpeed,
            propThrustFromSpeedSqr, propTorqueFromSpeedSqr, motorTimeConst,
            motorInertia);
 
@@ -69,15 +67,13 @@ Quadcopter_T<logicType>::Quadcopter_T(
 
   //TODO: Battery simulation to be done.
   Onboard::QuadcopterConstants consts(quadcopterType);
-  _battVoltage = 1.2 * consts.lowBatteryThreshold;
-  _battCurrent = -1.0;
+  _batteryVoltage = 1.2 * consts.lowBatteryThreshold;
+  _batteryCurrent = 0.0;
 
   _IMU_yaw = consts.IMU_yaw;
   _IMU_pitch = consts.IMU_pitch;
   _IMU_roll = consts.IMU_roll;
-  _R_inverse =
-      Rotationf::FromEulerYPR(_IMU_yaw, _IMU_pitch, _IMU_roll).Inverse()
-          .GetRotationMatrix();
+  _R_inverse = Rotationf::FromEulerYPR(_IMU_yaw, _IMU_pitch, _IMU_roll).Inverse().GetRotationMatrix();
 
   _logic.Initialise(quadcopterType, id);
 }
@@ -92,6 +88,7 @@ void Quadcopter_T<logicType>::Run() {
   //force & torque in body-fixed frame
   Vec3d totalForce_b(0, 0, 0);
   Vec3d totalTorque_b(0, 0, 0);
+  _assumedPower = 0;
 
   int i = 0;
   for (auto m = _motors.begin(); m != _motors.end(); m++) {
@@ -101,7 +98,11 @@ void Quadcopter_T<logicType>::Run() {
 
     totalForce_b += m->GetForce();
     totalTorque_b += m->GetTorque();
+    _assumedPower += m->GetPowerConsumption();
+    // std::cout << "C++: Motor " << i << " Thrust: " << m->GetForce().z << std::endl;
+    // std::cout << "C++: Motor " << i << " Torque: " << m->GetTorque().x << ", " << m->GetTorque().y << ", " << m->GetTorque().z << std::endl;
   }
+  _batteryCurrent = _assumedPower / _batteryVoltage;
 
   totalTorque_b += _att.Inverse() * _externalTorque;
 
@@ -120,10 +121,10 @@ void Quadcopter_T<logicType>::Run() {
       * (totalTorque_b - _angVel.Cross(angMomentum));
 
   // drag force
-  // Rotationd R_wb = _att;
-  // Vec3d vel_b = R_wb.Inverse() * _vel;
-  // Vec3d dragForce_b = Vec3d(_linDragCoeffB.x * (-vel_b.x), _linDragCoeffB.y * (-vel_b.y), _linDragCoeffB.z * (-vel_b.z));
-  // totalForce_b += dragForce_b;
+  Rotationd R_wb = _att;
+  Vec3d vel_b = R_wb.Inverse() * (_vel - _worldWindVelo);
+  Vec3d dragForce_b = Vec3d(_linDragCoeffB.x * (-vel_b.x), _linDragCoeffB.y * (-vel_b.y), _linDragCoeffB.z * (-vel_b.z));
+  totalForce_b += dragForce_b;
 
   //do the integration:
   Vec3d acc = Vec3d(0, 0, -9.81);  //gravity
@@ -158,7 +159,7 @@ void Quadcopter_T<logicType>::Run() {
     _timerOnboardLogic.AdjustTimeBySeconds(-_onboardLogicPeriod);
 
     //TODO: worry about timing for these sensors (should they really be updating every loop?)
-    _logic.SetBatteryMeasurement(_battVoltage, _battCurrent);
+    _logic.SetBatteryMeasurement(_batteryVoltage, _batteryCurrent);
 
     Vec3f rateGyroMeas(_angVel);  // TODO + noise, scaling error, biases
     rateGyroMeas = _R_inverse * rateGyroMeas;  // Rotate IMU measurements based on IMU orientation
@@ -166,8 +167,7 @@ void Quadcopter_T<logicType>::Run() {
                           float(_normalDistribution(_generator)),
                           float(_normalDistribution(_generator)))
         * float(_stdDevRateGyroNoise);
-    _logic.SetIMUMeasurementRateGyro(rateGyroMeas.x, rateGyroMeas.y,
-                                     rateGyroMeas.z);
+    _logic.SetIMUMeasurementRateGyro(rateGyroMeas.x, rateGyroMeas.y, rateGyroMeas.z);
 
     Vec3f accMeas = Vec3f(_att.Inverse() * (acc + Vec3d(0, 0, 9.81)));  // TODO + noise, scaling error, biases
     accMeas = _R_inverse * accMeas;  // Rotate IMU measurements based on IMU orientation
@@ -175,6 +175,7 @@ void Quadcopter_T<logicType>::Run() {
                      float(_normalDistribution(_generator)),
                      float(_normalDistribution(_generator)))
         * float(_stdDevAccNoise);
+    _accMeas = accMeas;
     _logic.SetIMUMeasurementAccelerometer(accMeas.x, accMeas.y, accMeas.z);
 
     float const TEMP_MEAS = 25;  //made up temperature for simulation
