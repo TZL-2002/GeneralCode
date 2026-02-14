@@ -7,7 +7,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(APPLICATION_NAME RL-Simulator)
 
 # Add pybind11 path to CMAKE_PREFIX_PATH
-set(CMAKE_PREFIX_PATH "/home/rich/miniconda3/envs/tiltrotor/lib/python3.10/site-packages/pybind11/share/cmake/pybind11" ${CMAKE_PREFIX_PATH})
+#set(CMAKE_PREFIX_PATH "/home/rich/miniconda3/envs/tiltrotor/lib/python3.10/site-packages/pybind11/share/cmake/pybind11" ${CMAKE_PREFIX_PATH})
+set(CMAKE_PREFIX_PATH "/home/ziling/anaconda3/envs/cp160/lib/python3.10/site-packages/pybind11/share/cmake/pybind11" ${CMAKE_PREFIX_PATH})
 
 # Find Eigen3 and pybind11
 find_package(Eigen3 REQUIRED)

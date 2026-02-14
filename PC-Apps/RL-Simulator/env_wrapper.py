@@ -19,7 +19,8 @@ from utils.wind_utils import DrydenGust
 import sys
 from ruamel.yaml import YAML
 
-build_dir = "/home/rich/GeneralCode/Build/PC-Apps/RL-Simulator"
+#build_dir = "/home/rich/GeneralCode/Build/PC-Apps/RL-Simulator"
+build_dir = "/home/ziling/Documents/Repos/LabCode/GeneralCode/Build/PC-Apps/RL-Simulator"
 sys.path.append(build_dir)
 
 import pybind_wrapper as pw
@@ -279,7 +280,8 @@ class QuadSimEnv(gym.Env):
     def renderInit(self):
         self.physicsClient = p.connect(p.GUI)  
         p.setAdditionalSearchPath(pybullet_data.getDataPath())
-        self.quadcopterID = p.loadURDF("/home/rich/GeneralCode/PC-Apps/RL-Simulator/assets/quad.urdf", self.position, useFixedBase=False)
+        #self.quadcopterID = p.loadURDF("/home/rich/GeneralCode/PC-Apps/RL-Simulator/assets/quad.urdf", self.position, useFixedBase=False)
+        self.quadcopterID = p.loadURDF("/home/ziling/Documents/Repos/LabCode/GeneralCode/PC-Apps/RL-Simulator/assets/quad.urdf", self.position, useFixedBase=False)
     
      
     def renderUpdate(self):

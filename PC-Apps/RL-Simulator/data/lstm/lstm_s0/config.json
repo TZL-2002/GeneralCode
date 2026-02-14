@@ -8,9 +8,9 @@
             "first_row":	true,
             "log_current_row":	{},
             "log_headers":	[],
-            "output_dir":	"/home/rich/GeneralCode/PC-Apps/RL-Simulator/data/lstm/lstm_s0",
+            "output_dir":	"/home/ziling/Documents/Repos/LabCode/GeneralCode/PC-Apps/RL-Simulator/data/lstm/lstm_s0",
             "output_file":	{
-                "<_io.TextIOWrapper name='/home/rich/GeneralCode/PC-Apps/RL-Simulator/data/lstm/lstm_s0/progress.csv' mode='w' encoding='UTF-8'>":	{
+                "<_io.TextIOWrapper name='/home/ziling/Documents/Repos/LabCode/GeneralCode/PC-Apps/RL-Simulator/data/lstm/lstm_s0/progress.csv' mode='w' encoding='UTF-8'>":	{
                     "mode":	"w"
                 }
             }
@@ -18,7 +18,7 @@
     },
     "logger_kwargs":	{
         "exp_name":	"lstm",
-        "output_dir":	"/home/rich/GeneralCode/PC-Apps/RL-Simulator/data/lstm/lstm_s0"
+        "output_dir":	"/home/ziling/Documents/Repos/LabCode/GeneralCode/PC-Apps/RL-Simulator/data/lstm/lstm_s0"
     },
     "lr":	0.0001,
     "seed":	0,

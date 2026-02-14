@@ -27,7 +27,8 @@ def ppo_test(sim_time=10, render=True):
     # Script path:
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
     
-    sim_freq = 50
+    #sim_freq = 50
+    sim_freq = env.sim_freq
 
     test_steps = int(sim_time * sim_freq)
 

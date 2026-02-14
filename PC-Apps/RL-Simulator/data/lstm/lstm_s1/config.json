@@ -1,0 +1,27 @@
+{
+    "epochs":	1000,
+    "exp_name":	"lstm",
+    "logger":	{
+        "<utils.utils.EpochLogger object at 0x7fbffe91c7f0>":	{
+            "epoch_dict":	{},
+            "exp_name":	"lstm",
+            "first_row":	true,
+            "log_current_row":	{},
+            "log_headers":	[],
+            "output_dir":	"/home/ziling/Documents/Repos/LabCode/GeneralCode/PC-Apps/RL-Simulator/data/lstm/lstm_s1",
+            "output_file":	{
+                "<_io.TextIOWrapper name='/home/ziling/Documents/Repos/LabCode/GeneralCode/PC-Apps/RL-Simulator/data/lstm/lstm_s1/progress.csv' mode='w' encoding='UTF-8'>":	{
+                    "mode":	"w"
+                }
+            }
+        }
+    },
+    "logger_kwargs":	{
+        "exp_name":	"lstm",
+        "output_dir":	"/home/ziling/Documents/Repos/LabCode/GeneralCode/PC-Apps/RL-Simulator/data/lstm/lstm_s1"
+    },
+    "lr":	0.0001,
+    "seed":	1,
+    "steps_per_epoch":	25000,
+    "update_iters":	5
+}

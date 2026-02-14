@@ -7,7 +7,7 @@ import os
 sns.set_style("whitegrid")
 
 # --- Configurable Parameters ---
-abs_file_path = '/home/rich/GeneralCode/Scripts/PlotBagFiles/dshot_7500.pickle'
+abs_file_path = '/home/ziling/Documents/Repos/LabCode/GeneralCode/Scripts/PlotBagFiles/dshot_7500.pickle'
 vehicle_id = '122'
 voltage_constant = 12.0
 

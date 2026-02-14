@@ -216,7 +216,7 @@ def train(
 if __name__ == '__main__': 
     
     parser = argparse.ArgumentParser()
-    parser.add_argument('--seed', '-s', type=int, default=0)
+    parser.add_argument('--seed', '-s', type=int, default=1)
     parser.add_argument('--steps_per_epoch', type=int, default=25000)
     parser.add_argument('--epochs', type=int, default=1000)
     parser.add_argument('--exp_name', type=str, default='gru')
